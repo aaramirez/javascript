@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="es">
+<head>
+<!-- Google Tag Manager -->
+<script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
+new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
+j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
+'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
+})(window,document,'script','dataLayer','GTM-KX76XF8R');</script>
+<!-- End Google Tag Manager -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>JavaScript</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="El lenguaje JavaScript por dentro: su historia, tipos y coerción, closures y this, prototipos, el estilo funcional, el event loop, la asincronía, los módulos, npm y Node, con código que corre en la página.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400;1,8..60,600&display=swap">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<!-- Google Tag Manager (noscript) -->
+<noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-KX76XF8R"
+height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
+<!-- End Google Tag Manager (noscript) -->
+<div class="wrap" data-page="index">
+<header class="topbar"><a class="brand" href="index.html">Java<b>Script</b></a><span class="eyebrow">Curso visual e interactivo · Desarrollo de software</span><a class="al-sitio" href="https://aaramirez.github.io/">← Todos los cursos</a></header>
+<div class="layout">
+<nav class="toc" id="toc" aria-label="Ruta de aprendizaje"></nav>
+<main>
+
+<header class="hero">
+  <span class="eyebrow">Curso visual e interactivo · Desarrollo de software</span>
+  <h1>El lenguaje que se hizo en diez días y hoy corre en todas partes</h1>
+  <p class="lede">JavaScript nació para animar botones en un navegador y hoy mueve servidores, aplicaciones de escritorio y herramientas de todo tipo. Tiene rarezas que confunden a todos: `==` que compara cosas distintas, un `this` que cambia de dueño y un orden de ejecución que no es el que se lee. Este curso explica por qué funciona así, con laboratorios que muestran lo que pasa por dentro.</p>
+</header>
+
+<section>
+  <h2>Cómo usar este curso</h2>
+  <div class="prose">
+    <p><b>Estado.</b> El curso está en preparación. La <a href="temario.html">tabla de contenido</a> ya tiene los 10 capítulos con sus secciones y sus laboratorios, y está en revisión.</p>
+    <p><b>Para quién es.</b> Para quien ya programa un poco (por ejemplo, después de Programación en Python) y quiere entender JavaScript de verdad. Es solo el lenguaje: la manipulación del DOM está en Aplicaciones web y los frameworks en Frontend. Conviene leerlo antes de TypeScript.</p>
+    <p><b>Cómo está hecho.</b> Un mismo ejemplo recorre el curso: los datos de una tienda pequeña, con productos, precios y pedidos, que se transforman, se piden a un servidor simulado y terminan en un script de Node. Los laboratorios ejecutan el código en la página y dibujan lo invisible: los alcances, la cadena de prototipos y la cola del event loop.</p>
+  </div>
+</section>
+
+<details class="stage" id="temario" open><summary><h2><span class="pn">Empieza aquí</span> Tabla de contenido</h2></summary>
+  <div class="mods">
+    <a class="mod" href="temario.html"><span class="n">≡</span><b>Tabla de contenido</b><p>Cada capítulo con sus secciones y sus laboratorios.</p></a>
+  </div>
+</details>
+
+<details class="stage" id="parte-1" open><summary><h2><span class="pn">Parte 1</span> El lenguaje</h2><span class="cuenta" data-etapa-cuenta="1"></span></summary>
+  <div class="mods">
+    <div class="mod soon" data-id="historia"><span class="n">01</span><b>Historia: de Netscape a las versiones anuales</b><p>Netscape (1995), ECMAScript, la guerra de navegadores, ES5, ES2015 y una versión nueva cada año.</p></div>
+    <div class="mod soon" data-id="valores-tipos-y-coercion"><span class="n">02</span><b>Valores, tipos y coerción</b><p>Los tipos primitivos, `null` y `undefined`, `typeof`, y por qué `==` y `===` no son lo mismo.</p></div>
+    <div class="mod soon" data-id="funciones-alcance-y-closures"><span class="n">03</span><b>Funciones, alcance, closures y `this`</b><p>Declaraciones y flechas, alcance léxico, el *hoisting*, las closures y quién es `this` en cada llamada.</p></div>
+    <div class="mod soon" data-id="objetos-y-prototipos"><span class="n">04</span><b>Objetos y prototipos</b><p>Objetos literales, la cadena de prototipos y las clases como azúcar sintáctico.</p></div>
+  </div>
+</details>
+
+<details class="stage" id="parte-2" open><summary><h2><span class="pn">Parte 2</span> Funciones y tiempo</h2><span class="cuenta" data-etapa-cuenta="2"></span></summary>
+  <div class="mods">
+    <div class="mod soon" data-id="javascript-funcional"><span class="n">05</span><b>JavaScript funcional</b><p>Funciones de orden superior, `map`, `filter` y `reduce`, inmutabilidad y composición.</p></div>
+    <div class="mod soon" data-id="event-loop"><span class="n">06</span><b>El event loop</b><p>La pila de llamadas, la cola de tareas y las microtareas: por qué el código no se ejecuta en el orden en que se lee.</p></div>
+    <div class="mod soon" data-id="asincronia"><span class="n">07</span><b>Asincronía: callbacks, promesas y async/await</b><p>Tres formas de esperar un resultado, el infierno de callbacks y cómo manejar errores y tareas en paralelo.</p></div>
+  </div>
+</details>
+
+<details class="stage" id="parte-3" open><summary><h2><span class="pn">Parte 3</span> El ecosistema</h2><span class="cuenta" data-etapa-cuenta="3"></span></summary>
+  <div class="mods">
+    <div class="mod soon" data-id="modulos"><span class="n">08</span><b>Módulos: `import`, `export` y los dos sistemas de Node</b><p>Cómo funciona hoy un módulo: ES Modules, CommonJS e `import()` dinámico. La historia de los módulos está en Aplicaciones web.</p></div>
+    <div class="mod soon" data-id="npm"><span class="n">09</span><b>npm y el ecosistema de paquetes</b><p>`package.json`, versiones semánticas, el archivo de bloqueo, el árbol de dependencias y los riesgos de la cadena de suministro.</p></div>
+    <div class="mod soon" data-id="node"><span class="n">10</span><b>Node.js como entorno, Deno y Bun</b><p>JavaScript fuera del navegador: el mismo lenguaje con otras API, y los entornos que vinieron después.</p></div>
+  </div>
+</details>
+
+
+
+<nav class="pager" id="pager" aria-label="Capítulo anterior y siguiente"></nav>
+</main>
+</div>
+<footer><span>Curso abierto de aaramirez.github.io.</span><span>Sitio publicado: <a href="https://github.com/aaramirez/javascript" target="_blank" rel="noopener">github.com/aaramirez/javascript</a></span></footer>
+</div>
+<script src="assets/lab.js"></script>
+</body>
+</html>
