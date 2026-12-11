@@ -1,0 +1,616 @@
+<!doctype html>
+<html lang="es">
+<head>
+<!-- Google Tag Manager -->
+<script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
+new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
+j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
+'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
+})(window,document,'script','dataLayer','GTM-KX76XF8R');</script>
+<!-- End Google Tag Manager -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>El event loop · JavaScript · JavaScript</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="El lenguaje JavaScript por dentro: su historia, tipos y coerción, closures y this, prototipos, el estilo funcional, el event loop, la asincronía, los módulos, npm y Node, con código que corre en la página.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400;1,8..60,600&display=swap">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<!-- Google Tag Manager (noscript) -->
+<noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-KX76XF8R"
+height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
+<!-- End Google Tag Manager (noscript) -->
+<div class="wrap" data-page="event-loop">
+<header class="topbar"><a class="brand" href="index.html">Java<b>Script</b></a><span class="eyebrow">Curso visual e interactivo · Desarrollo de software</span><a class="al-sitio" href="https://aaramirez.github.io/">← Todos los cursos</a></header>
+<div class="layout">
+<nav class="toc" id="toc" aria-label="Ruta de aprendizaje"></nav>
+<main>
+<header class="page-head"><span class="num">CAPÍTULO 06 DE 10</span><h1>El event loop</h1><p class="lede">Tienda Amparo pide sus pedidos a un servidor que tarda 800 milisegundos en responder. Mientras tanto el programa sigue escribiendo líneas, y el mensaje «llegaron los pedidos», aunque esté escrito antes, sale al final. Este capítulo explica por qué: JavaScript hace una sola cosa a la vez, y por debajo hay una pila, un entorno que espera y dos colas que deciden quién corre cuando la pila queda vacía. Entenderlo es lo que separa leer el orden del código de leer el orden en que de verdad se ejecuta.</p></header>
+<section><h2>Un solo hilo: una cosa a la vez</h2><div class="prose"><p>Tienda Amparo tiene una función que pide los pedidos del día a un servidor. La respuesta tarda unos 800 milisegundos. Si el programa se quedara parado esperándola, la pantalla de la caja no respondería a ningún clic durante ese tiempo. Y no se queda parado, aunque JavaScript solo puede hacer una cosa a la vez. Cómo se resuelve esa aparente contradicción es todo este capítulo.</p></div><div class="analogia"><b>Imagínalo así</b><p>Piensa en la caja de la tienda: Amparo cobra a un cliente a la vez, sin excepción. Cuando un cliente pide un producto que está en la bodega, ella no se va a buscarlo y deja la fila parada: le avisa al repartidor, que va a la bodega, y mientras tanto ella sigue cobrando al siguiente. Cuando el repartidor vuelve con el producto, se pone en la fila de «cosas por atender» y Amparo lo recibe apenas termina con el cliente que tiene enfrente. Amparo es el <b>hilo</b> (<i>thread</i>) de JavaScript: hace una cosa a la vez. La bodega y el repartidor son el entorno: esperan y trabajan afuera, sin ocupar la caja.</p></div><div class="prose"><p>Un <b>hilo</b> (<i>thread</i>) es una línea de ejecución: una secuencia de instrucciones que el procesador sigue una tras otra. El código JavaScript de una página o de un programa de Node corre en <b>un solo hilo</b>: nunca hay dos líneas de tu código ejecutándose al mismo tiempo. Esto tiene una ventaja enorme, y es que dos funciones nunca se pisan entre sí, de modo que no hacen falta los candados y las sincronizaciones de otros lenguajes. La desventaja es que, mientras tu código corre, nada más puede correr. Una función que tarda tres segundos congela todo lo que dependa de ese hilo, incluidos los clics y el dibujo de la pantalla.</p><p>Entonces, ¿cómo atiende JavaScript muchas cosas a la vez? No las atiende a la vez: las <b>intercala</b>. Esa es la diferencia entre <b>concurrencia</b> (<i>concurrency</i>, varias tareas en curso que se turnan) y <b>paralelismo</b> (<i>parallelism</i>, varias tareas ejecutándose en el mismo instante en procesadores distintos). JavaScript es concurrente con un solo hilo. La espera (la red, el disco, un temporizador) no la hace JavaScript sino el entorno que lo rodea, el navegador o Node, y ese sí usa otros hilos y el sistema operativo por debajo. Python tiene un modelo parecido con <code>asyncio</code>: un solo hilo y un bucle de eventos que reparte turnos.</p></div><figure class="fig fig-flujo" id="06-diagrama-1"><div class="lienzo"><svg viewBox="0 0 900 340" style="min-width:740px" role="img" aria-label="Un solo hilo, y la espera afuera. Una línea de tiempo con dos carriles. En el carril de arriba, el hilo de JavaScript, ejecuta el script al principio y, mucho después, el callback con los pedidos que llegaron; en medio queda libre. En el carril de abajo, el entorno (el sistema operativo y la red), espera la respuesta del servidor durante 800 milisegundos sin usar el hilo. Mientras el entorno espera, el hilo de JavaScript puede atender otras cosas, como un clic. Cuando la respuesta llega, el callback entra a la cola y corre cuando el hilo está libre.">
+<defs>
+<marker id="f06d1-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="fl-muted"/></marker>
+</defs>
+<text x="20" y="30" class="t t-xs t-m" text-anchor="start">tiempo →</text>
+<text x="20" y="78" class="t t-b" text-anchor="start">Hilo de JavaScript</text>
+<text x="20" y="94" class="t t-xs t-m" text-anchor="start">(hace una cosa a la vez)</text>
+<rect x="220" y="62" width="120" height="44" rx="8" class="c-red" />
+<text x="280" y="89" class="t t-mono k-red" text-anchor="middle">script</text>
+<rect x="340" y="62" width="280" height="44" rx="8" class="caja" stroke-dasharray="5 4"/>
+<text x="480" y="80" class="t t-s t-m" text-anchor="middle">libre: atiende clics y otros</text>
+<text x="480" y="96" class="t t-s t-m" text-anchor="middle">callbacks que ya estén en la cola</text>
+<rect x="620" y="62" width="190" height="44" rx="8" class="c-red" />
+<text x="715" y="89" class="t t-s t-mono k-red" text-anchor="middle">callback: llegaron</text>
+<text x="20" y="168" class="t t-b" text-anchor="start">Entorno</text>
+<text x="20" y="184" class="t t-xs t-m" text-anchor="start">(sistema operativo y red)</text>
+<rect x="260" y="150" width="360" height="44" rx="8" class="d-casa" />
+<text x="440" y="177" class="t t-s t-mono k-casa" text-anchor="middle">esperar al servidor: 800 ms</text>
+<path d="M280 106L280 150" class="ln ln-d" marker-end="url(#f06d1-a)"/>
+<text x="290" y="130" class="t t-xs t-m" text-anchor="start">pedirPedidos(…): el script pide y sigue</text>
+<path d="M620 194C640 150 690 150 700 106" class="ln ln-d" marker-end="url(#f06d1-a)"/>
+<text x="650" y="215" class="t t-xs t-m" text-anchor="start">llega la respuesta: el callback</text>
+<text x="650" y="229" class="t t-xs t-m" text-anchor="start">espera su turno en la cola</text>
+<path d="M220 244H810" class="ln"/>
+<path d="M220 238V250" class="ln"/>
+<text x="220" y="266" class="t t-xs t-m" text-anchor="middle">0 ms</text>
+<path d="M280 238V250" class="ln"/>
+<path d="M620 238V250" class="ln"/>
+<text x="620" y="266" class="t t-xs t-m" text-anchor="middle">≈ 800 ms</text>
+<rect x="20" y="284" width="860" height="44" rx="10" class="caja" />
+<text x="450" y="302" class="t t-xs t-m" text-anchor="middle">Como una tienda con una sola caja: Amparo cobra a un cliente a la vez, pero mientras el repartidor busca un pedido en la bodega</text>
+<text x="450" y="318" class="t t-xs t-m" text-anchor="middle">(el entorno), ella sigue cobrando. Esperar no ocupa la caja; atender sí.</text>
+</svg></div><figcaption><b>Un solo hilo, y la espera afuera.</b> Dos carriles en una línea de tiempo. Arriba, el hilo de JavaScript: ejecuta el script, que pide los pedidos al servidor, y sigue; después queda libre para atender clics y otros callbacks. Abajo, el entorno espera la respuesta del servidor durante unos 800 ms sin usar el hilo. Cuando la respuesta llega, el callback espera su turno en la cola y corre apenas el hilo está libre.</figcaption></figure><div class="prose"><p>El resto del capítulo tiene un objetivo: saber, mirando un fragmento de código, <b>en qué orden va a imprimir sus líneas</b>. Para eso hay que conocer las cuatro piezas que lo deciden: la pila, el entorno y las dos colas, con el event loop que las conecta. Los modelos de concurrencia de otros lenguajes (hilos, goroutines, actores) y cómo se comparan con este están en <a href="https://aaramirez.github.io/backend/03-concurrencia.html" target="_blank" rel="noopener">Backend y APIs, capítulo 3</a>, y qué es un hilo para el sistema operativo, en <a href="https://aaramirez.github.io/sistemas-operativos/04-hilos.html" target="_blank" rel="noopener">Sistemas operativos, capítulo 4</a>.</p></div></section>
+<section><h2>La pila de llamadas</h2><div class="prose"><p>Cuando una función llama a otra, el motor tiene que acordarse de dónde volver. La estructura que lo recuerda es la <b>pila de llamadas</b> (<i>call stack</i>): una pila de <b>marcos</b> (<i>stack frames</i>), uno por cada función que está ejecutándose y no ha terminado. Se llama pila porque lo último que entra es lo primero que sale, como una pila de platos. El marco de la cima es el que se está ejecutando.</p><p>Cuando Amparo calcula el total de un pedido, el recorrido es este (simplificado):</p><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">function buscarProducto(codigo) { return PRODUCTOS.find((p) =&gt; p.codigo === codigo); }</span>
+<span class="ln">function subtotalPedido(pedido) { /* … buscarProducto por cada línea … */ }</span>
+<span class="ln">function totalPedido(pedido)    { /* … sub = subtotalPedido(pedido) … */ }</span>
+<span class="ln"></span>
+<span class="ln">totalPedido(PEDIDOS[2]);</span></code></pre><button type="button" class="copiar copiar-todo">Copiar</button></div><p>El script entra a la pila. Llama a <code>totalPedido</code>, que entra encima. Esta llama a <code>subtotalPedido</code>, que entra encima, y esta a <code>buscarProducto</code>. En ese momento hay cuatro marcos y el de la cima, <code>buscarProducto</code>, es el que corre. Cuando termina, sale de la pila y devuelve su resultado a quien lo llamó, <code>subtotalPedido</code>, que sigue desde donde se quedó. Así hasta que la pila queda vacía.</p></div><figure class="fig fig-esquema" id="06-diagrama-2"><div class="lienzo"><svg viewBox="0 0 900 410" style="min-width:740px" role="img" aria-label="La pila de llamadas en cuatro momentos, al calcular totalPedido. En el primero solo está el script. En el segundo, el script llama a totalPedido, que entra encima. En el tercero, totalPedido llama a subtotalPedido. En el cuarto, subtotalPedido llama a buscarProducto, que queda en la cima. La función de la cima es la que se ejecuta. Cuando una función termina, sale de la pila y el control vuelve a la que está debajo. Abajo, un aviso: si una función se llama a sí misma sin parar, la pila se llena y JavaScript lanza RangeError: Maximum call stack size exceeded.">
+<defs>
+<marker id="f06d2-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="fl-muted"/></marker>
+</defs>
+<rect x="10" y="10" width="210" height="260" rx="12" class="caja" />
+<text x="115" y="34" class="t t-s t-b" text-anchor="middle">1. Arranca el script</text>
+<rect x="30" y="210" width="170" height="36" rx="8" class="c-red" />
+<text x="115.0" y="232.0" class="t t-s t-mono k-red" text-anchor="middle">script</text>
+<text x="115" y="202" class="t t-xs t-m" text-anchor="middle">cima: se ejecuta</text>
+<rect x="230" y="10" width="210" height="260" rx="12" class="caja" />
+<text x="335" y="34" class="t t-s t-b" text-anchor="middle">2. Llama a totalPedido</text>
+<rect x="250" y="210" width="170" height="36" rx="8" class="c-red" />
+<text x="335.0" y="232.0" class="t t-s t-mono k-red" text-anchor="middle">script</text>
+<rect x="250" y="166" width="170" height="36" rx="8" class="c-tra" />
+<text x="335.0" y="188.0" class="t t-s t-mono k-tra" text-anchor="middle">totalPedido</text>
+<text x="335" y="158" class="t t-xs t-m" text-anchor="middle">cima: se ejecuta</text>
+<rect x="450" y="10" width="210" height="260" rx="12" class="caja" />
+<text x="555" y="34" class="t t-s t-b" text-anchor="middle">3. Llama a subtotalPedido</text>
+<rect x="470" y="210" width="170" height="36" rx="8" class="c-red" />
+<text x="555.0" y="232.0" class="t t-s t-mono k-red" text-anchor="middle">script</text>
+<rect x="470" y="166" width="170" height="36" rx="8" class="c-tra" />
+<text x="555.0" y="188.0" class="t t-s t-mono k-tra" text-anchor="middle">totalPedido</text>
+<rect x="470" y="122" width="170" height="36" rx="8" class="c-apl" />
+<text x="555.0" y="144.0" class="t t-s t-mono k-apl" text-anchor="middle">subtotalPedido</text>
+<text x="555" y="114" class="t t-xs t-m" text-anchor="middle">cima: se ejecuta</text>
+<rect x="670" y="10" width="210" height="260" rx="12" class="caja" />
+<text x="775" y="34" class="t t-s t-b" text-anchor="middle">4. Llama a buscarProducto</text>
+<rect x="690" y="210" width="170" height="36" rx="8" class="c-red" />
+<text x="775.0" y="232.0" class="t t-s t-mono k-red" text-anchor="middle">script</text>
+<rect x="690" y="166" width="170" height="36" rx="8" class="c-tra" />
+<text x="775.0" y="188.0" class="t t-s t-mono k-tra" text-anchor="middle">totalPedido</text>
+<rect x="690" y="122" width="170" height="36" rx="8" class="c-apl" />
+<text x="775.0" y="144.0" class="t t-s t-mono k-apl" text-anchor="middle">subtotalPedido</text>
+<rect x="690" y="78" width="170" height="36" rx="8" class="c-enl" />
+<text x="775.0" y="100.0" class="t t-s t-mono k-enl" text-anchor="middle">buscarProducto</text>
+<text x="775" y="70" class="t t-xs t-m" text-anchor="middle">cima: se ejecuta</text>
+<text x="450" y="296" class="t t-s t-m" text-anchor="middle">Al terminar, cada función sale de la pila y el control vuelve a la que la llamó: buscarProducto, subtotalPedido, totalPedido.</text>
+<text x="450" y="312" class="t t-xs t-m" text-anchor="middle">(La pila real tiene más marcos: reduce y find también aparecen mientras corren sus funciones.)</text>
+<rect x="120" y="332" width="660" height="62" rx="10" class="caja" style="stroke:var(--warm)"/>
+<text x="450" y="356" class="t t-s" text-anchor="middle">Si una función se llama a sí misma sin parar, la pila se llena:</text>
+<text x="450" y="376" class="t t-s t-mono k-warm" text-anchor="middle">RangeError: Maximum call stack size exceeded</text>
+</svg></div><figcaption><b>La pila de llamadas en cuatro momentos.</b> Cuatro columnas, de izquierda a derecha: en la primera solo está el script; en la segunda entra <code>totalPedido</code>; en la tercera, <code>subtotalPedido</code>; en la cuarta, <code>buscarProducto</code>, en la cima. La función de la cima es la que se ejecuta. Al terminar, cada una sale y el control vuelve a la de abajo. Una caja inferior muestra lo que pasa si una función se llama a sí misma sin parar: <code>RangeError: Maximum call stack size exceeded</code>.</figcaption></figure><div class="prose"><p>La pila tiene un tamaño máximo. Una función que se llama a sí misma sin condición de parada (una recursión infinita) la va llenando hasta que el motor se rinde con un error: <code>RangeError: Maximum call stack size exceeded</code>. Ese mensaje es el que aparece en la consola cuando un programa se queda en un ciclo de llamadas. La <b>traza</b> (<i>stack trace</i>, rastro de llamadas) que acompaña a todo error es una foto de la pila en el momento en que ocurrió: por eso lista las funciones de la más reciente a la más antigua.</p><p>Lo importante para lo que sigue es una regla: <b>mientras la pila no esté vacía, nada más corre</b>. Cada llamada se ejecuta hasta el final antes de que otra cosa pueda empezar. Esa propiedad se llama «ejecutar hasta terminar» (<i>run-to-completion</i>), y es lo que garantiza que dos funciones nunca se pisen.</p></div></section>
+<section><h2>Las API del entorno: temporizadores, red y eventos</h2><div class="prose"><p>Si todo corriera solo en la pila, esperar sería imposible: no existe una instrucción de JavaScript que sea «espera 800 milisegundos» sin ocupar la pila. Lo que el lenguaje no trae lo ofrece el <b>entorno</b> (<i>host environment</i>), que es el navegador o Node: funciones que le piden a otro hilo, o al sistema operativo, que haga la espera. Son las <b>API del entorno</b> (<i>API</i>, de <i>Application Programming Interface</i>, interfaz de programación: el conjunto de funciones que una pieza ofrece para que otra las use; en el navegador se llaman <i>Web APIs</i>): <code>setTimeout</code> y <code>setInterval</code> (temporizadores), <code>fetch</code> (red), <code>addEventListener</code> (clics y teclas) y, en Node, las lecturas de archivos. No son parte del lenguaje JavaScript: <code>setTimeout</code> no está en la especificación del lenguaje, sino en la del navegador y en la documentación de Node.</p><p>El patrón es siempre el mismo. El código le entrega al entorno un <b>callback</b> (<i>callback</i>, la función que quiere que se llame cuando el trabajo termine) y sigue ejecutando:</p><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">console.log("1. pido los pedidos al servidor");</span>
+<span class="ln">pedirPedidos({ demora: 100 }).then((pedidos) =&gt; {</span>
+<span class="ln">  console.log("3. llegaron " + pedidos.length + " pedidos");</span>
+<span class="ln">});</span>
+<span class="ln">console.log("2. sigo con otra cosa mientras llegan");</span></code></pre><button type="button" class="copiar copiar-todo">Copiar</button></div><p><code>pedirPedidos</code> es el servidor simulado del curso: por dentro hace un <code>setTimeout</code> y devuelve una <b>promesa</b> (<i>promise</i>, un objeto que representa un resultado que todavía no llegó; el capítulo 7 la estudia a fondo). <code>pedirPedidos</code> termina enseguida, y el control pasa a la línea siguiente. Cuando pasan los 100 ms, es el entorno, no el código, quien se acuerda del callback. Es lo que imprime <code>cap06-event-loop/servidor.mjs</code> en el proyecto:</p><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">1. pido los pedidos al servidor</span>
+<span class="ln">2. sigo con otra cosa mientras llegan</span>
+<span class="ln">3. llegaron 6 pedidos</span></code></pre><button type="button" class="copiar copiar-todo">Copiar</button></div><p>Una consecuencia directa: el <b>retraso</b> de un temporizador es un mínimo, nunca una garantía. <code>setTimeout(f, 100)</code> significa «no antes de 100 ms»; si la pila está ocupada cuando vence, el callback espera. Y <code>setTimeout(f, 0)</code> no significa «ahora»: significa «en cuanto se pueda, después de lo que ya está corriendo». En Node, un retraso menor que 1 se convierte en 1 ms; en los navegadores, tras cinco temporizadores anidados el mínimo sube a 4 ms.</p><p>Tampoco es el entorno quien ejecuta el callback. El entorno solo lo pone en la fila. Quién lo saca de ahí y lo mete a la pila es la pieza que da nombre al capítulo.</p></div></section>
+<section><h2>La cola de tareas y la de microtareas</h2><div class="prose"><p>Cuando un temporizador vence, o llega una respuesta de red, o el usuario hace clic, el entorno tiene un callback listo para correr. No puede ponerlo directamente en la pila, porque quizá hay código corriendo. Lo deja en una <b>cola</b>: una fila donde el primero en llegar es el primero en salir. JavaScript tiene dos:</p><ul><li>La <b>cola de tareas</b> (<i>task queue</i>, a veces llamada <i>macrotask queue</i>) guarda los callbacks de temporizadores, de eventos del usuario y de red. Cada elemento es una <b>tarea</b> (<i>task</i>).</li><li>La <b>cola de microtareas</b> (<i>microtask queue</i>) guarda los callbacks de las promesas (los de <code>then</code>, <code>catch</code> y <code>finally</code>), lo que sigue a cada <code>await</code> y lo que se pide con <code>queueMicrotask(f)</code>. Cada elemento es una <b>microtarea</b> (<i>microtask</i>).</li></ul><p>Y entre las colas y la pila trabaja el <b>event loop</b> (<i>event loop</i>, bucle de eventos), un ciclo que se repite mientras el programa esté vivo y hace siempre lo mismo: mira si la pila está vacía; si lo está, saca algo de las colas y lo mete a la pila. La regla de la prioridad, que es la que explica casi todos los «misterios» de orden, tiene dos partes:</p><ol class="steps"><li><span>Cuando la pila queda vacía, el event loop <b>vacía por completo la cola de microtareas</b>, incluidas las que se agreguen mientras tanto.</span></li><li><span>Solo cuando no queda ninguna microtarea toma <b>una</b> tarea de la cola de tareas y la ejecuta.</span></li></ol></div><figure class="fig fig-arquitectura" id="06-diagrama-3"><div class="lienzo"><svg viewBox="0 0 920 480" style="min-width:760px" role="img" aria-label="Las piezas del event loop. A la izquierda la pila de llamadas, donde corre el código. Al centro el entorno, que es el navegador o Node, con temporizadores, red y eventos. A la derecha dos colas: la de microtareas, para los callbacks de las promesas cumplidas, y la de tareas, para los callbacks de temporizadores, red y eventos. El código en la pila le pide trabajo al entorno con setTimeout o fetch. Cuando el temporizador vence o llega la respuesta, el entorno mete el callback en la cola de tareas. Cuando una promesa se cumple, su callback va a la cola de microtareas. El event loop mira la pila: si está vacía, primero vacía las microtareas y después toma una tarea y la pone en la pila.">
+<defs>
+<marker id="f06d3-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="fl-muted"/></marker>
+</defs>
+<rect x="20" y="90" width="200" height="250" rx="12" class="c-red" />
+<text x="120" y="114" class="t t-b k-red" text-anchor="middle">Pila de llamadas</text>
+<rect x="40" y="130" width="160" height="30" rx="8" class="caja" />
+<text x="120.0" y="149.0" class="t t-s t-mono " text-anchor="middle">callback()</text>
+<rect x="40" y="168" width="160" height="30" rx="8" class="caja" />
+<text x="120.0" y="187.0" class="t t-s t-mono " text-anchor="middle">totalPedido()</text>
+<rect x="40" y="206" width="160" height="30" rx="8" class="caja" />
+<text x="120.0" y="225.0" class="t t-s t-mono " text-anchor="middle">script</text>
+<text x="120" y="270" class="t t-xs t-m" text-anchor="middle">donde corre el código:</text>
+<text x="120" y="284" class="t t-xs t-m" text-anchor="middle">una función a la vez</text>
+<rect x="300" y="70" width="240" height="150" rx="12" class="d-casa" />
+<text x="420" y="94" class="t t-b k-casa" text-anchor="middle">Entorno (navegador o Node)</text>
+<text x="320" y="122" class="t t-s t-mono" text-anchor="start">temporizadores: setTimeout</text>
+<text x="320" y="144" class="t t-s t-mono" text-anchor="start">red: fetch, lecturas de archivo</text>
+<text x="320" y="166" class="t t-s t-mono" text-anchor="start">eventos: clics, teclas</text>
+<rect x="620" y="60" width="280" height="70" rx="12" class="c-enl" />
+<text x="760" y="82" class="t t-b k-enl" text-anchor="middle">Cola de microtareas</text>
+<rect x="634" y="94" width="76" height="26" rx="13" class="caja" />
+<text x="672.0" y="111.0" class="t t-xs t-mono " text-anchor="middle">then</text>
+<rect x="716" y="94" width="76" height="26" rx="13" class="caja" />
+<text x="754.0" y="111.0" class="t t-xs t-mono " text-anchor="middle">await</text>
+<rect x="798" y="94" width="88" height="26" rx="13" class="caja" />
+<text x="842.0" y="111.0" class="t t-xs t-mono " text-anchor="middle">queueMicro…</text>
+<rect x="620" y="150" width="280" height="70" rx="12" class="c-fis" />
+<text x="760" y="172" class="t t-b k-fis" text-anchor="middle">Cola de tareas</text>
+<rect x="634" y="184" width="76" height="26" rx="13" class="caja" />
+<text x="672.0" y="201.0" class="t t-xs t-mono " text-anchor="middle">timer</text>
+<rect x="716" y="184" width="76" height="26" rx="13" class="caja" />
+<text x="754.0" y="201.0" class="t t-xs t-mono " text-anchor="middle">red</text>
+<rect x="798" y="184" width="88" height="26" rx="13" class="caja" />
+<text x="842.0" y="201.0" class="t t-xs t-mono " text-anchor="middle">clic</text>
+<path d="M220 150L298 150" class="ln" marker-end="url(#f06d3-a)"/>
+<text x="259" y="140" class="t t-xs t-b" text-anchor="middle">① pide</text>
+<path d="M540 190L618 190" class="ln" marker-end="url(#f06d3-a)"/>
+<text x="579" y="180" class="t t-xs t-b" text-anchor="middle">② vence</text>
+<path d="M120 90V44H760V58" class="ln s-enl" marker-end="url(#f06d3-a)"/>
+<text x="440" y="38" class="t t-xs t-b" text-anchor="middle">③ una promesa se cumple: su then va a las microtareas</text>
+<rect x="300" y="300" width="240" height="60" rx="12" class="caja" />
+<text x="420" y="322" class="t t-b" text-anchor="middle">El event loop</text>
+<text x="420" y="342" class="t t-xs t-m" text-anchor="middle">¿pila vacía? entonces mete lo que sigue</text>
+<path d="M900 95H912V330H540" class="ln s-enl ln-d"/>
+<path d="M900 185H912" class="ln s-fis ln-d"/>
+<path d="M300 330C260 330 170 340 120 342" class="ln" marker-end="url(#f06d3-a)"/>
+<text x="210" y="372" class="t t-xs t-b" text-anchor="middle">④ primero todas las microtareas;</text>
+<text x="210" y="386" class="t t-xs t-b" text-anchor="middle">después una sola tarea</text>
+<rect x="20" y="410" width="880" height="54" rx="10" class="caja" />
+<text x="460" y="430" class="t t-xs t-m" text-anchor="middle">Las dos colas esperan a que la pila quede vacía. Las microtareas tienen prioridad sobre las tareas, y cada tarea corre completa,</text>
+<text x="460" y="446" class="t t-xs t-m" text-anchor="middle">sin que nada la interrumpa. El entorno espera y avisa; solo el event loop mueve callbacks a la pila.</text>
+</svg></div><figcaption><b>Las piezas del event loop.</b> A la izquierda, la pila de llamadas, donde corre el código. Al centro, el entorno (navegador o Node) con temporizadores, red y eventos. A la derecha, la cola de microtareas (los <code>then</code> y los <code>await</code>) y la cola de tareas (temporizadores, red y clics). ① El código le pide trabajo al entorno con <code>setTimeout</code> o <code>fetch</code>. ② Al vencer, el entorno deja el callback en la cola de tareas. ③ Cuando una promesa se cumple, su <code>then</code> va a la cola de microtareas. ④ El event loop, cuando la pila está vacía, vacía primero las microtareas y después toma una tarea.</figcaption></figure><div class="prose"><p>Es el diagrama central del capítulo. Cada flecha corresponde a una frase que ya leíste: el código le pide trabajo al entorno, el entorno deja los callbacks en las colas, y solo el event loop los pasa a la pila. En Node, el mecanismo lo implementa una biblioteca llamada libuv, con varias fases por vuelta del ciclo; las ideas de este capítulo (la pila, las dos colas y la prioridad de las microtareas) valen igual.</p></div><div class="lab" id="06-lab-1"><div class="lab-title"><span class="tag">Laboratorio</span><h3>Animación del event loop: mira cómo se mueve cada llamada entre la pila y las colas</h3></div><p class="hint">Elige un fragmento y avanza con Paso, o pulsa Iniciar para que corra solo. Cada traza se comprobó contra la ejecución real en Node 24, y lo que aparece en la consola al final es lo que imprime el programa de verdad. En cada paso mira la línea de código que se ejecuta, la pila de llamadas, el entorno, las dos colas y la consola. Empieza con «Un temporizador y una promesa»: observa que el callback del temporizador espera en la cola de tareas aunque venza enseguida, y que la microtarea de la promesa pasa primero. Después prueba «Una microtarea dentro de una tarea» y «async y await».</p><style>
+[id="06-lab-1"] .j6l1-rot{font:700 .7rem var(--f-display);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);display:block;margin-bottom:4px}
+[id="06-lab-1"] .j6l1-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;align-items:start}
+@media (min-width:880px){[id="06-lab-1"] .j6l1-grid{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}}
+[id="06-lab-1"] .opciones{grid-template-columns:2fr 1fr}
+[id="06-lab-1"] .j6l1-cod{font:500 .74rem/1.6 var(--f-mono);font-variant-ligatures:none;background:var(--paper);border-radius:8px;padding:8px 0;margin:0;overflow-x:auto}
+[id="06-lab-1"] .j6l1-ln{display:block;white-space:pre;padding:0 10px 0 0;border-left:3px solid transparent}
+[id="06-lab-1"] .j6l1-ln.j6l1-act{background:var(--accent-soft);border-left-color:var(--accent)}
+[id="06-lab-1"] .j6l1-n{display:inline-block;width:2.2em;text-align:right;padding-right:10px;color:var(--muted);user-select:none}
+[id="06-lab-1"] .j6l1-esc{display:grid;gap:8px;min-width:0}
+[id="06-lab-1"] .j6l1-cajas{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+[id="06-lab-1"] .j6l1-caja{border:1.5px solid var(--line);border-radius:8px;padding:6px 8px;background:var(--card);min-width:0;min-height:96px}
+[id="06-lab-1"] .j6l1-caja.j6l1-pila{border-color:var(--accent)}
+[id="06-lab-1"] .j6l1-caja.j6l1-micro{border-color:var(--good)}
+[id="06-lab-1"] .j6l1-caja.j6l1-tarea{border-color:var(--warm)}
+[id="06-lab-1"] .j6l1-caja b{display:block;font:700 .66rem var(--f-display);letter-spacing:.07em;text-transform:uppercase;color:var(--muted);margin-bottom:4px}
+[id="06-lab-1"] .j6l1-lista{display:flex;gap:4px;min-height:60px;margin:0;padding:0;list-style:none}
+[id="06-lab-1"] .j6l1-lista.j6l1-v{flex-direction:column}
+[id="06-lab-1"] .j6l1-lista.j6l1-h{flex-direction:column}
+[id="06-lab-1"] .j6l1-it{font:500 .72rem/1.35 var(--f-mono);font-variant-ligatures:none;border-radius:6px;padding:3px 6px;overflow-wrap:anywhere;border:1px solid var(--line);background:var(--paper)}
+[id="06-lab-1"] .j6l1-pila .j6l1-it{background:var(--accent-soft);border-color:var(--accent)}
+[id="06-lab-1"] .j6l1-micro .j6l1-it{background:var(--good-soft);border-color:var(--good)}
+[id="06-lab-1"] .j6l1-tarea .j6l1-it{background:var(--warm-soft);border-color:var(--warm)}
+[id="06-lab-1"] .j6l1-it.j6l1-nuevo{animation:j6l1-entra .45s ease-out}
+@keyframes j6l1-entra{from{transform:translateY(-8px) scale(.96);opacity:0}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion: reduce){[id="06-lab-1"] .j6l1-it.j6l1-nuevo{animation:none}}
+[id="06-lab-1"] .j6l1-vacio{font:400 .72rem var(--f-display);color:var(--muted);font-style:italic}
+[id="06-lab-1"] .j6l1-cons{font:500 .78rem/1.5 var(--f-mono);font-variant-ligatures:none;background:var(--ink);color:var(--paper);border-radius:8px;padding:8px 12px;margin:0;min-height:5.2em;white-space:pre-wrap;overflow-wrap:anywhere}
+[id="06-lab-1"] .j6l1-cons .j6l1-nl{color:var(--accent-soft);font-weight:700}
+[id="06-lab-1"] .j6l1-barra{font:600 .78rem var(--f-display);color:var(--muted)}
+[id="06-lab-1"] .readout.texto{display:block;line-height:1.55}
+</style>
+<div class="opciones">
+  <label>Fragmento
+    <select id="j6l1-sel" aria-label="Fragmento de código">
+      <option value="basico">Un temporizador y una promesa</option>
+      <option value="cadena">Dos temporizadores y una cadena de promesas</option>
+      <option value="microEnTarea">Una microtarea dentro de una tarea</option>
+      <option value="await">async y await</option>
+      <option value="servidor">Los pedidos del servidor simulado</option>
+    </select></label>
+  <label>Velocidad
+    <select id="j6l1-vel" aria-label="Velocidad de la animación">
+      <option value="1900">Lenta</option><option value="1200" selected>Normal</option><option value="550">Rápida</option>
+    </select></label>
+</div>
+<div class="btns">
+  <button type="button" id="j6l1-paso">Paso</button>
+  <button type="button" id="j6l1-play" aria-pressed="false">Iniciar</button>
+  <button type="button" id="j6l1-rein">Reiniciar</button>
+</div>
+<div class="j6l1-barra" id="j6l1-barra"></div>
+<div class="j6l1-grid">
+  <div><span class="j6l1-rot">Código</span><pre class="j6l1-cod" id="j6l1-cod" aria-label="Código del fragmento"></pre></div>
+  <div class="j6l1-esc">
+    <div class="j6l1-cajas">
+      <div class="j6l1-caja j6l1-pila"><b>Pila de llamadas</b><ul class="j6l1-lista j6l1-v" id="j6l1-pila" aria-label="Pila de llamadas"></ul></div>
+      <div class="j6l1-caja"><b>Entorno (temporizadores, red)</b><ul class="j6l1-lista j6l1-v" id="j6l1-api" aria-label="API del entorno"></ul></div>
+      <div class="j6l1-caja j6l1-micro"><b>Cola de microtareas</b><ul class="j6l1-lista j6l1-h" id="j6l1-micro" aria-label="Cola de microtareas"></ul></div>
+      <div class="j6l1-caja j6l1-tarea"><b>Cola de tareas</b><ul class="j6l1-lista j6l1-h" id="j6l1-tarea" aria-label="Cola de tareas"></ul></div>
+    </div>
+    <div><span class="j6l1-rot">Consola</span><pre class="j6l1-cons" id="j6l1-cons" aria-label="Consola"></pre></div>
+  </div>
+</div>
+<div class="readout texto" aria-live="polite"><span id="j6l1-out"></span></div></div><div class="prose"><p>Hay una excepción propia de Node que conviene conocer, porque confunde al comparar con el navegador. Node tiene una tercera cola, la de <code>process.nextTick(f)</code>, que corre antes que las microtareas de las promesas. En un archivo CommonJS (<code>.cjs</code>) el orden es <code>nextTick</code>, promesa, <code>queueMicrotask</code>; en un módulo ES (<code>.mjs</code>) es promesa, <code>queueMicrotask</code>, <code>nextTick</code>, porque el propio módulo se ejecuta dentro de una microtarea. El proyecto trae los dos archivos, <code>colas-de-node.mjs</code> y <code>colas-de-node.cjs</code>, y Node 24 imprime justo esos órdenes. En el navegador <code>process.nextTick</code> no existe, y para el resto de este capítulo no hace falta.</p></div></section>
+<section><h2>El orden: código síncrono, microtareas y luego la siguiente tarea</h2><div class="prose"><p>Con las piezas en su lugar, el orden de ejecución de cualquier fragmento sale de una receta de tres pasos:</p><ol class="steps"><li><span><b>Primero todo el código síncrono</b>: el script entero, línea por línea, hasta que la pila queda vacía. Lo que se pidió al entorno o a las promesas espera.</span></li><li><span><b>Después, todas las microtareas</b>, por orden de llegada, hasta vaciar la cola. Si una microtarea agrega otra, también corre antes de seguir.</span></li><li><span><b>Después, una tarea</b> de la cola de tareas. Al terminar vuelve al paso 2: se vacían otra vez las microtareas, y recién entonces sigue otra tarea.</span></li></ol><p>Esta es la receta aplicada a <code>cap06-event-loop/orden-basico.mjs</code>:</p><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">console.log("A: pedido recibido");</span>
+<span class="ln">setTimeout(() =&gt; console.log("D: aviso al repartidor"), 0);</span>
+<span class="ln">Promise.resolve().then(() =&gt; console.log("C: existencias al día"));</span>
+<span class="ln">console.log("B: fin del script");</span></code></pre><button type="button" class="copiar copiar-todo">Copiar</button></div><p>El script imprime A, pide un temporizador de 0 ms, deja el <code>then</code> de una promesa ya cumplida en la cola de microtareas e imprime B. La pila queda vacía. El event loop vacía las microtareas: imprime C. Y solo después toma la tarea del temporizador: imprime D. La consola muestra A, B, C y D, en ese orden, aunque en el código aparezca D antes que C. Node 24 imprime exactamente eso.</p></div><figure class="fig fig-flujo" id="06-diagrama-4"><div class="lienzo"><svg viewBox="0 0 900 470" style="min-width:740px" role="img" aria-label="El ciclo del event loop como diagrama de flujo, con un ejemplo. A la izquierda: se ejecuta el script o una tarea hasta que la pila queda vacía; mientras haya microtareas se ejecutan una por una, y las que nazcan durante ese proceso también; después, en el navegador, puede pintarse la pantalla; luego, si hay una tarea en la cola, se toma la más antigua y el ciclo vuelve a empezar; si no hay, se espera. A la derecha, el ejemplo orden-basico: en el paso 1 corre el script e imprime A y B; en el paso 2 las microtareas imprimen C; en el paso 3 la tarea del temporizador imprime D. El orden es A, B, C, D.">
+<defs>
+<marker id="f06d4-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="fl-muted"/></marker>
+</defs>
+<rect x="60" y="14" width="250" height="40" rx="8" class="c-red" />
+<text x="185.0" y="38.0" class="t t-s k-red" text-anchor="middle">Ejecutar el script o una tarea</text>
+<path d="M185 54L185 84" class="ln" marker-end="url(#f06d4-a)"/>
+<path d="M185 84L270 112L185 140L100 112Z" class="caja"/>
+<text x="185" y="116" class="t t-xs t-mono" text-anchor="middle">¿hay microtareas?</text>
+<text x="285" y="104" class="t t-xs t-b" text-anchor="start">sí</text>
+<path d="M270 112L330 112" class="ln" marker-end="url(#f06d4-a)"/>
+<rect x="332" y="94" width="130" height="36" rx="8" class="c-enl" />
+<text x="397.0" y="116.0" class="t t-s k-enl" text-anchor="middle">ejecutar una</text>
+<path d="M397 94V70H185V84" class="ln s-enl ln-d" marker-end="url(#f06d4-a)"/>
+<text x="398" y="150" class="t t-xs t-m" text-anchor="middle">(si crea más, también corren</text>
+<text x="398" y="164" class="t t-xs t-m" text-anchor="middle">antes de seguir)</text>
+<text x="195" y="158" class="t t-xs t-b" text-anchor="start">no</text>
+<path d="M185 140L185 196" class="ln" marker-end="url(#f06d4-a)"/>
+<rect x="60" y="198" width="250" height="34" rx="8" class="caja" />
+<text x="185.0" y="219.0" class="t t-xs t-m" text-anchor="middle">(navegador) pintar la pantalla si toca</text>
+<path d="M185 232L185 262" class="ln" marker-end="url(#f06d4-a)"/>
+<path d="M185 262L270 290L185 318L100 290Z" class="caja"/>
+<text x="185" y="294" class="t t-xs t-mono" text-anchor="middle">¿hay tareas?</text>
+<text x="285" y="282" class="t t-xs t-b" text-anchor="start">sí</text>
+<path d="M270 290L330 290" class="ln" marker-end="url(#f06d4-a)"/>
+<rect x="332" y="272" width="130" height="36" rx="8" class="c-fis" />
+<text x="397.0" y="294.0" class="t t-xs k-fis" text-anchor="middle">tomar la más antigua</text>
+<path d="M462 290H480V34H312" class="ln s-fis ln-d" marker-end="url(#f06d4-a)"/>
+<text x="330" y="28" class="t t-xs t-m" text-anchor="start">vuelve a empezar</text>
+<text x="195" y="336" class="t t-xs t-b" text-anchor="start">no</text>
+<path d="M185 318L185 362" class="ln" marker-end="url(#f06d4-a)"/>
+<rect x="60" y="364" width="250" height="34" rx="8" class="caja" />
+<text x="185.0" y="385.0" class="t t-xs t-m" text-anchor="middle">esperar a que el entorno avise</text>
+<rect x="540" y="14" width="350" height="300" rx="12" class="caja" />
+<text x="715" y="38" class="t t-b" text-anchor="middle">Ejemplo: orden-basico.mjs</text>
+<text x="560" y="66" class="t t-xs t-mono" text-anchor="start">console.log("A: pedido recibido");</text>
+<text x="560" y="82" class="t t-xs t-mono" text-anchor="start">setTimeout(() =&gt; console.log("D…"), 0);</text>
+<text x="560" y="98" class="t t-xs t-mono" text-anchor="start">Promise.resolve().then(() =&gt; log("C…"));</text>
+<text x="560" y="114" class="t t-xs t-mono" text-anchor="start">console.log("B: fin del script");</text>
+<rect x="560" y="150" width="130" height="34" rx="8" class="c-red" />
+<text x="625.0" y="171.0" class="t t-xs t-mono k-red" text-anchor="middle">1. script</text>
+<path d="M690 167L716 167" class="ln" marker-end="url(#f06d4-a)"/>
+<text x="722" y="171" class="t t-xs t-mono" text-anchor="start">imprime A y B</text>
+<rect x="560" y="200" width="130" height="34" rx="8" class="c-enl" />
+<text x="625.0" y="221.0" class="t t-xs t-mono k-enl" text-anchor="middle">2. microtareas</text>
+<path d="M690 217L716 217" class="ln" marker-end="url(#f06d4-a)"/>
+<text x="722" y="221" class="t t-xs t-mono" text-anchor="start">imprime C</text>
+<rect x="560" y="250" width="130" height="34" rx="8" class="c-fis" />
+<text x="625.0" y="271.0" class="t t-xs t-mono k-fis" text-anchor="middle">3. una tarea</text>
+<path d="M690 267L716 267" class="ln" marker-end="url(#f06d4-a)"/>
+<text x="722" y="271" class="t t-xs t-mono" text-anchor="start">imprime D</text>
+<rect x="540" y="330" width="350" height="70" rx="12" class="caja" />
+<text x="715" y="356" class="t t-xs t-b t-m" text-anchor="middle">Orden en la consola</text>
+<rect x="590" y="366" width="44" height="26" rx="13" class="c-red" />
+<text x="612.0" y="383.0" class="t t-s t-mono k-red" text-anchor="middle">A</text>
+<rect x="650" y="366" width="44" height="26" rx="13" class="c-red" />
+<text x="672.0" y="383.0" class="t t-s t-mono k-red" text-anchor="middle">B</text>
+<rect x="710" y="366" width="44" height="26" rx="13" class="c-enl" />
+<text x="732.0" y="383.0" class="t t-s t-mono k-enl" text-anchor="middle">C</text>
+<rect x="770" y="366" width="44" height="26" rx="13" class="c-fis" />
+<text x="792.0" y="383.0" class="t t-s t-mono k-fis" text-anchor="middle">D</text>
+<text x="450" y="440" class="t t-s t-m" text-anchor="middle">Una tarea (o el script) corre completa. Antes de la siguiente tarea se vacía la cola de microtareas.</text>
+</svg></div><figcaption><b>El ciclo del event loop y un ejemplo.</b> A la izquierda, el diagrama de flujo: se ejecuta el script o una tarea; mientras haya microtareas se ejecutan una por una; en el navegador puede pintarse la pantalla; si hay tareas, se toma la más antigua y el ciclo vuelve a empezar; si no, se espera. A la derecha, el ejemplo <code>orden-basico.mjs</code>: el script imprime A y B, las microtareas imprimen C y una tarea imprime D.</figcaption></figure><div class="prose"><p>Dos detalles de la receta explican los casos que más sorprenden. El primero: una microtarea que nace <b>dentro de una tarea</b> corre antes de la tarea siguiente, aunque esa ya estuviera esperando. En <code>micro-en-tarea.mjs</code> hay dos temporizadores y el primero deja una promesa; la salida es <code>script</code>, <code>tarea 1</code>, <code>micro de la tarea 1</code>, <code>tarea 2</code>. El segundo: <code>await</code> parte una función en dos. Lo que está antes corre de forma síncrona, y lo que está después (la <b>continuación</b>, <i>continuation</i>) pasa a la cola de microtareas:</p><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">async function pedir() {</span>
+<span class="ln">  console.log("2. pedir empieza");</span>
+<span class="ln">  await null;</span>
+<span class="ln">  console.log("4. pedir continúa");</span>
+<span class="ln">}</span>
+<span class="ln">console.log("1. antes");</span>
+<span class="ln">pedir();</span>
+<span class="ln">console.log("3. después");</span></code></pre><button type="button" class="copiar copiar-todo">Copiar</button></div><p>La salida de <code>await.mjs</code> es 1, 2, 3 y 4, en ese orden: <code>pedir()</code> corre hasta el <code>await</code> e imprime el 2, vuelve al script para imprimir el 3, y solo cuando la pila queda vacía se ejecuta la continuación. Una <code>async function</code> no es magia: es una función que se pausa en cada <code>await</code> y se reanuda como microtarea. El capítulo 7 retoma <code>async</code> y <code>await</code> completos.</p><p>Hay un riesgo en la prioridad de las microtareas: si una microtarea agrega siempre otra, la cola nunca se vacía y ninguna tarea corre (tampoco se pinta la pantalla). Es una forma de congelar el hilo sin escribir un solo bucle.</p></div><div class="practica"><div class="practica-title"><span class="tag">En la terminal</span><h3>Predice el orden y córrelo en Node</h3></div><p>Vas a ejecutar los fragmentos del capítulo y a comprobar tu predicción contra lo que imprime Node. Necesitas Node 22 o más nuevo y el proyecto <code>tienda-js</code> (<a href="https://aaramirez.github.io/javascript/tienda-js.zip" target="_blank" rel="noopener">tienda-js.zip</a>). Antes de correr cada archivo, ábrelo, escribe en un papel el orden que esperas y después ejecútalo. Desde la carpeta <code>tienda-js</code>:</p><div class="cmds"><div class="cmd-panel" data-so="win mac linux"><div class="cmd-l"><code>node cap06-event-loop/orden-basico.mjs</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>node cap06-event-loop/cadena.mjs</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>node cap06-event-loop/micro-en-tarea.mjs</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>node cap06-event-loop/await.mjs</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>node cap06-event-loop/servidor.mjs</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>node cap06-event-loop/colas-de-node.cjs</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>node cap06-event-loop/colas-de-node.mjs</code><button type="button" class="copiar">Copiar</button></div></div></div><ol class="steps"><li><span>Compara cada salida con tu predicción y anota dónde fallaste.</span></li><li><span>En <code>orden-basico.mjs</code>, cambia el <code>0</code> del <code>setTimeout</code> por <code>1000</code> y vuelve a correrlo.</span></li><li><span>En <code>cadena.mjs</code>, mueve la línea de <code>console.log("fin")</code> al principio del archivo y corre otra vez.</span></li><li><span>En <code>servidor.mjs</code>, cambia <code>demora: 100</code> por <code>demora: 0</code> y corre.</span></li><li><span>Compara las salidas de <code>colas-de-node.cjs</code> y <code>colas-de-node.mjs</code>: el mismo código, con el orden de <code>nextTick</code> cambiado.</span></li></ol><p><b>Qué observar:</b> en los cinco primeros casos lo síncrono sale primero, después las microtareas y por último las tareas. Con <code>1000</code>, la salida solo cambia en cuánto tarda en aparecer D; el orden es el mismo, porque el retraso decide cuándo entra la tarea, no su prioridad sobre el código síncrono. Con <code>demora: 0</code> el mensaje «3. llegaron 6 pedidos» sigue saliendo al final: incluso con 0 ms, el callback pasa por la cola y espera a que termine el script. Y con <code>console.log("fin")</code> al principio de <code>cadena.mjs</code>, «fin» sale primero, pero <code>then 1</code> y <code>then 2</code> siguen saliendo antes que los dos <code>timeout</code>. En los dos últimos, tras <code>script</code>, el <code>.cjs</code> imprime <code>nextTick</code>, <code>promesa</code> y <code>queueMicrotask</code>; el <code>.mjs</code> imprime <code>promesa</code>, <code>queueMicrotask</code> y <code>nextTick</code>.</p></div><div class="lab" id="06-lab-2"><div class="lab-title"><span class="tag">Laboratorio</span><h3>¿En qué orden se imprime? Predice y luego ejecuta</h3></div><p class="hint">Elige un fragmento, toca las letras en el orden en que crees que se imprimen y pulsa Ejecutar. El fragmento corre de verdad en tu navegador, con sus temporizadores y sus promesas, y el laboratorio compara tu predicción con lo que imprimió y explica el orden. Hay siete fragmentos, del más sencillo («un temporizador y una promesa») a uno que mezcla <code>setTimeout</code>, <code>async</code>/<code>await</code> y promesas. Si te equivocas, repite el fragmento y mira dónde falló tu regla.</p><style>
+[id="06-lab-2"] .opciones{grid-template-columns:1fr}
+[id="06-lab-2"] .j6l2-rot{font:700 .7rem var(--f-display);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);display:block;margin-bottom:6px}
+[id="06-lab-2"] .j6l2-cod{font:500 .8rem/1.6 var(--f-mono);font-variant-ligatures:none;background:var(--paper);border-radius:8px;padding:10px 12px;margin:0;overflow-x:auto;white-space:pre}
+[id="06-lab-2"] .j6l2-fichas{display:flex;flex-wrap:wrap;gap:6px}
+[id="06-lab-2"] .j6l2-fichas button{font:600 .86rem var(--f-mono);min-width:2.6em}
+[id="06-lab-2"] .j6l2-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:10px}
+[id="06-lab-2"] .j6l2-caja{border:1.5px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--card);min-width:0;min-height:68px}
+[id="06-lab-2"] .j6l2-caja b{display:block;font:700 .66rem var(--f-display);letter-spacing:.07em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+[id="06-lab-2"] .j6l2-fila{display:flex;flex-wrap:wrap;gap:6px;min-height:34px}
+[id="06-lab-2"] .j6l2-f{font:700 .86rem var(--f-mono);border:1.5px solid var(--line);border-radius:8px;padding:4px 10px;background:var(--paper)}
+[id="06-lab-2"] .j6l2-f.j6l2-bien{border-color:var(--good);background:var(--good-soft)}
+[id="06-lab-2"] .j6l2-f.j6l2-mal{border-color:var(--warm);background:var(--warm-soft)}
+[id="06-lab-2"] .j6l2-vacia{font:400 .78rem var(--f-display);color:var(--muted);font-style:italic}
+[id="06-lab-2"] .readout.texto{display:block;line-height:1.55}
+</style>
+<div class="opciones">
+  <label>Fragmento
+    <select id="j6l2-sel" aria-label="Fragmento de código"></select></label>
+</div>
+<pre class="j6l2-cod" id="j6l2-cod" aria-label="Código del fragmento"></pre>
+<div>
+  <span class="j6l2-rot">Toca las letras en el orden en que se imprimen</span>
+  <div class="j6l2-fichas" id="j6l2-fichas" role="group" aria-label="Letras para armar la predicción"></div>
+</div>
+<div class="btns">
+  <button type="button" id="j6l2-deshacer">Quitar la última</button>
+  <button type="button" id="j6l2-limpiar">Empezar de nuevo</button>
+  <button type="button" id="j6l2-ejecutar">Ejecutar</button>
+</div>
+<div class="j6l2-cols">
+  <div class="j6l2-caja"><b>Tu predicción</b><div class="j6l2-fila" id="j6l2-pred" aria-label="Tu predicción"></div></div>
+  <div class="j6l2-caja"><b>Lo que imprimió de verdad</b><div class="j6l2-fila" id="j6l2-real" aria-label="Orden real"></div></div>
+</div>
+<div class="readout texto" aria-live="polite"><span id="j6l2-out"></span></div></div></section>
+<section><h2>Bloquear el hilo: lo que pasa con un bucle largo</h2><div class="prose"><p>Como solo hay un hilo, una función que tarda mucho en terminar deja a todo lo demás esperando: los temporizadores, los clics, el dibujo de la pantalla. A eso se le llama <b>bloquear el hilo</b> (<i>blocking the main thread</i>). <code>cap06-event-loop/bloqueo.mjs</code> lo provoca a propósito con un bucle que gira durante un segundo, y pide un temporizador de 100 ms antes de empezar:</p><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">function trabajar(ms) {</span>
+<span class="ln">  const fin = performance.now() + ms;</span>
+<span class="ln">  while (performance.now() &lt; fin) { /* ocupado: no deja correr nada más */ }</span>
+<span class="ln">}</span>
+<span class="ln"></span>
+<span class="ln">setTimeout(() =&gt; { /* … imprime el retraso … */ }, 100);</span>
+<span class="ln">trabajar(1000);</span></code></pre><button type="button" class="copiar copiar-todo">Copiar</button></div><p>El temporizador venció a los 100 ms, pero su callback no pudo entrar a la pila hasta que el bucle terminó: llegó con más de 800 ms de retraso. Node 24 imprime <code>3. el temporizador llegó con más de 800 ms de retraso</code> después de la línea que dice que el bucle terminó. En un navegador pasa lo mismo, pero con consecuencias visibles: durante ese segundo la página no responde a clics, no se desplaza y no actualiza animaciones. Los navegadores llaman <b>tarea larga</b> (<i>long task</i>) a cualquier tarea que ocupa el hilo principal 50 ms o más, y las miden porque son la causa más común de una página que «se siente lenta».</p></div><figure class="fig fig-comparacion" id="06-diagrama-5"><div class="lienzo"><svg viewBox="0 0 900 400" style="min-width:740px" role="img" aria-label="Bloquear el hilo frente a dividir el trabajo, en milisegundos. Arriba, un bucle de 1000 ms: el hilo está ocupado de 0 a 1000 ms y el temporizador que debía correr a los 100 ms espera; corre recién cerca de los 1000 ms, con unos 900 ms de retraso, y durante ese tiempo no se atiende ningún clic. Abajo, el mismo trabajo dividido en tres trozos de 300 ms con un setTimeout entre uno y otro: después del primer trozo el hilo queda libre un instante y el temporizador de 100 ms corre cerca de los 300 ms; los clics se atienden entre trozos.">
+<defs>
+<marker id="f06d5-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="fl-muted"/></marker>
+</defs>
+<text x="20" y="28" class="t t-b" text-anchor="start">Bucle largo: un solo bloque de 1000 ms</text>
+<text x="20" y="64" class="t t-b" text-anchor="start">Hilo</text>
+<rect x="130" y="46" width="720" height="40" rx="8" class="c-fis" />
+<text x="490" y="71" class="t t-s t-mono k-fis" text-anchor="middle">trabajar(1000): el hilo no atiende nada más</text>
+<path d="M202 98V122" class="ln s-warm ln-d"/>
+<text x="206" y="112" class="t t-xs t-m" text-anchor="start">el temporizador (100 ms) ya venció…</text>
+<path d="M850 98V122" class="ln s-warm"/>
+<text x="846" y="136" class="t t-xs k-warm" text-anchor="end">…y corre aquí: casi 900 ms tarde</text>
+<path d="M130 160H850" class="ln"/>
+<path d="M130.0 155V165" class="ln"/>
+<text x="130.0" y="180" class="t t-xs t-m" text-anchor="middle">0 ms</text>
+<path d="M346.0 155V165" class="ln"/>
+<text x="346.0" y="180" class="t t-xs t-m" text-anchor="middle">300 ms</text>
+<path d="M562.0 155V165" class="ln"/>
+<text x="562.0" y="180" class="t t-xs t-m" text-anchor="middle">600 ms</text>
+<path d="M850.0 155V165" class="ln"/>
+<text x="850.0" y="180" class="t t-xs t-m" text-anchor="middle">1000 ms</text>
+<text x="20" y="218" class="t t-b" text-anchor="start">Trabajo dividido: tres trozos de 300 ms</text>
+<text x="20" y="254" class="t t-b" text-anchor="start">Hilo</text>
+<rect x="130.0" y="236" width="216.0" height="40" rx="8" class="c-fis" />
+<text x="238.0" y="261" class="t t-s t-mono k-fis" text-anchor="middle">trozo 1</text>
+<rect x="350.0" y="236" width="216.0" height="40" rx="8" class="c-fis" />
+<text x="458.0" y="261" class="t t-s t-mono k-fis" text-anchor="middle">trozo 2</text>
+<rect x="570.0" y="236" width="216.0" height="40" rx="8" class="c-fis" />
+<text x="678.0" y="261" class="t t-s t-mono k-fis" text-anchor="middle">trozo 3</text>
+<path d="M349.0 318L349.0 290" class="ln" marker-end="url(#f06d5-a)"/>
+<text x="354.0" y="316" class="t t-xs k-enl" text-anchor="start">el hilo queda libre un instante:</text>
+<text x="354.0" y="330" class="t t-xs k-enl" text-anchor="start">corre el temporizador (≈ 300 ms) y se atienden los clics</text>
+<path d="M130 356H850" class="ln"/>
+<path d="M130.0 351V361" class="ln"/>
+<text x="130.0" y="376" class="t t-xs t-m" text-anchor="middle">0 ms</text>
+<path d="M346.0 351V361" class="ln"/>
+<text x="346.0" y="376" class="t t-xs t-m" text-anchor="middle">300 ms</text>
+<path d="M562.0 351V361" class="ln"/>
+<text x="562.0" y="376" class="t t-xs t-m" text-anchor="middle">600 ms</text>
+<path d="M850.0 351V361" class="ln"/>
+<text x="850.0" y="376" class="t t-xs t-m" text-anchor="middle">1000 ms</text>
+</svg></div><figcaption><b>Bloquear el hilo frente a dividir el trabajo.</b> Arriba, un bucle de 1000 ms: el hilo está ocupado de 0 a 1000 ms, y un temporizador de 100 ms que ya había vencido corre recién cerca del segundo, casi 900 ms tarde, mientras no se atiende ningún clic. Abajo, el mismo trabajo en tres trozos de 300 ms con un <code>setTimeout</code> entre trozo y trozo: el hilo queda libre un instante después de cada trozo, y el temporizador corre cerca de los 300 ms.</figcaption></figure><div class="prose"><p>La solución es el patrón del capítulo: <b>el trabajo largo se divide o se va a otro lado</b>. Dividirlo significa partirlo en trozos y dejar que el event loop respire entre uno y otro. <code>dividir.mjs</code> hace el mismo trabajo en tres trozos de 300 ms, y cada trozo programa el siguiente con <code>setTimeout(…, 0)</code>:</p><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">function trozo(n) {</span>
+<span class="ln">  trabajar(300);</span>
+<span class="ln">  console.log(`trozo ${n} listo`);</span>
+<span class="ln">  if (n &lt; 3) setTimeout(() =&gt; trozo(n + 1), 0);   // el siguiente trozo espera su turno en la cola de tareas</span>
+<span class="ln">}</span></code></pre><button type="button" class="copiar copiar-todo">Copiar</button></div><p>Entre trozo y trozo el hilo queda libre, y el temporizador de 100 ms, que ya estaba vencido, se cuela. La salida de Node 24 es <code>trozo 1 listo</code>, <code>el temporizador de 100 ms por fin corre</code>, <code>trozo 2 listo</code>, <code>trozo 3 listo</code>. Es una de las razones por las que <code>setTimeout(f, 0)</code> sigue vigente: no es «cero segundos», es «cuando termine lo que está corriendo». Ceder el turno de esta forma es lo que hacen las bibliotecas de interfaces cuando reparten un renderizado grande en varios pasos.</p></div><div class="practica"><div class="practica-title"><span class="tag">En la terminal</span><h3>Bloquea el hilo y después divide el trabajo</h3></div><p>Vas a correr el bucle largo y su versión dividida, y a medir con tus propios ojos qué cambia. Desde la carpeta <code>tienda-js</code>:</p><div class="cmds"><div class="cmd-panel" data-so="win mac linux"><div class="cmd-l"><code>node cap06-event-loop/bloqueo.mjs</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>node cap06-event-loop/dividir.mjs</code><button type="button" class="copiar">Copiar</button></div></div></div><ol class="steps"><li><span>Corre <code>bloqueo.mjs</code> y lee las tres líneas, en el orden en que salen.</span></li><li><span>Abre el archivo y cambia <code>trabajar(1000)</code> por <code>trabajar(200)</code>; corre otra vez.</span></li><li><span>Corre <code>dividir.mjs</code> y mira en qué lugar de la salida aparece la línea del temporizador.</span></li><li><span>En <code>dividir.mjs</code>, cambia <code>if (n &lt; 3)</code> por <code>if (n &lt; 5)</code> y corre otra vez.</span></li></ol><p><b>Qué observar:</b> en <code>bloqueo.mjs</code> la línea 3, la del temporizador, sale después de la 2, aunque el temporizador se pidió antes de empezar el bucle y vencía a los 100 ms. Con <code>trabajar(200)</code> el retraso baja y deja de superar 800 ms: el programa imprime «poco retraso». En <code>dividir.mjs</code> la línea del temporizador aparece entre el trozo 1 y el 2, no al final: el hilo se liberó entre trozos. Con cinco trozos sigue apareciendo en el mismo lugar.</p></div><div class="practica"><div class="practica-title"><span class="tag">En el navegador</span><h3>Congela una pestaña tres segundos, y observa el temporizador tardío</h3></div><p>Vas a bloquear a propósito el hilo de una pestaña, que se recupera sola. Abre una pestaña cualquiera (o <code>about:blank</code>) y la consola de las herramientas de desarrollo: F12 o Ctrl+Mayús+J en Chrome y Edge, Cmd+Opción+J en macOS, Ctrl+Mayús+K en Firefox. Pega este código:</p><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">(() =&gt; {</span>
+<span class="ln">  const inicio = Date.now();</span>
+<span class="ln">  setTimeout(() =&gt; console.log("pedía 100 ms; llegó a los", Date.now() - inicio, "ms"), 100);</span>
+<span class="ln">  while (Date.now() - inicio &lt; 3000) { /* ocupado */ }</span>
+<span class="ln">  console.log("el bucle terminó");</span>
+<span class="ln">})();</span></code></pre><button type="button" class="copiar copiar-todo">Copiar</button></div><ol class="steps"><li><span>Pega el código, pulsa Intro e inmediatamente intenta seleccionar texto o desplazar la página.</span></li><li><span>Espera a que termine y lee las dos líneas que imprime la consola.</span></li><li><span>Cambia <code>3000</code> por <code>300</code> y repite.</span></li></ol><p><b>Qué observar:</b> durante los tres segundos la pestaña no responde, porque el hilo está ocupado con el bucle. La consola imprime primero «el bucle terminó» y después la línea del temporizador, con un valor cercano a 3000 ms (algo más) en lugar de 100. Con <code>300</code> el retraso se nota menos. El orden de las dos líneas no depende del navegador: es la pila vaciándose antes de que la cola de tareas pueda entregar el callback.</p></div></section>
+<section><h2>Web Workers en una línea</h2><div class="prose"><p>Si el trabajo es pesado de verdad y no se puede partir, existe otra salida: otro hilo. Un <b>Web Worker</b> (<i>Web Worker</i>, trabajador web) es un hilo aparte del navegador, con su propia pila, sus propias colas y su propio event loop, que corre un archivo de JavaScript sin tocar el del hilo principal. Los dos se comunican solo con mensajes: no comparten variables, y los datos del mensaje se copian.</p><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">const trabajador = new Worker("totales.js");</span>
+<span class="ln">trabajador.postMessage(pedidos);                          // se copia al worker</span>
+<span class="ln">trabajador.onmessage = (evento) =&gt; mostrar(evento.data);  // llega el resultado</span></code></pre><button type="button" class="copiar copiar-todo">Copiar</button></div></div><figure class="fig fig-arquitectura" id="06-diagrama-6"><div class="lienzo"><svg viewBox="0 0 900 360" style="min-width:740px" role="img" aria-label="Web Workers: otro hilo con su propio event loop. A la izquierda, el hilo principal, con su pila y sus colas, atiende la pantalla. A la derecha, el worker, un hilo aparte con su propia pila y sus propias colas, hace el cálculo largo. Se comunican solo con mensajes: el hilo principal llama a worker.postMessage con los datos y el worker responde con postMessage; cada lado recibe el mensaje en su evento message. Los datos se copian, no se comparten variables, y el worker no tiene acceso a la pantalla.">
+<defs>
+<marker id="f06d6-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="fl-muted"/></marker>
+</defs>
+<rect x="20" y="20" width="340" height="230" rx="12" class="c-red" />
+<text x="190" y="46" class="t t-b k-red" text-anchor="middle">Hilo principal</text>
+<text x="40" y="74" class="t t-s t-mono" text-anchor="start">pila + colas (su event loop)</text>
+<text x="40" y="92" class="t t-s t-mono" text-anchor="start">atiende la pantalla: clics, pintar</text>
+<text x="40" y="130" class="t t-s t-mono" text-anchor="start">const w = new Worker("totales.js");</text>
+<text x="40" y="148" class="t t-s t-mono" text-anchor="start">w.postMessage(pedidos);</text>
+<text x="40" y="166" class="t t-s t-mono" text-anchor="start">w.onmessage = (e) =&gt; mostrar(e.data);</text>
+<rect x="540" y="20" width="340" height="230" rx="12" class="c-enl" />
+<text x="710" y="46" class="t t-b k-enl" text-anchor="middle">Worker</text>
+<text x="560" y="74" class="t t-s t-mono" text-anchor="start">otra pila y otras colas (su event loop)</text>
+<text x="560" y="92" class="t t-s t-mono" text-anchor="start">hace el cálculo largo sin frenar la pantalla</text>
+<text x="560" y="130" class="t t-s t-mono" text-anchor="start">onmessage = (e) =&gt; {</text>
+<text x="560" y="148" class="t t-s t-mono" text-anchor="start">  const total = sumar(e.data);</text>
+<text x="560" y="166" class="t t-s t-mono" text-anchor="start">  postMessage(total);</text>
+<text x="560" y="184" class="t t-s t-mono" text-anchor="start">};</text>
+<path d="M360 120L538 120" class="ln" marker-end="url(#f06d6-a)"/>
+<text x="449" y="110" class="t t-xs t-mono" text-anchor="middle">postMessage(pedidos)</text>
+<text x="449" y="140" class="t t-xs t-m" text-anchor="middle">copia de los datos</text>
+<path d="M538 200L360 200" class="ln" marker-end="url(#f06d6-a)"/>
+<text x="449" y="190" class="t t-xs t-mono" text-anchor="middle">postMessage(total)</text>
+<text x="449" y="220" class="t t-xs t-m" text-anchor="middle">copia del resultado</text>
+<rect x="20" y="276" width="860" height="64" rx="10" class="caja" />
+<text x="450" y="298" class="t t-s" text-anchor="middle">No comparten variables: solo se envían mensajes, y los datos se copian (structured clone).</text>
+<text x="450" y="318" class="t t-s t-m" text-anchor="middle">Un worker no puede tocar el DOM. Si el cálculo es largo, la pantalla del hilo principal sigue respondiendo.</text>
+</svg></div><figcaption><b>Dos hilos, dos event loops, solo mensajes.</b> A la izquierda, el hilo principal con su pila y sus colas, que atiende la pantalla. A la derecha, el worker, con las suyas, que hace el cálculo largo. El principal envía <code>postMessage(pedidos)</code> y el worker responde con <code>postMessage(total)</code>; cada lado recibe el mensaje como un evento. Los datos se copian, no se comparten variables, y un worker no puede tocar la página.</figcaption></figure><div class="prose"><p>El worker no puede acceder a la página (el <b>DOM</b>, <i>Document Object Model</i>, el modelo de objetos de la página), y el mensaje de vuelta llega como un evento más, es decir, como una tarea en la cola del hilo principal. Node tiene el equivalente en el módulo <code>worker_threads</code>. Los workers son la forma de usar varios núcleos del procesador desde JavaScript; la comparación de este modelo con los hilos de otros lenguajes está en <a href="https://aaramirez.github.io/backend/03-concurrencia.html" target="_blank" rel="noopener">Backend y APIs, capítulo 3</a>.</p></div><div class="ml"><b>En la práctica</b><p>Quien administra un servidor de Node sabe que un solo cálculo largo en el hilo principal retrasa a todos los clientes a la vez: mientras una petición saca cuentas, las demás esperan en la cola. La documentación oficial de Node tiene una guía entera, «Don't Block the Event Loop», con las reglas: evitar expresiones regulares catastróficas, no leer archivos grandes de forma síncrona y sacar los cálculos pesados a workers. En el navegador, el equivalente es la métrica <b>INP</b> (<i>Interaction to Next Paint</i>, de la interacción al siguiente dibujo), que mide cuánto tarda la página en responder a un clic, y las herramientas de rendimiento de Chrome marcan en rojo las tareas largas. El síntoma es el mismo en los dos lados: una cola que no avanza porque la pila no se vacía.</p></div></section>
+<section><h2>Lo que te llevas</h2><div class="prose"><p><b>No bloquear el hilo: el trabajo largo se divide o se va a otro lado.</b> El problema era entender por qué el mensaje «llegaron los pedidos» sale después de líneas que están escritas más abajo, y por qué un solo bucle puede congelar toda una página. La respuesta es un mecanismo de cuatro piezas. JavaScript corre en un solo hilo, con una <b>pila de llamadas</b> en la que cada función se ejecuta hasta terminar. Lo que espera (temporizadores, red, clics) lo atiende el <b>entorno</b>, que deja el callback en una de dos colas: la de <b>tareas</b> o la de <b>microtareas</b> (las promesas y lo que sigue a un <code>await</code>). Y el <b>event loop</b>, cuando la pila queda vacía, vacía primero todas las microtareas y después toma una sola tarea. De ahí sale la receta del orden: primero lo síncrono, luego las microtareas, luego la siguiente tarea. Y de ahí también la regla para escribir buen código: lo que ocupa la pila demasiado tiempo detiene todo lo demás, así que el trabajo largo se divide en trozos o se manda a otro hilo, como un worker. En el capítulo siguiente, las promesas y <code>async</code>/<code>await</code> aprovechan estas colas para que escribir código asíncrono se parezca a escribir código normal.</p></div></section>
+<section><h2>Pruébate</h2><div class="quiz"><h3>Pruébate</h3><details><summary>¿Por qué se dice que JavaScript es concurrente pero no paralelo?</summary><p>Porque corre tu código en un solo hilo: nunca hay dos líneas ejecutándose al mismo tiempo (no hay paralelismo), pero varias tareas pueden estar en curso y turnarse (concurrencia), porque la espera la hace el entorno y los callbacks se intercalan.</p></details><details><summary>¿Qué contiene la pila de llamadas y qué pasa cuando una función termina?</summary><p>Un marco por cada función que se está ejecutando y no ha terminado, con la que corre ahora en la cima. Al terminar, su marco sale de la pila y el control vuelve a la función que estaba debajo.</p></details><details><summary>¿Qué significa realmente <code>setTimeout(f, 0)</code>?</summary><p>«Llama a <code>f</code> en cuanto se pueda, después de lo que ya está corriendo y después de las microtareas»: no es inmediato. El callback pasa por la cola de tareas y espera a que la pila quede vacía.</p></details><details><summary>¿Qué cosas van a la cola de microtareas y cuáles a la de tareas?</summary><p>Microtareas: los callbacks de <code>then</code>, <code>catch</code> y <code>finally</code>, lo que sigue a cada <code>await</code> y lo que se pide con <code>queueMicrotask</code>. Tareas: los callbacks de temporizadores, de eventos del usuario y de red.</p></details><details><summary>¿Por qué en <code>Promise.resolve().then(() =&gt; console.log("C"))</code> y <code>setTimeout(() =&gt; console.log("D"), 0)</code> sale C antes que D?</summary><p>Porque cuando la pila queda vacía el event loop vacía primero todas las microtareas (el <code>then</code>, C) y solo después toma una tarea de la cola de tareas (el temporizador, D).</p></details><details><summary>¿Por qué el temporizador de 100 ms llega casi 900 ms tarde si antes corre un bucle de un segundo?</summary><p>Porque el callback del temporizador solo puede entrar a la pila cuando está vacía, y el bucle la mantiene ocupada. El retraso de un temporizador es un mínimo, no una garantía.</p></details><details><summary>¿Qué dos salidas tiene un trabajo largo que no debe bloquear el hilo?</summary><p>Dividirlo en trozos, dejando que el event loop atienda lo demás entre uno y otro, o mandarlo a otro hilo, como un Web Worker (o un <code>worker_thread</code> en Node).</p></details></div></section>
+<section><h2>Para investigar</h2><div class="investiga"><h3>Para investigar</h3><p class="hint">Estas preguntas no se responden en el capítulo: búscalas por tu cuenta.</p><ol><li>Node usa libuv para su event loop: ¿cuáles son las fases de una vuelta y en cuál corre <code>setImmediate</code>?<small>Pista: busca «libuv event loop phases timers poll check».</small></li><li>¿Por qué el orden de <code>setImmediate</code> y <code>setTimeout(f, 0)</code> puede variar si se llaman desde el script principal, pero no dentro de un callback de lectura de archivo?<small>Pista: busca «setImmediate vs setTimeout 0 Node».</small></li><li>¿Cuándo corre <code>requestAnimationFrame</code> respecto a las tareas y a las microtareas?<small>Pista: busca «HTML event loop processing model update the rendering».</small></li><li>¿Qué umbral de INP considera «bueno» web.dev y cómo se mide en las herramientas de Chrome?<small>Pista: busca «web.dev INP thresholds».</small></li><li>¿Qué es un <code>SharedArrayBuffer</code> y qué permite hacer entre un worker y el hilo principal?<small>Pista: busca «SharedArrayBuffer Atomics».</small></li></ol></div></section>
+<section><h2>Para saber más</h2><div class="vids"><span>Para saber más</span><a class="vid" href="https://nodejs.org/en/learn/asynchronous-work/event-loop-timers-and-nexttick" target="_blank" rel="noopener">The Node.js Event Loop <small>la guía oficial de Node sobre las fases del event loop, <code>nextTick</code> y <code>setImmediate</code>, en inglés</small></a><a class="vid" href="https://nodejs.org/en/learn/asynchronous-work/dont-block-the-event-loop" target="_blank" rel="noopener">Don't Block the Event Loop <small>la guía oficial de Node para no frenar el hilo principal, en inglés</small></a><a class="vid" href="https://developer.mozilla.org/es/docs/Web/JavaScript/Event_loop" target="_blank" rel="noopener">Concurrencia y bucle de eventos <small>MDN (<i>Mozilla Developer Network</i>) en español sobre la pila, el montículo y la cola de mensajes</small></a><a class="vid" href="https://jakearchibald.com/2015/tasks-microtasks-queues-and-schedules/" target="_blank" rel="noopener">Tasks, microtasks, queues and schedules <small>el artículo de Jake Archibald con ejemplos que se pueden ejecutar y lo que cambia entre navegadores, en inglés</small></a><a class="vid" href="https://www.youtube.com/watch?v=8aGhZQkoFbQ" target="_blank" rel="noopener">What the heck is the event loop anyway? <small>la charla de Philip Roberts en la conferencia JSConf Europa de 2014, en video, en inglés</small></a><a class="vid" href="https://developer.mozilla.org/es/docs/Web/API/Web_Workers_API/Using_web_workers" target="_blank" rel="noopener">Using Web Workers <small>MDN en español: cómo crear un worker y comunicarse con él</small></a></div></section>
+<label class="got"><input type="checkbox" id="got"> Lo tengo claro</label>
+<nav class="pager" id="pager" aria-label="Capítulo anterior y siguiente"></nav>
+</main>
+</div>
+<footer><span>Generado, editado y curado por <a href="https://www.linkedin.com/in/alexander-ramirez-morales/" target="_blank" rel="noopener">Alexander A. Ramírez M.</a></span><span>El contenido se comparte bajo la licencia <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.es" target="_blank" rel="noopener">CC BY-SA 4.0, Atribución/Reconocimiento-CompartirIgual 4.0 Internacional</a>.</span><span>© 2002–<span data-anio>2026</span> Alexander A. Ramírez M. · <a href="https://www.linkedin.com/in/alexander-ramirez-morales/" target="_blank" rel="noopener">LinkedIn</a> · <a href="https://github.com/aaramirez" target="_blank" rel="noopener">GitHub</a></span><script>document.querySelectorAll('[data-anio]').forEach(function (e) { e.textContent = new Date().getFullYear(); });</script></footer>
+</div>
+<script src="assets/lab.js"></script>
+<script>
+(function(){
+  const raiz=document.querySelector('[id="06-lab-1"]');
+  const $=s=>raiz.querySelector(s);
+  const TRAZAS={"basico":{"codigo":["console.log(\"A: pedido recibido\");","setTimeout(() => console.log(\"D: aviso al repartidor\"), 0);","Promise.resolve().then(() => console.log(\"C: existencias al día\"));","console.log(\"B: fin del script\");"],"pasos":[{"l":0,"nota":"Antes de empezar: la pila, las API y las dos colas están vacías.","pila":[],"api":[],"tareas":[],"micro":[],"consola":[]},{"l":0,"nota":"El motor empieza a ejecutar el script: entra a la pila.","pila":["script"],"api":[],"tareas":[],"micro":[],"consola":[]},{"l":1,"nota":"console.log entra a la pila.","pila":["console.log(\"A: pedido recibido\")","script"],"api":[],"tareas":[],"micro":[],"consola":[]},{"l":1,"nota":"Imprime en la consola y sale de la pila.","pila":["script"],"api":[],"tareas":[],"micro":[],"consola":["A: pedido recibido"]},{"l":2,"nota":"setTimeout entra a la pila.","pila":["setTimeout(…, 0)","script"],"api":[],"tareas":[],"micro":[],"consola":["A: pedido recibido"]},{"l":2,"nota":"setTimeout no espera: le pide un temporizador al entorno y sale de la pila.","pila":["script"],"api":["temporizador 0 ms"],"tareas":[],"micro":[],"consola":["A: pedido recibido"]},{"l":2,"nota":"El temporizador vence enseguida y su callback pasa a la cola de tareas. Todavía no puede correr: la pila no está vacía.","pila":["script"],"api":[],"tareas":["callback del temporizador"],"micro":[],"consola":["A: pedido recibido"]},{"l":3,"nota":"La promesa ya está cumplida, así que then entra a la pila.","pila":["Promise.resolve().then(…)","script"],"api":[],"tareas":["callback del temporizador"],"micro":[],"consola":["A: pedido recibido"]},{"l":3,"nota":"El callback del then va a la cola de microtareas.","pila":["script"],"api":[],"tareas":["callback del temporizador"],"micro":["callback del then"],"consola":["A: pedido recibido"]},{"l":4,"nota":"console.log entra a la pila.","pila":["console.log(\"B: fin del script\")","script"],"api":[],"tareas":["callback del temporizador"],"micro":["callback del then"],"consola":["A: pedido recibido"]},{"l":4,"nota":"Imprime en la consola y sale de la pila.","pila":["script"],"api":[],"tareas":["callback del temporizador"],"micro":["callback del then"],"consola":["A: pedido recibido","B: fin del script"]},{"l":0,"nota":"El script termina y la pila queda vacía: ahora el event loop elige qué correr.","pila":[],"api":[],"tareas":["callback del temporizador"],"micro":["callback del then"],"consola":["A: pedido recibido","B: fin del script"]},{"l":3,"nota":"Primero las microtareas: el callback del then entra a la pila.","pila":["callback del then"],"api":[],"tareas":["callback del temporizador"],"micro":[],"consola":["A: pedido recibido","B: fin del script"]},{"l":3,"nota":"console.log entra a la pila.","pila":["console.log(\"C: existencias al día\")","callback del then"],"api":[],"tareas":["callback del temporizador"],"micro":[],"consola":["A: pedido recibido","B: fin del script"]},{"l":3,"nota":"Imprime y sale.","pila":["callback del then"],"api":[],"tareas":["callback del temporizador"],"micro":[],"consola":["A: pedido recibido","B: fin del script","C: existencias al día"]},{"l":0,"nota":"La microtarea termina. Microtareas vacías: ahora sí toca la siguiente tarea.","pila":[],"api":[],"tareas":["callback del temporizador"],"micro":[],"consola":["A: pedido recibido","B: fin del script","C: existencias al día"]},{"l":2,"nota":"El callback del temporizador entra a la pila.","pila":["callback del temporizador"],"api":[],"tareas":[],"micro":[],"consola":["A: pedido recibido","B: fin del script","C: existencias al día"]},{"l":2,"nota":"console.log entra a la pila.","pila":["console.log(\"D: aviso al repartidor\")","callback del temporizador"],"api":[],"tareas":[],"micro":[],"consola":["A: pedido recibido","B: fin del script","C: existencias al día"]},{"l":2,"nota":"Imprime y sale.","pila":["callback del temporizador"],"api":[],"tareas":[],"micro":[],"consola":["A: pedido recibido","B: fin del script","C: existencias al día","D: aviso al repartidor"]},{"l":0,"nota":"Todo vacío: no queda nada por hacer.","pila":[],"api":[],"tareas":[],"micro":[],"consola":["A: pedido recibido","B: fin del script","C: existencias al día","D: aviso al repartidor"]}]},"cadena":{"codigo":["console.log(\"inicio\");","setTimeout(() => console.log(\"timeout 1\"), 0);","setTimeout(() => console.log(\"timeout 2\"), 0);","Promise.resolve()","  .then(() => console.log(\"then 1\"))","  .then(() => console.log(\"then 2\"));","console.log(\"fin\");"],"pasos":[{"l":0,"nota":"Antes de empezar: todo vacío.","pila":[],"api":[],"tareas":[],"micro":[],"consola":[]},{"l":0,"nota":"El script entra a la pila.","pila":["script"],"api":[],"tareas":[],"micro":[],"consola":[]},{"l":1,"nota":"console.log entra a la pila.","pila":["console.log(\"inicio\")","script"],"api":[],"tareas":[],"micro":[],"consola":[]},{"l":1,"nota":"Imprime en la consola y sale de la pila.","pila":["script"],"api":[],"tareas":[],"micro":[],"consola":["inicio"]},{"l":2,"nota":"setTimeout entra a la pila.","pila":["setTimeout(… 1)","script"],"api":[],"tareas":[],"micro":[],"consola":["inicio"]},{"l":2,"nota":"Le pide un temporizador al entorno y sale.","pila":["script"],"api":["temporizador 1"],"tareas":[],"micro":[],"consola":["inicio"]},{"l":3,"nota":"El segundo setTimeout entra a la pila.","pila":["setTimeout(… 2)","script"],"api":["temporizador 1"],"tareas":[],"micro":[],"consola":["inicio"]},{"l":3,"nota":"Segundo temporizador en el entorno.","pila":["script"],"api":["temporizador 1","temporizador 2"],"tareas":[],"micro":[],"consola":["inicio"]},{"l":3,"nota":"Los dos vencen y sus callbacks esperan en la cola de tareas, en el orden en que vencieron.","pila":["script"],"api":[],"tareas":["callback timeout 1","callback timeout 2"],"micro":[],"consola":["inicio"]},{"l":4,"nota":"La cadena de promesas entra a la pila.","pila":["Promise.resolve().then(…).then(…)","script"],"api":[],"tareas":["callback timeout 1","callback timeout 2"],"micro":[],"consola":["inicio"]},{"l":5,"nota":"El primer then ya puede correr: su callback va a las microtareas. El segundo then espera a que el primero termine: todavía no está en ninguna cola.","pila":["script"],"api":[],"tareas":["callback timeout 1","callback timeout 2"],"micro":["then 1"],"consola":["inicio"]},{"l":7,"nota":"console.log entra a la pila.","pila":["console.log(\"fin\")","script"],"api":[],"tareas":["callback timeout 1","callback timeout 2"],"micro":["then 1"],"consola":["inicio"]},{"l":7,"nota":"Imprime en la consola y sale de la pila.","pila":["script"],"api":[],"tareas":["callback timeout 1","callback timeout 2"],"micro":["then 1"],"consola":["inicio","fin"]},{"l":0,"nota":"La pila queda vacía. Las microtareas van antes que cualquier tarea.","pila":[],"api":[],"tareas":["callback timeout 1","callback timeout 2"],"micro":["then 1"],"consola":["inicio","fin"]},{"l":5,"nota":"then 1 entra a la pila.","pila":["then 1"],"api":[],"tareas":["callback timeout 1","callback timeout 2"],"micro":[],"consola":["inicio","fin"]},{"l":5,"nota":"console.log entra a la pila.","pila":["console.log(\"then 1\")","then 1"],"api":[],"tareas":["callback timeout 1","callback timeout 2"],"micro":[],"consola":["inicio","fin"]},{"l":5,"nota":"Imprime y sale.","pila":["then 1"],"api":[],"tareas":["callback timeout 1","callback timeout 2"],"micro":[],"consola":["inicio","fin","then 1"]},{"l":6,"nota":"then 1 terminó y cumple la promesa siguiente: el callback de then 2 pasa a las microtareas.","pila":[],"api":[],"tareas":["callback timeout 1","callback timeout 2"],"micro":["then 2"],"consola":["inicio","fin","then 1"]},{"l":6,"nota":"El event loop sigue con las microtareas hasta vaciarlas: then 2 entra a la pila.","pila":["then 2"],"api":[],"tareas":["callback timeout 1","callback timeout 2"],"micro":[],"consola":["inicio","fin","then 1"]},{"l":6,"nota":"console.log entra a la pila.","pila":["console.log(\"then 2\")","then 2"],"api":[],"tareas":["callback timeout 1","callback timeout 2"],"micro":[],"consola":["inicio","fin","then 1"]},{"l":6,"nota":"Imprime y sale.","pila":["then 2"],"api":[],"tareas":["callback timeout 1","callback timeout 2"],"micro":[],"consola":["inicio","fin","then 1","then 2"]},{"l":0,"nota":"Microtareas vacías: toca la primera tarea.","pila":[],"api":[],"tareas":["callback timeout 1","callback timeout 2"],"micro":[],"consola":["inicio","fin","then 1","then 2"]},{"l":2,"nota":"El callback de timeout 1 entra a la pila.","pila":["callback timeout 1"],"api":[],"tareas":["callback timeout 2"],"micro":[],"consola":["inicio","fin","then 1","then 2"]},{"l":2,"nota":"console.log entra a la pila.","pila":["console.log(\"timeout 1\")","callback timeout 1"],"api":[],"tareas":["callback timeout 2"],"micro":[],"consola":["inicio","fin","then 1","then 2"]},{"l":2,"nota":"Imprime y sale.","pila":["callback timeout 1"],"api":[],"tareas":["callback timeout 2"],"micro":[],"consola":["inicio","fin","then 1","then 2","timeout 1"]},{"l":0,"nota":"Termina la tarea. Se revisan las microtareas (vacías) y se toma la siguiente tarea.","pila":[],"api":[],"tareas":["callback timeout 2"],"micro":[],"consola":["inicio","fin","then 1","then 2","timeout 1"]},{"l":3,"nota":"El callback de timeout 2 entra a la pila.","pila":["callback timeout 2"],"api":[],"tareas":[],"micro":[],"consola":["inicio","fin","then 1","then 2","timeout 1"]},{"l":3,"nota":"console.log entra a la pila.","pila":["console.log(\"timeout 2\")","callback timeout 2"],"api":[],"tareas":[],"micro":[],"consola":["inicio","fin","then 1","then 2","timeout 1"]},{"l":3,"nota":"Imprime y sale.","pila":["callback timeout 2"],"api":[],"tareas":[],"micro":[],"consola":["inicio","fin","then 1","then 2","timeout 1","timeout 2"]},{"l":0,"nota":"Todo vacío.","pila":[],"api":[],"tareas":[],"micro":[],"consola":["inicio","fin","then 1","then 2","timeout 1","timeout 2"]}]},"microEnTarea":{"codigo":["setTimeout(() => {","  console.log(\"tarea 1\");","  Promise.resolve().then(() => console.log(\"micro de la tarea 1\"));","}, 0);","setTimeout(() => console.log(\"tarea 2\"), 0);","console.log(\"script\");"],"pasos":[{"l":0,"nota":"Antes de empezar: todo vacío.","pila":[],"api":[],"tareas":[],"micro":[],"consola":[]},{"l":0,"nota":"El script entra a la pila.","pila":["script"],"api":[],"tareas":[],"micro":[],"consola":[]},{"l":1,"nota":"El primer setTimeout entra a la pila.","pila":["setTimeout(… tarea 1)","script"],"api":[],"tareas":[],"micro":[],"consola":[]},{"l":1,"nota":"Le pide un temporizador al entorno y sale.","pila":["script"],"api":["temporizador A"],"tareas":[],"micro":[],"consola":[]},{"l":5,"nota":"El segundo setTimeout entra a la pila.","pila":["setTimeout(… tarea 2)","script"],"api":["temporizador A"],"tareas":[],"micro":[],"consola":[]},{"l":5,"nota":"Segundo temporizador.","pila":["script"],"api":["temporizador A","temporizador B"],"tareas":[],"micro":[],"consola":[]},{"l":5,"nota":"Los dos vencen: sus callbacks esperan en la cola de tareas.","pila":["script"],"api":[],"tareas":["callback tarea 1","callback tarea 2"],"micro":[],"consola":[]},{"l":6,"nota":"console.log entra a la pila.","pila":["console.log(\"script\")","script"],"api":[],"tareas":["callback tarea 1","callback tarea 2"],"micro":[],"consola":[]},{"l":6,"nota":"Imprime en la consola y sale de la pila.","pila":["script"],"api":[],"tareas":["callback tarea 1","callback tarea 2"],"micro":[],"consola":["script"]},{"l":0,"nota":"El script termina: la pila queda vacía y no hay microtareas. Toca la primera tarea.","pila":[],"api":[],"tareas":["callback tarea 1","callback tarea 2"],"micro":[],"consola":["script"]},{"l":1,"nota":"El callback de la tarea 1 entra a la pila.","pila":["callback tarea 1"],"api":[],"tareas":["callback tarea 2"],"micro":[],"consola":["script"]},{"l":2,"nota":"console.log entra a la pila.","pila":["console.log(\"tarea 1\")","callback tarea 1"],"api":[],"tareas":["callback tarea 2"],"micro":[],"consola":["script"]},{"l":2,"nota":"Imprime y sale.","pila":["callback tarea 1"],"api":[],"tareas":["callback tarea 2"],"micro":[],"consola":["script","tarea 1"]},{"l":3,"nota":"Dentro de la tarea nace una promesa cumplida: then entra a la pila.","pila":["Promise.resolve().then(…)","callback tarea 1"],"api":[],"tareas":["callback tarea 2"],"micro":[],"consola":["script","tarea 1"]},{"l":3,"nota":"Su callback va a la cola de microtareas.","pila":["callback tarea 1"],"api":[],"tareas":["callback tarea 2"],"micro":["micro de la tarea 1"],"consola":["script","tarea 1"]},{"l":0,"nota":"La tarea 1 termina. Antes de la tarea 2, el event loop vacía las microtareas.","pila":[],"api":[],"tareas":["callback tarea 2"],"micro":["micro de la tarea 1"],"consola":["script","tarea 1"]},{"l":3,"nota":"La microtarea entra a la pila.","pila":["micro de la tarea 1"],"api":[],"tareas":["callback tarea 2"],"micro":[],"consola":["script","tarea 1"]},{"l":3,"nota":"console.log entra a la pila.","pila":["console.log(\"micro de la tarea 1\")","micro de la tarea 1"],"api":[],"tareas":["callback tarea 2"],"micro":[],"consola":["script","tarea 1"]},{"l":3,"nota":"Imprime y sale.","pila":["micro de la tarea 1"],"api":[],"tareas":["callback tarea 2"],"micro":[],"consola":["script","tarea 1","micro de la tarea 1"]},{"l":0,"nota":"Microtareas vacías: ahora sí, la tarea 2.","pila":[],"api":[],"tareas":["callback tarea 2"],"micro":[],"consola":["script","tarea 1","micro de la tarea 1"]},{"l":5,"nota":"El callback de la tarea 2 entra a la pila.","pila":["callback tarea 2"],"api":[],"tareas":[],"micro":[],"consola":["script","tarea 1","micro de la tarea 1"]},{"l":5,"nota":"console.log entra a la pila.","pila":["console.log(\"tarea 2\")","callback tarea 2"],"api":[],"tareas":[],"micro":[],"consola":["script","tarea 1","micro de la tarea 1"]},{"l":5,"nota":"Imprime y sale.","pila":["callback tarea 2"],"api":[],"tareas":[],"micro":[],"consola":["script","tarea 1","micro de la tarea 1","tarea 2"]},{"l":0,"nota":"Todo vacío.","pila":[],"api":[],"tareas":[],"micro":[],"consola":["script","tarea 1","micro de la tarea 1","tarea 2"]}]},"await":{"codigo":["async function pedir() {","  console.log(\"2. pedir empieza\");","  await null;","  console.log(\"4. pedir continúa\");","}","console.log(\"1. antes\");","pedir();","console.log(\"3. después\");"],"pasos":[{"l":0,"nota":"Antes de empezar: todo vacío.","pila":[],"api":[],"tareas":[],"micro":[],"consola":[]},{"l":0,"nota":"El script entra a la pila. La declaración de pedir() solo la guarda: no la ejecuta.","pila":["script"],"api":[],"tareas":[],"micro":[],"consola":[]},{"l":6,"nota":"console.log entra a la pila.","pila":["console.log(\"1. antes\")","script"],"api":[],"tareas":[],"micro":[],"consola":[]},{"l":6,"nota":"Imprime en la consola y sale de la pila.","pila":["script"],"api":[],"tareas":[],"micro":[],"consola":["1. antes"]},{"l":7,"nota":"pedir() se llama y entra a la pila: corre como una función normal hasta su primer await.","pila":["pedir()","script"],"api":[],"tareas":[],"micro":[],"consola":["1. antes"]},{"l":2,"nota":"console.log entra a la pila.","pila":["console.log(\"2. pedir empieza\")","pedir()","script"],"api":[],"tareas":[],"micro":[],"consola":["1. antes"]},{"l":2,"nota":"Imprime en la consola y sale de la pila.","pila":["pedir()","script"],"api":[],"tareas":[],"micro":[],"consola":["1. antes","2. pedir empieza"]},{"l":3,"nota":"Llega el await: la función se va a pausar.","pila":["pedir()","script"],"api":[],"tareas":[],"micro":[],"consola":["1. antes","2. pedir empieza"]},{"l":3,"nota":"await suspende a pedir(): sale de la pila y lo que sigue (la continuación) espera en las microtareas.","pila":["script"],"api":[],"tareas":[],"micro":["continuación de pedir()"],"consola":["1. antes","2. pedir empieza"]},{"l":8,"nota":"console.log entra a la pila.","pila":["console.log(\"3. después\")","script"],"api":[],"tareas":[],"micro":["continuación de pedir()"],"consola":["1. antes","2. pedir empieza"]},{"l":8,"nota":"Imprime en la consola y sale de la pila.","pila":["script"],"api":[],"tareas":[],"micro":["continuación de pedir()"],"consola":["1. antes","2. pedir empieza","3. después"]},{"l":0,"nota":"El script termina y la pila queda vacía: toca las microtareas.","pila":[],"api":[],"tareas":[],"micro":["continuación de pedir()"],"consola":["1. antes","2. pedir empieza","3. después"]},{"l":4,"nota":"La continuación de pedir() entra a la pila.","pila":["continuación de pedir()"],"api":[],"tareas":[],"micro":[],"consola":["1. antes","2. pedir empieza","3. después"]},{"l":4,"nota":"console.log entra a la pila.","pila":["console.log(\"4. pedir continúa\")","continuación de pedir()"],"api":[],"tareas":[],"micro":[],"consola":["1. antes","2. pedir empieza","3. después"]},{"l":4,"nota":"Imprime y sale.","pila":["continuación de pedir()"],"api":[],"tareas":[],"micro":[],"consola":["1. antes","2. pedir empieza","3. después","4. pedir continúa"]},{"l":0,"nota":"Todo vacío.","pila":[],"api":[],"tareas":[],"micro":[],"consola":["1. antes","2. pedir empieza","3. después","4. pedir continúa"]}]},"servidor":{"codigo":["console.log(\"1. pido los pedidos al servidor\");","pedirPedidos({ demora: 100 }).then((pedidos) => {","  console.log(\"3. llegaron \" + pedidos.length + \" pedidos\");","});","console.log(\"2. sigo con otra cosa mientras llegan\");"],"pasos":[{"l":0,"nota":"Antes de empezar: todo vacío.","pila":[],"api":[],"tareas":[],"micro":[],"consola":[]},{"l":0,"nota":"El script entra a la pila.","pila":["script"],"api":[],"tareas":[],"micro":[],"consola":[]},{"l":1,"nota":"console.log entra a la pila.","pila":["console.log(\"1. pido los pedidos al servidor\")","script"],"api":[],"tareas":[],"micro":[],"consola":[]},{"l":1,"nota":"Imprime en la consola y sale de la pila.","pila":["script"],"api":[],"tareas":[],"micro":[],"consola":["1. pido los pedidos al servidor"]},{"l":2,"nota":"pedirPedidos entra a la pila.","pila":["pedirPedidos({ demora: 100 })","script"],"api":[],"tareas":[],"micro":[],"consola":["1. pido los pedidos al servidor"]},{"l":2,"nota":"Por dentro hace un setTimeout de 100 ms y devuelve una promesa pendiente. Sale de la pila; el temporizador queda en el entorno.","pila":["script"],"api":["temporizador 100 ms"],"tareas":[],"micro":[],"consola":["1. pido los pedidos al servidor"]},{"l":2,"nota":"El .then registra su callback en la promesa pendiente: todavía no está en ninguna cola, porque la promesa no se ha cumplido.","pila":["script"],"api":["temporizador 100 ms"],"tareas":[],"micro":[],"consola":["1. pido los pedidos al servidor"]},{"l":5,"nota":"console.log entra a la pila.","pila":["console.log(\"2. sigo con otra cosa mientras llegan\")","script"],"api":["temporizador 100 ms"],"tareas":[],"micro":[],"consola":["1. pido los pedidos al servidor"]},{"l":5,"nota":"Imprime en la consola y sale de la pila.","pila":["script"],"api":["temporizador 100 ms"],"tareas":[],"micro":[],"consola":["1. pido los pedidos al servidor","2. sigo con otra cosa mientras llegan"]},{"l":0,"nota":"El script termina. La pila está vacía y no hay nada en las colas: el event loop espera. El servidor responde en 100 ms.","pila":[],"api":["temporizador 100 ms"],"tareas":[],"micro":[],"consola":["1. pido los pedidos al servidor","2. sigo con otra cosa mientras llegan"]},{"l":0,"nota":"Pasan 100 ms: el callback del temporizador pasa a la cola de tareas.","pila":[],"api":[],"tareas":["callback del temporizador"],"micro":[],"consola":["1. pido los pedidos al servidor","2. sigo con otra cosa mientras llegan"]},{"l":0,"nota":"La pila está vacía: el event loop toma la tarea.","pila":["callback del temporizador"],"api":[],"tareas":[],"micro":[],"consola":["1. pido los pedidos al servidor","2. sigo con otra cosa mientras llegan"]},{"l":2,"nota":"El callback llama a resolver(…): la promesa se cumple y el callback del then pasa a las microtareas.","pila":["callback del temporizador"],"api":[],"tareas":[],"micro":["callback del then"],"consola":["1. pido los pedidos al servidor","2. sigo con otra cosa mientras llegan"]},{"l":0,"nota":"La tarea termina y la pila queda vacía: toca la microtarea.","pila":[],"api":[],"tareas":[],"micro":["callback del then"],"consola":["1. pido los pedidos al servidor","2. sigo con otra cosa mientras llegan"]},{"l":2,"nota":"El callback del then entra a la pila.","pila":["callback del then"],"api":[],"tareas":[],"micro":[],"consola":["1. pido los pedidos al servidor","2. sigo con otra cosa mientras llegan"]},{"l":3,"nota":"console.log entra a la pila.","pila":["console.log(\"3. llegaron 6 pedidos\")","callback del then"],"api":[],"tareas":[],"micro":[],"consola":["1. pido los pedidos al servidor","2. sigo con otra cosa mientras llegan"]},{"l":3,"nota":"Imprime y sale.","pila":["callback del then"],"api":[],"tareas":[],"micro":[],"consola":["1. pido los pedidos al servidor","2. sigo con otra cosa mientras llegan","3. llegaron 6 pedidos"]},{"l":0,"nota":"Todo vacío.","pila":[],"api":[],"tareas":[],"micro":[],"consola":["1. pido los pedidos al servidor","2. sigo con otra cosa mientras llegan","3. llegaron 6 pedidos"]}]}};
+  let id='basico',k=0,corriendo=false,ultimo=0,acum=0,intervalo=1200;
+  const lista=(sel,items,previos,vacio)=>{
+    const ul=$(sel);ul.textContent='';
+    if(!items.length){const li=document.createElement('li');li.className='j6l1-vacio';li.textContent=vacio;ul.appendChild(li);return;}
+    items.forEach((t,i)=>{
+      const li=document.createElement('li');li.className='j6l1-it';li.textContent=t;
+      const esNuevo=previos&&previos.filter(x=>x===t).length<items.slice(0,i+1).filter(x=>x===t).length;
+      if(esNuevo)li.classList.add('j6l1-nuevo');
+      ul.appendChild(li);
+    });
+  };
+  function pintar(){
+    const T=TRAZAS[id],p=T.pasos[k],q=k>0?T.pasos[k-1]:null;
+    $('#j6l1-cod').innerHTML=T.codigo.map((l,i)=>'<span class="j6l1-ln'+(p.l===i+1?' j6l1-act':'')+'"><span class="j6l1-n">'+(i+1)+'</span>'+l.replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</span>').join('');
+    lista('#j6l1-pila',p.pila,q&&q.pila,'vacía');
+    lista('#j6l1-api',p.api,q&&q.api,'nada pendiente');
+    lista('#j6l1-micro',p.micro,q&&q.micro,'vacía');
+    lista('#j6l1-tarea',p.tareas,q&&q.tareas,'vacía');
+    const c=$('#j6l1-cons');c.textContent='';
+    p.consola.forEach((t,i)=>{const s=document.createElement('span');s.textContent=(i?'\n':'')+t;c.appendChild(s);});
+    if(!p.consola.length)c.textContent='(todavía no imprimió nada)';
+    $('#j6l1-barra').textContent='Paso '+k+' de '+(T.pasos.length-1);
+    $('#j6l1-out').textContent=p.nota+(k===T.pasos.length-1?' Orden final en la consola: '+p.consola.length+' líneas, de arriba abajo.':'');
+    $('#j6l1-paso').disabled=k>=T.pasos.length-1;
+    const pl=$('#j6l1-play');pl.textContent=corriendo?'Pausa':(k>=T.pasos.length-1?'Terminó':'Iniciar');pl.setAttribute('aria-pressed',corriendo?'true':'false');pl.disabled=k>=T.pasos.length-1&&!corriendo;
+  }
+  function avanzar(){const T=TRAZAS[id];if(k<T.pasos.length-1){k++;pintar();}if(k>=T.pasos.length-1)corriendo=false;pintar();}
+  function bucle(t){
+    if(!corriendo)return;
+    if(!ultimo)ultimo=t;
+    acum+=t-ultimo;ultimo=t;
+    if(acum>=intervalo){acum=0;avanzar();}
+    if(corriendo)requestAnimationFrame(bucle);
+  }
+  function iniciar(){if(corriendo)return;if(k>=TRAZAS[id].pasos.length-1)return;corriendo=true;ultimo=0;acum=intervalo;pintar();requestAnimationFrame(bucle);}
+  function parar(){corriendo=false;pintar();}
+  $('#j6l1-paso').addEventListener('click',()=>{corriendo=false;avanzar();});
+  $('#j6l1-play').addEventListener('click',()=>{corriendo?parar():iniciar();});
+  $('#j6l1-rein').addEventListener('click',()=>{corriendo=false;k=0;pintar();});
+  $('#j6l1-sel').addEventListener('change',e=>{id=e.target.value;corriendo=false;k=0;pintar();});
+  $('#j6l1-vel').addEventListener('change',e=>{intervalo=+e.target.value;});
+  pintar();
+})();
+</script>
+<script>
+(function(){
+  const raiz=document.querySelector('[id="06-lab-2"]');
+  const $=s=>raiz.querySelector(s);
+  // Cada fragmento es una función real que recibe un «console» propio: se ejecuta tal cual, sin eval.
+  const FR=[
+    {t:'Un temporizador y una promesa',letras:'ABCD',
+     f:(console)=>{
+       console.log("A");
+       setTimeout(() => console.log("B"), 0);
+       Promise.resolve().then(() => console.log("C"));
+       console.log("D");
+     },
+     e:'Primero todo el código síncrono: A y D. Cuando la pila queda vacía, las microtareas (C) van antes que cualquier tarea de temporizador (B).'},
+    {t:'Dos temporizadores y una microtarea',letras:'ABCD',
+     f:(console)=>{
+       setTimeout(() => console.log("A"), 10);
+       setTimeout(() => console.log("B"), 0);
+       queueMicrotask(() => console.log("C"));
+       console.log("D");
+     },
+     e:'Síncrono: D. Microtarea: C. Después los temporizadores, por orden de vencimiento: el de 0 ms (B) antes que el de 10 ms (A), aunque esté escrito después.'},
+    {t:'Dos cadenas de promesas',letras:'ABCD',
+     f:(console)=>{
+       Promise.resolve()
+         .then(() => console.log("A"))
+         .then(() => console.log("B"));
+       Promise.resolve().then(() => console.log("C"));
+       console.log("D");
+     },
+     e:'D es síncrono. A y C entran a la cola de microtareas al mismo tiempo; B entra solo cuando A termina, así que queda detrás de C.'},
+    {t:'Una función async',letras:'ABC',
+     f:(console)=>{
+       async function f() {
+         console.log("A");
+         await null;
+         console.log("B");
+       }
+       f();
+       console.log("C");
+     },
+     e:'f() corre como una función normal hasta el await: imprime A. Lo que sigue al await (B) va a las microtareas y el script continúa con C.'},
+    {t:'El ejecutor de una promesa',letras:'ABCD',
+     f:(console)=>{
+       new Promise((resolver) => {
+         console.log("A");
+         resolver();
+         console.log("B");
+       }).then(() => console.log("C"));
+       console.log("D");
+     },
+     e:'La función que recibe new Promise se ejecuta en el acto, así que A y B salen antes que D. Llamar a resolver() no corta la función. Solo el then (C) espera.'},
+    {t:'Una microtarea dentro de una tarea',letras:'ABC',
+     f:(console)=>{
+       setTimeout(() => {
+         console.log("A");
+         Promise.resolve().then(() => console.log("B"));
+       }, 0);
+       setTimeout(() => console.log("C"), 0);
+     },
+     e:'La primera tarea imprime A y deja una microtarea (B). Las microtareas se vacían entre una tarea y la siguiente: B sale antes que C.'},
+    {t:'Todo junto',letras:'ABCDEF',
+     f:(console)=>{
+       console.log("A");
+       setTimeout(() => console.log("B"), 0);
+       (async () => {
+         console.log("C");
+         await Promise.resolve();
+         console.log("D");
+       })();
+       Promise.resolve().then(() => console.log("E"));
+       console.log("F");
+     },
+     e:'Síncrono: A, C (la función async corre hasta su await) y F. Microtareas en el orden en que entraron: D (la continuación del await) y E. Al final la tarea del temporizador: B.'}];
+  const fuente=f=>{
+    const l=f.toString().split('\n').slice(1,-1);
+    const m=Math.min(...l.filter(x=>x.trim()).map(x=>x.match(/^ */)[0].length));
+    return l.map(x=>x.slice(m)).join('\n');
+  };
+  let ix=0,pred=[],corrio=false,real=[];
+  const sel=$('#j6l2-sel');
+  FR.forEach((x,i)=>{const o=document.createElement('option');o.value=i;o.textContent=x.t;sel.appendChild(o);});
+  const msg=t=>{$('#j6l2-out').textContent=t;};
+  function filas(sel,arr,ref){
+    const c=$(sel);c.textContent='';
+    if(!arr.length){const s=document.createElement('span');s.className='j6l2-vacia';s.textContent='(vacío)';c.appendChild(s);return;}
+    arr.forEach((x,i)=>{const s=document.createElement('span');s.className='j6l2-f'+(ref?(ref[i]===x?' j6l2-bien':' j6l2-mal'):'');s.textContent=x;c.appendChild(s);});
+  }
+  function pintar(){
+    const F=FR[ix];
+    $('#j6l2-cod').textContent=fuente(F.f);
+    const fi=$('#j6l2-fichas');fi.textContent='';
+    F.letras.split('').forEach(l=>{
+      const b=document.createElement('button');b.type='button';b.textContent=l;b.disabled=pred.includes(l)||corrio;
+      b.addEventListener('click',()=>{pred.push(l);pintar();});fi.appendChild(b);
+    });
+    filas('#j6l2-pred',pred,corrio?real:null);
+    filas('#j6l2-real',corrio?real:[],null);
+    $('#j6l2-deshacer').disabled=!pred.length||corrio;
+    $('#j6l2-limpiar').disabled=!pred.length&&!corrio;
+    $('#j6l2-ejecutar').disabled=corrio||(pred.length>0&&pred.length<F.letras.length);
+  }
+  function ejecutar(){
+    const F=FR[ix];const salida=[];
+    corrio=true;real=salida;
+    const consola={log:x=>{salida.push(x);}};
+    F.f(consola);
+    pintar();
+    msg('Ejecutando…');
+    const fin=()=>{
+      const aciertos=pred.length?pred.filter((x,i)=>x===salida[i]).length:0;
+      pintar();
+      const igual=pred.length&&pred.join('')===salida.join('');
+      msg((pred.length?(igual?'Acertaste el orden completo. ':'Acertaste '+aciertos+' de '+salida.length+' posiciones. '):'Orden real: '+salida.join(' → ')+'. ')+F.e);
+    };
+    const espera=()=>{if(salida.length>=F.letras.length)fin();else setTimeout(espera,15);};
+    setTimeout(espera,15);
+  }
+  sel.addEventListener('change',()=>{ix=+sel.value;pred=[];corrio=false;real=[];pintar();msg('Arma tu predicción y ejecútalo.');});
+  $('#j6l2-deshacer').addEventListener('click',()=>{pred.pop();pintar();});
+  $('#j6l2-limpiar').addEventListener('click',()=>{pred=[];corrio=false;real=[];pintar();msg('Arma tu predicción y ejecútalo.');});
+  $('#j6l2-ejecutar').addEventListener('click',ejecutar);
+  pintar();msg('Arma tu predicción y ejecútalo. Si prefieres ver el resultado sin predecir, pulsa Ejecutar directamente.');
+})();
+</script>
+</body>
+</html>

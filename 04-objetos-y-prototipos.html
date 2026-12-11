@@ -1,0 +1,774 @@
+<!doctype html>
+<html lang="es">
+<head>
+<!-- Google Tag Manager -->
+<script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
+new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
+j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
+'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
+})(window,document,'script','dataLayer','GTM-KX76XF8R');</script>
+<!-- End Google Tag Manager -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Objetos y prototipos · JavaScript · JavaScript</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="El lenguaje JavaScript por dentro: su historia, tipos y coerción, closures y this, prototipos, el estilo funcional, el event loop, la asincronía, los módulos, npm y Node, con código que corre en la página.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400;1,8..60,600&display=swap">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<!-- Google Tag Manager (noscript) -->
+<noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-KX76XF8R"
+height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
+<!-- End Google Tag Manager (noscript) -->
+<div class="wrap" data-page="objetos-y-prototipos">
+<header class="topbar"><a class="brand" href="index.html">Java<b>Script</b></a><span class="eyebrow">Curso visual e interactivo · Desarrollo de software</span><a class="al-sitio" href="https://aaramirez.github.io/">← Todos los cursos</a></header>
+<div class="layout">
+<nav class="toc" id="toc" aria-label="Ruta de aprendizaje"></nav>
+<main>
+<header class="page-head"><span class="num">CAPÍTULO 04 DE 10</span><h1>Objetos y prototipos</h1><p class="lede">En JavaScript casi todo es un objeto, y los objetos no heredan de clases sino de otros objetos. Este capítulo parte del objeto literal que describe un producto o un pedido de Tienda Amparo, muestra cómo se copia, se desarma y se recorre, y explica el mecanismo que lo sostiene todo: la cadena de prototipos, donde una propiedad que falta se busca en el objeto de arriba. Con eso, `class` deja de ser magia: es la misma cadena con una sintaxis más cómoda. Al final llegan `Map`, `Set` y JSON, el formato de texto que nació de los objetos del lenguaje.</p></header>
+<section><div class="prose"><p>Cada producto de Tienda Amparo es un objeto (un código, un nombre, un precio, unas existencias), y cada pedido a domicilio es otro, con una lista de líneas adentro. Hasta ahora los usamos como datos. En este capítulo se ve cómo se construyen, se copian y se desarman, y sobre todo qué pasa cuando le pides a un objeto algo que no tiene, como <code>leche.vender(4)</code>: de dónde sale ese método si la leche es solo un puñado de campos. La respuesta es la cadena de prototipos, la pieza que más distingue a JavaScript de Python y de Java.</p></div></section>
+<section><h2>Objetos literales, propiedades y métodos</h2><div class="analogia"><b>Imagínalo así</b><p>Un objeto es una ficha de un archivador. La ficha de la leche tiene casillas con nombre (<code>codigo</code>, <code>nombre</code>, <code>precio</code>, <code>existencias</code>), y en cada casilla hay un valor. Para saber el precio, no preguntas «¿cuál es la tercera casilla?» sino «¿qué dice la casilla <code>precio</code>?». Lo que distingue a una ficha de JavaScript de una ficha de papel es que también puede llevar casillas con <b>instrucciones</b>: acciones que la ficha sabe hacer con sus propios datos.</p></div><div class="prose"><p>Un <b>objeto</b> (<i>object</i>) es una colección de <b>propiedades</b> (<i>properties</i>): pares de un nombre y un valor. El <b>objeto literal</b> (<i>object literal</i>) es la forma de crearlo escribiendo sus propiedades entre llaves:</p><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">const te = {</span>
+<span class="ln">  codigo: "P09",</span>
+<span class="ln">  nombre: "Té",</span>
+<span class="ln">  precio: 2.1,</span>
+<span class="ln">  existencias: 8,</span>
+<span class="ln">  etiqueta() {</span>
+<span class="ln">    return `${this.nombre}: ${this.precio.toFixed(2)} USD`;</span>
+<span class="ln">  },</span>
+<span class="ln">};</span>
+<span class="ln"></span>
+<span class="ln">te.precio;            // 2.1: con punto, cuando el nombre se conoce al escribir</span>
+<span class="ln">te["precio"];         // 2.1: con corchetes, cuando el nombre está en una variable</span>
+<span class="ln">te.etiqueta();        // "Té: 2.10 USD"</span></code></pre><button type="button" class="copiar copiar-todo">Copiar</button></div><p>Una propiedad cuyo valor es una función se llama <b>método</b> (<i>method</i>), y dentro de él <code>this</code> es el objeto sobre el que se llamó (regla del punto del <a href="https://aaramirez.github.io/javascript/03-funciones-alcance-y-closures.html" target="_blank" rel="noopener">capítulo 3</a>). Cuando el nombre de la propiedad y el de una variable coinciden, se puede abreviar: <code>{ nombre, precio }</code> es lo mismo que <code>{ nombre: nombre, precio: precio }</code>. Y los nombres pueden calcularse con corchetes dentro del literal (<code>{ ["existencias-minimas"]: 5 }</code>), útil cuando el nombre no es un identificador válido.</p><p>Para recorrer un objeto hay tres ayudas: <code>Object.keys(obj)</code> da los nombres, <code>Object.values(obj)</code> los valores y <code>Object.entries(obj)</code> los pares <code>[nombre, valor]</code>. Su inversa es <code>Object.fromEntries</code>, que arma un objeto desde pares (<code>Object.fromEntries([["P01", 120], ["P02", 30]])</code> da <code>{ P01: 120, P02: 30 }</code>). Para preguntar si existe una propiedad hay dos maneras con una diferencia que se aclarará en la sección de la cadena: <code>"precio" in te</code> (la propiedad existe, propia o heredada) y <code>Object.hasOwn(te, "precio")</code> (es <b>propia</b> del objeto).</p><p>Dos detalles que sorprenden a quien llega de Python. El primero: las claves de un objeto son siempre texto (o <code>symbol</code>, que se mencionó en el <a href="https://aaramirez.github.io/javascript/02-valores-tipos-y-coercion.html" target="_blank" rel="noopener">capítulo 2</a>); si escribes <code>obj[1]</code>, la clave es <code>"1"</code>. El segundo: el orden de las claves no es del todo el de inserción, porque las claves que parecen números enteros van primero y en orden ascendente: <code>{ b: 1, 2: 1, a: 1, 1: 1 }</code> se recorre como <code>1</code>, <code>2</code>, <code>b</code>, <code>a</code>. Un objeto se parece a un <code>dict</code> de Python, pero con punto, con métodos y sin que <code>obj["precio"]</code> y <code>obj.precio</code> sean cosas distintas. Y como todo objeto, se guarda por referencia: dos variables pueden apuntar al mismo, como se vio en el <a href="https://aaramirez.github.io/javascript/02-valores-tipos-y-coercion.html" target="_blank" rel="noopener">capítulo 2</a>.</p></div></section>
+<section><h2>Desestructuración y el operador de propagación (<code>...</code>)</h2><div class="prose"><p>Sacar propiedades de un objeto en variables con nombre tiene su propia sintaxis, la <b>desestructuración</b> (<i>destructuring</i>), ya vista en la lista de parámetros del capítulo anterior. Funciona igual fuera de ella:</p><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">const cafe = { codigo: "P05", nombre: "Café (250 g)", precio: 3.8, existencias: 12 };</span>
+<span class="ln"></span>
+<span class="ln">const { nombre, precio } = cafe;                       // nombre y precio, como variables</span>
+<span class="ln">const { nombre: titulo, ...otros } = cafe;             // renombrar, y juntar el resto</span>
+<span class="ln">// titulo = "Café (250 g)", otros = { codigo: "P05", precio: 3.8, existencias: 12 }</span></code></pre><button type="button" class="copiar copiar-todo">Copiar</button></div><p>El <b>operador de propagación</b> (<i>spread operator</i>, tres puntos) hace lo inverso: esparce las propiedades de un objeto dentro de otro. Su uso más frecuente es copiar un objeto cambiando algo, sin tocar el original:</p><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">const cafeEnOferta = { ...cafe, precio: 3.5 };</span>
+<span class="ln">cafe.precio;           // 3.8: el original no cambió</span>
+<span class="ln">cafeEnOferta.precio;   // 3.5</span></code></pre><button type="button" class="copiar copiar-todo">Copiar</button></div><p>Si dos propiedades tienen el mismo nombre, gana la última, por eso <code>precio: 3.5</code> va <b>después</b> de la propagación. En Python se escribe <code>{**cafe, "precio": 3.5}</code>; la idea es la misma. Con arreglos funciona igual: <code>[...lineas, nuevaLinea]</code> es un arreglo nuevo con una línea más.</p><p>La copia tiene una trampa que se explica con la diferencia entre valor y referencia: la propagación copia solo el <b>primer nivel</b>. Las propiedades que son números o textos quedan independientes, pero si una propiedad es un objeto o un arreglo, la copia apunta al <b>mismo</b> objeto que el original.</p><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">const pedido = PEDIDOS[0];</span>
+<span class="ln">const copia = { ...pedido, estado: "cancelado" };</span>
+<span class="ln">pedido.estado;                       // "entregado"</span>
+<span class="ln">copia.lineas === pedido.lineas;      // true: el mismo arreglo de líneas</span></code></pre><button type="button" class="copiar copiar-todo">Copiar</button></div></div><figure class="fig fig-esquema" id="04-diagrama-1"><div class="lienzo"><svg viewBox="0 0 900 420" style="min-width:760px" role="img" aria-label="Dos copias con propagación. Arriba: el objeto cafe con codigo P05, nombre Café, precio 3,8 y existencias 12; la copia cafeEnOferta tiene los mismos campos pero precio 3,5, y el original no cambia. Abajo: el pedido 101 y su copia cancelada tienen estados distintos, pero la propiedad lineas de los dos apunta al mismo arreglo en memoria, porque la propagación copia solo el primer nivel.">
+<defs>
+<marker id="f04d1-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="fl-muted"/></marker>
+</defs>
+<text x="20" y="28" class="t t-b">Con valores simples, la copia es independiente</text>
+<rect x="20" y="42" width="260" height="110" rx="10" class="caja"/>
+<text x="36" y="66" class="t t-b t-mono">cafe</text>
+<text x="36" y="90" class="t t-s t-mono">codigo: "P05"</text>
+<text x="36" y="108" class="t t-s t-mono">nombre: "Café (250 g)"</text>
+<text x="36" y="126" class="t t-s t-mono">precio: 3.8</text>
+<text x="36" y="144" class="t t-s t-mono">existencias: 12</text>
+<path d="M290 98H380" class="ln" style="stroke-width:2" marker-end="url(#f04d1-a)"/>
+<text x="335" y="88" class="t t-s t-mono" text-anchor="middle">{ ...cafe,</text>
+<text x="335" y="120" class="t t-s t-mono" text-anchor="middle">precio: 3.5 }</text>
+<rect x="390" y="42" width="260" height="110" rx="10" class="c-enl"/>
+<text x="406" y="66" class="t t-b t-mono k-enl">cafeEnOferta</text>
+<text x="406" y="90" class="t t-s t-mono">codigo: "P05"</text>
+<text x="406" y="108" class="t t-s t-mono">nombre: "Café (250 g)"</text>
+<text x="406" y="126" class="t t-s t-mono">precio: 3.5</text>
+<text x="406" y="144" class="t t-s t-mono">existencias: 12</text>
+<text x="670" y="90" class="t t-s">cafe.precio sigue en 3.8:</text>
+<text x="670" y="108" class="t t-s">cambiar la copia no toca</text>
+<text x="670" y="126" class="t t-s">el original.</text>
+<path d="M20 180H880" class="ln ln-d"/>
+<text x="20" y="208" class="t t-b">Con objetos adentro, la copia comparte lo de adentro</text>
+<rect x="20" y="224" width="260" height="96" rx="10" class="caja"/>
+<text x="36" y="248" class="t t-b t-mono">pedido (101)</text>
+<text x="36" y="272" class="t t-s t-mono">estado: "entregado"</text>
+<text x="36" y="296" class="t t-s t-mono">lineas:</text>
+<circle cx="100" cy="292" r="5" class="fl-muted"/>
+<rect x="390" y="224" width="260" height="96" rx="10" style="fill:var(--warm-soft);stroke:var(--warm)"/>
+<text x="406" y="248" class="t t-b t-mono">copia</text>
+<text x="406" y="272" class="t t-s t-mono">estado: "cancelado"</text>
+<text x="406" y="296" class="t t-s t-mono">lineas:</text>
+<circle cx="470" cy="292" r="5" class="fl-muted"/>
+<rect x="710" y="238" width="170" height="124" rx="10" class="c-tra"/>
+<text x="725" y="262" class="t t-b k-tra">un solo arreglo</text>
+<text x="725" y="286" class="t t-s t-mono">{ P01, 10 }</text>
+<text x="725" y="306" class="t t-s t-mono">{ P02, 2 }</text>
+<text x="725" y="338" class="t t-s t-m">compartido</text>
+<path d="M100 297C130 372 560 372 706 334" class="ln" style="stroke-width:2" marker-end="url(#f04d1-a)"/>
+<path d="M470 297C500 340 620 340 706 318" class="ln" style="stroke-width:2" marker-end="url(#f04d1-a)"/>
+<text x="20" y="392" class="t t-s">La propagación copia solo el primer nivel: copia.lineas === pedido.lineas es true.</text>
+<text x="20" y="410" class="t t-s">Para copiar también lo de adentro hay que copiar cada nivel, o usar structuredClone.</text>
+</svg></div><figcaption><b>Dos copias con propagación.</b> Arriba, el café y su copia en oferta: como todos los campos son valores simples, cambiar el precio de la copia no toca el original. Abajo, el pedido 101 y su copia cancelada: los estados son independientes, pero la propiedad <code>lineas</code> de los dos apunta al mismo arreglo, así que agregar una línea a uno la agrega al otro.</figcaption></figure><div class="prose"><p>Para copiar también lo de adentro hay dos caminos: copiar cada nivel a mano (<code>{ ...pedido, lineas: [...pedido.lineas] }</code>) o usar <code>structuredClone(pedido)</code>, una función que el navegador y Node ofrecen desde hace pocos años y que copia en profundidad (no sabe copiar funciones: lanza un error). El estilo funcional del <a href="https://aaramirez.github.io/javascript/05-javascript-funcional.html" target="_blank" rel="noopener">capítulo 5</a> se apoya en este hábito de copiar en lugar de modificar.</p></div></section>
+<section><h2>La cadena de prototipos: buscar una propiedad hacia arriba</h2><div class="prose"><p>Mira esta línea: <code>leche.vender(4)</code>. Si <code>leche</code> fuera solo una ficha con cuatro casillas, no tendría el método <code>vender</code>. Y sin embargo funciona. La razón es que cada objeto de JavaScript tiene un enlace secreto a otro objeto, su <b>prototipo</b> (<i>prototype</i>), y cuando le piden una propiedad que no tiene, <b>la busca en su prototipo</b>; si ahí tampoco está, en el prototipo de este, y así hasta que la encuentra o llega al final.</p></div><div class="analogia"><b>Imagínalo así</b><p>Imagina el manual de procedimientos de la tienda. Cuando la persona de la caja no encuentra qué hacer con una devolución en su hoja, la hoja dice «ver el manual de la tienda»; si ahí no está, dice «ver el manual de la cadena», y de ahí «ver el manual general». Quien busca no copia el manual de arriba: sigue las remisiones. Si dos manuales dicen algo distinto sobre lo mismo, vale el más cercano.</p></div><div class="prose"><p>Ese enlace se llama formalmente <code>[[Prototype]]</code>, y se lee con <code>Object.getPrototypeOf(objeto)</code>. La secuencia de objetos que se recorre es la <b>cadena de prototipos</b> (<i>prototype chain</i>). Termina en <code>Object.prototype</code>, que es el prototipo de casi todo, y cuyo propio prototipo es <code>null</code>: ahí se acaba la búsqueda.</p></div><figure class="fig fig-esquema" id="04-diagrama-2"><div class="lienzo"><svg viewBox="0 0 900 420" style="min-width:760px" role="img" aria-label="La cadena de prototipos de leche. Cuatro cajas encadenadas por flechas Prototype: la instancia leche con sus propiedades propias codigo, nombre, precio y dias; luego Perecedero.prototype con constructor y describir; luego Producto.prototype con constructor, existencias, vender y describir; luego Object.prototype con toString y hasOwnProperty; y al final null. Debajo, cuatro búsquedas: leche.nombre se encuentra en la primera caja; leche.vender en la tercera; leche.volar recorre toda la cadena, llega a null y da undefined. describir existe en dos cajas: gana la más cercana.">
+<defs>
+<marker id="f04d2-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="fl-muted"/></marker>
+<marker id="f04d2-b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="k-apl"/></marker>
+</defs>
+<rect x="14" y="30" width="188" height="150" rx="10" class="c-apl"/>
+<text x="108" y="54" class="t t-b t-mono k-apl" text-anchor="middle">leche</text>
+<text x="108" y="72" class="t t-xs t-m" text-anchor="middle">LA INSTANCIA</text>
+<text x="28" y="98" class="t t-s t-mono">codigo</text>
+<text x="28" y="116" class="t t-s t-mono">nombre</text>
+<text x="28" y="134" class="t t-s t-mono">precio</text>
+<text x="28" y="152" class="t t-s t-mono">dias</text>
+<rect x="244" y="30" width="188" height="150" rx="10" class="c-tra"/>
+<text x="338" y="54" class="t t-b t-mono k-tra" text-anchor="middle">Perecedero.prototype</text>
+<text x="338" y="72" class="t t-xs t-m" text-anchor="middle">LA CLASE HIJA</text>
+<text x="258" y="98" class="t t-s t-mono">constructor</text>
+<text x="258" y="116" class="t t-s t-mono">describir</text>
+<rect x="474" y="30" width="188" height="150" rx="10" class="c-red"/>
+<text x="568" y="54" class="t t-b t-mono k-red" text-anchor="middle">Producto.prototype</text>
+<text x="568" y="72" class="t t-xs t-m" text-anchor="middle">LA CLASE BASE</text>
+<text x="488" y="98" class="t t-s t-mono">constructor</text>
+<text x="488" y="116" class="t t-s t-mono">existencias (get)</text>
+<text x="488" y="134" class="t t-s t-mono">vender</text>
+<text x="488" y="152" class="t t-s t-mono">describir</text>
+<rect x="704" y="30" width="120" height="150" rx="10" class="d-inet"/>
+<text x="764" y="54" class="t t-b t-mono k-inet" text-anchor="middle">Object.prototype</text>
+<text x="764" y="72" class="t t-xs t-m" text-anchor="middle">LA RAÍZ</text>
+<text x="716" y="98" class="t t-s t-mono">toString</text>
+<text x="716" y="116" class="t t-s t-mono">hasOwnProperty</text>
+<text x="716" y="134" class="t t-s t-mono">…</text>
+<rect x="846" y="82" width="40" height="46" rx="23" class="caja"/>
+<text x="866" y="110" class="t t-b t-mono" text-anchor="middle">null</text>
+<path d="M202 105H240" class="ln" style="stroke-width:2" marker-end="url(#f04d2-a)"/>
+<path d="M432 105H470" class="ln" style="stroke-width:2" marker-end="url(#f04d2-a)"/>
+<path d="M662 105H700" class="ln" style="stroke-width:2" marker-end="url(#f04d2-a)"/>
+<path d="M824 105H842" class="ln" style="stroke-width:2" marker-end="url(#f04d2-a)"/>
+<text x="222" y="22" class="t t-xs t-m" text-anchor="middle">[[PROTOTYPE]]</text>
+<text x="452" y="22" class="t t-xs t-m" text-anchor="middle">[[PROTOTYPE]]</text>
+<text x="682" y="22" class="t t-xs t-m" text-anchor="middle">[[PROTOTYPE]]</text>
+<path d="M20 204H880" class="ln ln-d"/>
+<text x="20" y="232" class="t t-b">Cuatro búsquedas, de izquierda a derecha</text>
+<text x="20" y="262" class="t t-b t-mono">leche.nombre</text>
+<rect x="214" y="248" width="26" height="18" rx="4" style="fill:var(--good-soft);stroke:var(--good)"/>
+<text x="260" y="262" class="t t-s">se encuentra en la primera caja: es propiedad propia</text>
+<text x="20" y="298" class="t t-b t-mono">leche.vender</text>
+<rect x="214" y="284" width="26" height="18" rx="4" class="caja"/>
+<rect x="244" y="284" width="26" height="18" rx="4" class="caja"/>
+<rect x="274" y="284" width="26" height="18" rx="4" style="fill:var(--good-soft);stroke:var(--good)"/>
+<text x="320" y="298" class="t t-s">salta dos cajas y se encuentra en Producto.prototype</text>
+<text x="20" y="334" class="t t-b t-mono">leche.describir</text>
+<rect x="214" y="320" width="26" height="18" rx="4" class="caja"/>
+<rect x="244" y="320" width="26" height="18" rx="4" style="fill:var(--good-soft);stroke:var(--good)"/>
+<text x="290" y="334" class="t t-s">gana la más cercana: la de Perecedero tapa a la de Producto</text>
+<text x="20" y="370" class="t t-b t-mono">leche.volar</text>
+<rect x="214" y="356" width="26" height="18" rx="4" class="caja"/>
+<rect x="244" y="356" width="26" height="18" rx="4" class="caja"/>
+<rect x="274" y="356" width="26" height="18" rx="4" class="caja"/>
+<rect x="304" y="356" width="26" height="18" rx="4" class="caja"/>
+<rect x="334" y="356" width="26" height="18" rx="4" style="fill:var(--warm-soft);stroke:var(--warm)"/>
+<text x="380" y="370" class="t t-s">recorre todo, llega a null y devuelve undefined (sin error)</text>
+<text x="20" y="404" class="t t-s t-m">Cada cuadrito es una caja revisada; el verde es donde se encontró la propiedad.</text>
+</svg></div><figcaption><b>La cadena de prototipos de <code>leche</code>.</b> Cuatro cajas encadenadas por el enlace <code>[[Prototype]]</code>: la instancia (<i>instance</i>, el objeto concreto que se crea a partir de una clase) con sus datos, el prototipo de <code>Perecedero</code>, el de <code>Producto</code> y <code>Object.prototype</code>, que apunta a <code>null</code>. Debajo, cuatro búsquedas: <code>leche.nombre</code> se encuentra en la primera caja; <code>leche.vender</code> salta dos cajas; <code>leche.describir</code> existe en dos cajas y gana la más cercana; <code>leche.volar</code> recorre todo y da <code>undefined</code>. Los cuadros verdes marcan dónde se encontró cada propiedad.</figcaption></figure><div class="prose"><p>Hay tres reglas de la búsqueda que explican casi todo el comportamiento:</p><ol class="steps"><li><span><b>Leer sube.</b> Pedir una propiedad la busca en el objeto, luego en su prototipo, y así hacia arriba. Si no está en ninguno, el resultado es <code>undefined</code> (sin error).</span></li><li><span><b>Gana la más cercana.</b> Si una propiedad existe en dos eslabones, se usa la del más cercano al objeto: la tapa a las demás. A eso se le llama sombrear, como con las variables.</span></li><li><span><b>Escribir no sube.</b> Asignar <code>leche.nombre = "Leche entera"</code> siempre crea o cambia la propiedad <b>propia</b> del objeto, nunca la del prototipo. La excepción son los <i>setters</i> (métodos que se ejecutan al asignar una propiedad; se verán con las clases).</span></li></ol><p>Por eso <code>Object.hasOwn(leche, "describir")</code> da <code>false</code> aunque <code>leche.describir()</code> funcione: el método está en la cadena, no en el objeto. Y por eso <code>"toString" in leche</code> da <code>true</code> y <code>Object.hasOwn(leche, "toString")</code> da <code>false</code>: el <code>toString</code> de todos los objetos vive en <code>Object.prototype</code>.</p></div><div class="lab" id="04-lab-1"><div class="lab-title"><span class="tag">Laboratorio</span><h3>La cadena de prototipos dibujada: pide una propiedad y mira por qué eslabones pasa la búsqueda</h3></div><p class="hint">Elige una propiedad (por ejemplo <code>describir</code>, <code>vender</code>, <code>toString</code> o <code>volar</code>) y una operación, leer o escribir. Con «Paso» o «Iniciar» la búsqueda sale de <code>leche</code> y sube eslabón por eslabón, marcando en cada uno si la tiene. Prueba leer <code>describir</code> (¿en qué eslabón para?), escribir <code>describir</code> (¿en qué eslabón aparece ahora?) y escribir <code>existencias</code>, que es un <i>getter</i> sin <i>setter</i>. «Reiniciar leche» la crea de nuevo, sin propiedades extra.</p><style>
+[id="04-lab-1"] .j4l1-rot{font:700 .7rem var(--f-display);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);display:block;margin-bottom:6px}
+[id="04-lab-1"] .j4l1-btns button{font-family:var(--f-mono);font-size:.8rem}
+[id="04-lab-1"] .j4l1-btns button:disabled{opacity:.4;cursor:not-allowed}
+[id="04-lab-1"] .j4l1-btns button.j4l1-n{font-family:var(--f-display);font-size:.84rem}
+[id="04-lab-1"] svg.j4l1-svg{display:block;width:100%;max-width:640px;height:auto;background:var(--card);border:1px solid var(--line);border-radius:10px}
+[id="04-lab-1"] .j4l1-svg text{font-family:var(--f-mono);font-size:12px;fill:var(--ink);font-variant-ligatures:none}
+[id="04-lab-1"] .j4l1-svg .j4l1-ti{font-family:var(--f-display);font-weight:700}
+[id="04-lab-1"] .j4l1-svg .j4l1-mu{fill:var(--muted);font-family:var(--f-display);font-size:11px}
+[id="04-lab-1"] .j4l1-svg .j4l1-hit{font-family:var(--f-display);font-weight:700;font-size:12px}
+[id="04-lab-1"] .j4l1-svg .j4l1-ok{fill:var(--good)}
+[id="04-lab-1"] .j4l1-svg .j4l1-ko{fill:var(--warm)}
+[id="04-lab-1"] .j4l1-svg .j4l1-p0{fill:var(--c-apl-s);stroke:var(--c-apl);stroke-width:1.6}
+[id="04-lab-1"] .j4l1-svg .j4l1-p1{fill:var(--c-tra-s);stroke:var(--c-tra);stroke-width:1.6}
+[id="04-lab-1"] .j4l1-svg .j4l1-p2{fill:var(--c-red-s);stroke:var(--c-red);stroke-width:1.6}
+[id="04-lab-1"] .j4l1-svg .j4l1-p3{fill:var(--d-inet-s);stroke:var(--d-inet);stroke-width:1.6}
+[id="04-lab-1"] .j4l1-svg .j4l1-ahora{stroke:var(--accent);stroke-width:3.4}
+[id="04-lab-1"] .j4l1-svg .j4l1-flecha{stroke:var(--muted);stroke-width:1.8;fill:none}
+[id="04-lab-1"] .j4l1-svg .j4l1-fl{fill:var(--muted)}
+[id="04-lab-1"] .j4l1-svg .j4l1-nuevo{fill:var(--warm);font-weight:700}
+[id="04-lab-1"] .readout.texto{display:block;line-height:1.55}
+</style>
+<p class="hint">Los objetos de este laboratorio son reales: <code>leche</code> es una instancia de <code>Perecedero</code>, que extiende a <code>Producto</code>. La búsqueda recorre la cadena con <code>Object.getPrototypeOf</code> y pregunta <code>Object.hasOwn</code> en cada eslabón, igual que el motor.</p>
+<div>
+  <span class="j4l1-rot">1. Qué propiedad pides</span>
+  <div class="btns j4l1-btns" id="j4l1-prop" role="group" aria-label="Propiedad a buscar"></div>
+</div>
+<div>
+  <span class="j4l1-rot">2. Qué haces con ella</span>
+  <div class="btns j4l1-btns" id="j4l1-op" role="group" aria-label="Leer o escribir"></div>
+</div>
+<div class="btns j4l1-btns" role="group" aria-label="Controles de la búsqueda">
+  <button type="button" class="j4l1-n" id="j4l1-paso">Paso</button>
+  <button type="button" class="j4l1-n" id="j4l1-play">Iniciar</button>
+  <button type="button" class="j4l1-n" id="j4l1-pausa" disabled>Pausa</button>
+  <button type="button" class="j4l1-n" id="j4l1-reset">Reiniciar leche</button>
+</div>
+<svg class="j4l1-svg" id="j4l1-svg" role="img" aria-label="La cadena de prototipos de leche, de la instancia a null" viewBox="0 0 440 400"></svg>
+<div class="readout texto" id="j4l1-out" aria-live="polite"></div></div><div class="prose"><p>Tres nombres parecidos confunden a casi todos al principio, y conviene separarlos:</p><div class="tbl"><table><thead><tr><th>Nombre</th><th>Qué es</th><th>Dónde se usa</th></tr></thead><tbody><tr><td><code>[[Prototype]]</code></td><td>El enlace interno de <b>cada objeto</b> a su prototipo</td><td>No se escribe: se lee con <code>Object.getPrototypeOf(obj)</code></td></tr><tr><td><code>obj.__proto__</code></td><td>Una forma heredada de leer ese mismo enlace; se estandarizó en <b>ES2015</b> (<i>ECMAScript 2015</i>, la gran actualización de 2015) solo por compatibilidad con código viejo</td><td>Evítala en código nuevo</td></tr><tr><td><code>Funcion.prototype</code></td><td>Una propiedad de las <b>funciones</b>: el objeto que usará <code>new Funcion()</code> como prototipo de lo que crea</td><td>Con funciones constructoras y clases</td></tr></tbody></table></div><p>La idea de que los objetos hereden directamente de otros objetos, sin clases de por medio, viene de <b>Self</b>, un lenguaje de investigación de finales de los años 80 (lo diseñaron David Ungar y Randall Smith, y su primer compilador funcionó en 1987), y es una de las ideas que JavaScript tomó de él. En Python, la herencia es de <b>clases</b>: el objeto consulta a su clase y esta a sus superclases. En JavaScript la relación es de objeto a objeto, y <code>class</code> (como se verá) es una forma cómoda de armar esos enlaces. Tu propio código puede crear un objeto sin prototipo con <code>Object.create(null)</code>, útil como diccionario puro, pero casi nunca hace falta.</p></div><div class="practica"><div class="practica-title"><span class="tag">En el navegador</span><h3>Recorre la cadena de prototipos de un botón, un arreglo y una función</h3></div><p>Vas a usar la consola de las herramientas de desarrollo (F12 o Ctrl+Mayús+J en Chrome y Edge; Cmd+Opción+J en macOS; Ctrl+Mayús+K en Firefox) sobre una pestaña cualquiera o <code>about:blank</code>. Pega primero la función que recorre la cadena y luego cada llamada, una por una:</p><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">function cadena(o) { const r = []; for (let p = Object.getPrototypeOf(o); p; p = Object.getPrototypeOf(p)) r.push(p.constructor.name); return r; }</span></code></pre><button type="button" class="copiar copiar-todo">Copiar</button></div><div class="cmds"><div class="cmd-panel" data-so="win mac linux"><div class="cmd-l"><code>cadena(document.body)</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>cadena(document.createElement("button"))</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>cadena([])</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>cadena(function () {})</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>cadena(new Map())</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>cadena(Object.create(null))</code><button type="button" class="copiar">Copiar</button></div></div></div><ol class="steps"><li><span>Lee la lista que devuelve cada llamada.</span></li><li><span>Prueba <code>Object.getPrototypeOf([]) === Array.prototype</code> y <code>[].hasOwnProperty("map")</code>.</span></li><li><span>Escribe <code>[].__proto__ === Array.prototype</code> para ver el enlace heredado.</span></li><li><span>Escribe <code>[].map</code> y despliega el resultado en la consola.</span></li></ol><p><b>Qué observar:</b> para <code>document.body</code> la cadena es <code>HTMLBodyElement</code>, <code>HTMLElement</code>, <code>Element</code>, <code>Node</code>, <code>EventTarget</code> y <code>Object</code>: el propio documento de la página es una cadena de prototipos, igual que <code>leche</code>. Un arreglo da <code>Array</code>, <code>Object</code>; una función, <code>Function</code>, <code>Object</code>; un <code>Map</code>, <code>Map</code>, <code>Object</code>; y <code>Object.create(null)</code> da una lista vacía, porque no tiene prototipo. <code>Object.getPrototypeOf([]) === Array.prototype</code> es <code>true</code> y <code>[].hasOwnProperty("map")</code> es <code>false</code>: <code>map</code> no es del arreglo, vive en <code>Array.prototype</code> y todos los arreglos lo comparten. En el paso 4 la consola muestra la función <code>map</code>, la misma que usan todos los arreglos. La manipulación del <b>DOM</b> (<i>Document Object Model</i>, modelo de objetos del documento) en sí está en <a href="https://aaramirez.github.io/aplicaciones-web/05-manipular-el-dom.html" target="_blank" rel="noopener">Aplicaciones web</a>.</p></div></section>
+<section><h2><code>Object.create</code> y las funciones constructoras</h2><div class="prose"><p>La forma más directa de armar una cadena es <code>Object.create(proto)</code>, que crea un objeto nuevo cuyo prototipo es <code>proto</code>:</p><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">const productoBase = {</span>
+<span class="ln">  describir() { return `${this.nombre} (${this.codigo}) a ${this.precio.toFixed(2)} USD`; },</span>
+<span class="ln">};</span>
+<span class="ln">const pan = Object.assign(Object.create(productoBase), buscarProducto("P01"));</span>
+<span class="ln"></span>
+<span class="ln">pan.describir();                      // "Pan (P01) a 0.25 USD"</span>
+<span class="ln">Object.hasOwn(pan, "describir");      // false: la hereda de productoBase</span></code></pre><button type="button" class="copiar copiar-todo">Copiar</button></div><p>El producto se llama <code>pan</code> para no confundirlo con la <code>leche</code> de la sección anterior, que es una instancia de <code>Perecedero</code>. <code>Object.assign</code> copia las propiedades de <code>buscarProducto("P01")</code> al objeto nuevo. <code>describir</code> no se copia: está una vez en <code>productoBase</code>, y todos los productos creados con él la comparten. Eso es lo que significa «delegar en un prototipo en lugar de copiar»: un solo método en memoria, y cambiarlo cambia el comportamiento de todos.</p><p>Antes de <code>class</code>, lo común era hacerlo con <b>funciones constructoras</b> (<i>constructor functions</i>): funciones normales que se escriben con mayúscula inicial y se llaman con <code>new</code>.</p><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">function Producto(codigo, nombre, precio) {</span>
+<span class="ln">  this.codigo = codigo;</span>
+<span class="ln">  this.nombre = nombre;</span>
+<span class="ln">  this.precio = precio;</span>
+<span class="ln">}</span>
+<span class="ln">Producto.prototype.describir = function () {</span>
+<span class="ln">  return `${this.nombre} (${this.codigo}) a ${this.precio.toFixed(2)} USD`;</span>
+<span class="ln">};</span>
+<span class="ln"></span>
+<span class="ln">function Perecedero(codigo, nombre, precio, dias) {</span>
+<span class="ln">  Producto.call(this, codigo, nombre, precio);   // reutiliza el constructor de arriba</span>
+<span class="ln">  this.dias = dias;</span>
+<span class="ln">}</span>
+<span class="ln">Perecedero.prototype = Object.create(Producto.prototype);   // engancha las cadenas</span>
+<span class="ln">Perecedero.prototype.constructor = Perecedero;</span>
+<span class="ln">Perecedero.prototype.etiqueta = function () {</span>
+<span class="ln">  return `${this.describir()}, dura ${this.dias} días`;</span>
+<span class="ln">};</span>
+<span class="ln"></span>
+<span class="ln">const huevos = new Perecedero("P03", "Huevos (docena)", 2.4, 21);</span>
+<span class="ln">huevos.etiqueta();   // "Huevos (docena) (P03) a 2.40 USD, dura 21 días"</span></code></pre><button type="button" class="ver-todo" aria-expanded="false">Ver las 21 líneas</button><button type="button" class="copiar copiar-todo">Copiar</button></div><p>Lo que hace <code>new</code> está en la figura: crea un objeto vacío, lo enlaza con <code>Perecedero.prototype</code>, ejecuta la función con <code>this</code> apuntando a ese objeto (la regla 1 del capítulo 3) y devuelve el objeto. Por eso <code>huevos</code> tiene <code>dias</code>, que puso la función, y <code>describir</code>, que está dos eslabones más arriba. El operador <code>instanceof</code> pregunta si el prototipo de una función aparece en la cadena de un objeto: <code>huevos instanceof Perecedero</code> y <code>huevos instanceof Producto</code> son los dos <code>true</code>.</p></div><figure class="fig fig-flujo" id="04-diagrama-3"><div class="lienzo"><svg viewBox="0 0 900 360" style="min-width:760px" role="img" aria-label="Qué hace new Perecedero con cuatro pasos. Uno: crea un objeto vacío. Dos: enlaza su prototipo a Perecedero.prototype. Tres: ejecuta la función con this apuntando a ese objeto, que rellena codigo, nombre y precio. Cuatro: devuelve el objeto, salvo que la función devuelva otro objeto. Debajo de cada paso se muestra el estado del objeto: primero llaves vacías, luego el mismo objeto con la flecha de prototipo, luego con sus propiedades y al final entregado a la variable.">
+<defs>
+<marker id="f04d3-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="fl-muted"/></marker>
+</defs>
+<text x="20" y="28" class="t t-b t-mono">const huevos = new Perecedero("P03", "Huevos (docena)", 2.4, 21)</text>
+<rect x="20" y="48" width="200" height="74" rx="10" class="c-red"/>
+<text x="34" y="72" class="t t-b">① Crea un objeto</text>
+<text x="34" y="92" class="t t-s">vacío y nuevo</text>
+<rect x="240" y="48" width="200" height="74" rx="10" class="c-tra"/>
+<text x="254" y="72" class="t t-b">② Lo enlaza</text>
+<text x="254" y="92" class="t t-s">su prototipo pasa a ser</text>
+<text x="254" y="108" class="t t-s t-mono">Perecedero.prototype</text>
+<rect x="460" y="48" width="200" height="74" rx="10" class="c-apl"/>
+<text x="474" y="72" class="t t-b">③ Ejecuta la función</text>
+<text x="474" y="92" class="t t-s">con this = ese objeto:</text>
+<text x="474" y="108" class="t t-s">rellena sus campos</text>
+<rect x="680" y="48" width="200" height="74" rx="10" class="c-enl"/>
+<text x="694" y="72" class="t t-b">④ Devuelve el objeto</text>
+<text x="694" y="92" class="t t-s">(si la función devolvió</text>
+<text x="694" y="108" class="t t-s">otro objeto, gana ese)</text>
+<path d="M220 85H236" class="ln" style="stroke-width:2" marker-end="url(#f04d3-a)"/>
+<path d="M440 85H456" class="ln" style="stroke-width:2" marker-end="url(#f04d3-a)"/>
+<path d="M660 85H676" class="ln" style="stroke-width:2" marker-end="url(#f04d3-a)"/>
+<rect x="20" y="174" width="200" height="110" rx="10" class="caja"/>
+<text x="120" y="236" class="t t-b t-mono" text-anchor="middle">{ }</text>
+<rect x="240" y="174" width="200" height="110" rx="10" class="caja"/>
+<text x="254" y="200" class="t t-b t-mono">{ }</text>
+<text x="254" y="224" class="t t-s t-mono">[[Prototype]] ──▶</text>
+<text x="254" y="244" class="t t-s t-mono">Perecedero.prototype</text>
+<rect x="460" y="174" width="200" height="110" rx="10" class="caja"/>
+<text x="474" y="200" class="t t-s t-mono">codigo: "P03"</text>
+<text x="474" y="218" class="t t-s t-mono">nombre: "Huevos…"</text>
+<text x="474" y="236" class="t t-s t-mono">precio: 2.4</text>
+<text x="474" y="254" class="t t-s t-mono">dias: 21</text>
+<text x="474" y="274" class="t t-xs t-m">+ el mismo [[Prototype]]</text>
+<rect x="680" y="174" width="200" height="110" rx="10" class="c-enl"/>
+<text x="694" y="206" class="t t-b t-mono k-enl">huevos</text>
+<text x="694" y="228" class="t t-s">la variable apunta al</text>
+<text x="694" y="246" class="t t-s">objeto terminado</text>
+<path d="M120 122V170" class="ln ln-d"/>
+<path d="M340 122V170" class="ln ln-d"/>
+<path d="M560 122V170" class="ln ln-d"/>
+<path d="M780 122V170" class="ln ln-d"/>
+<text x="20" y="326" class="t t-s">Una función constructora es una función común: lo que hace especial la llamada es new.</text>
+<text x="20" y="344" class="t t-s">Con class pasa lo mismo; la clase además se niega a correr sin new.</text>
+</svg></div><figcaption><b>Los cuatro pasos de <code>new Perecedero(...)</code>.</b> Uno: se crea un objeto vacío. Dos: se enlaza con <code>Perecedero.prototype</code>. Tres: se ejecuta la función con <code>this</code> apuntando a ese objeto, que rellena sus campos. Cuatro: se devuelve el objeto (si la función devolviera otro objeto, ganaría ese). Debajo de cada paso, el estado del objeto.</figcaption></figure><div class="prose"><p>Escribir esto a mano exige cuidar dos detalles que se olvidan (el <code>Object.create</code> que engancha las cadenas y el <code>constructor</code> que hay que restaurar), y de ahí nació la sintaxis de la sección siguiente. Existe también <code>Object.setPrototypeOf(obj, proto)</code> para cambiar el prototipo de un objeto ya creado, pero se evita: los motores optimizan suponiendo que la cadena no cambia, y cambiarla vuelve más lento el código.</p></div></section>
+<section><h2><code>class</code>: la misma cadena con otra sintaxis</h2><div class="prose"><p>La palabra <code>class</code> llegó con ES2015, como se dijo, y escribe lo mismo de forma más corta y con menos trampas:</p><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">class Producto {</span>
+<span class="ln">  constructor(codigo, nombre, precio) {</span>
+<span class="ln">    this.codigo = codigo;</span>
+<span class="ln">    this.nombre = nombre;</span>
+<span class="ln">    this.precio = precio;</span>
+<span class="ln">  }</span>
+<span class="ln">  describir() {</span>
+<span class="ln">    return `${this.nombre} (${this.codigo}) a ${this.precio.toFixed(2)} USD`;</span>
+<span class="ln">  }</span>
+<span class="ln">}</span>
+<span class="ln"></span>
+<span class="ln">class Perecedero extends Producto {</span>
+<span class="ln">  constructor(codigo, nombre, precio, dias) {</span>
+<span class="ln">    super(codigo, nombre, precio);</span>
+<span class="ln">    this.dias = dias;</span>
+<span class="ln">  }</span>
+<span class="ln">  describir() {</span>
+<span class="ln">    return `${super.describir()}, dura ${this.dias} días`;</span>
+<span class="ln">  }</span>
+<span class="ln">}</span></code></pre><button type="button" class="copiar copiar-todo">Copiar</button></div><p>Cada pieza tiene su equivalente en lo anterior: el <code>constructor</code> es la función constructora; los métodos que se escriben en el cuerpo van a <code>Perecedero.prototype</code>; <code>extends</code> enlaza las cadenas con el <code>Object.create</code> que acabamos de escribir a mano; <code>super(...)</code> llama al constructor de arriba (el <code>Producto.call(this, …)</code>), y <code>super.describir()</code> llama al método de la clase base. Una clase <b>no</b> es un molde que copia sus métodos a cada instancia: es una función con su <code>prototype</code>, y la cadena de las instancias es exactamente la de la figura.</p></div><figure class="fig fig-comparacion" id="04-diagrama-4"><div class="lienzo"><svg viewBox="0 0 900 470" style="min-width:760px" role="img" aria-label="Una clase y su equivalente con prototipos, lado a lado. A la izquierda, class Perecedero extends Producto con su constructor que llama a super y su método describir. A la derecha, la función Perecedero que llama a Producto.call(this), su prototipo creado con Object.create(Producto.prototype) y el método asignado en Perecedero.prototype. Cuatro números unen las piezas equivalentes: 1, extends con Object.create; 2, super con Producto.call; 3, el método de la clase con la asignación en el prototipo; 4, el constructor con la función. Abajo, lo que class agrega: los métodos no son enumerables, la clase exige new, el cuerpo es estricto y existen los campos privados.">
+<defs>
+<marker id="f04d4-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="fl-muted"/></marker>
+</defs>
+<rect x="14" y="14" width="400" height="260" rx="10" class="c-tra"/>
+<text x="30" y="40" class="t t-b k-tra">class: la sintaxis nueva (2015)</text>
+<text x="30" y="72" class="t t-s t-mono">class Perecedero extends Producto {</text>
+<text x="30" y="98" class="t t-s t-mono">  constructor(c, n, p, dias) {</text>
+<text x="30" y="118" class="t t-s t-mono">    super(c, n, p);</text>
+<text x="30" y="138" class="t t-s t-mono">    this.dias = dias;</text>
+<text x="30" y="158" class="t t-s t-mono">  }</text>
+<text x="30" y="184" class="t t-s t-mono">  describir() {</text>
+<text x="30" y="204" class="t t-s t-mono">    return super.describir() + "…";</text>
+<text x="30" y="224" class="t t-s t-mono">  }</text>
+<text x="30" y="250" class="t t-s t-mono">}</text>
+<rect x="486" y="14" width="400" height="260" rx="10" class="c-red"/>
+<text x="502" y="40" class="t t-b k-red">función y prototipo: lo que hay debajo</text>
+<text x="502" y="72" class="t t-s t-mono">function Perecedero(c, n, p, dias) {</text>
+<text x="502" y="98" class="t t-s t-mono">  Producto.call(this, c, n, p);</text>
+<text x="502" y="118" class="t t-s t-mono">  this.dias = dias;</text>
+<text x="502" y="138" class="t t-s t-mono">}</text>
+<text x="502" y="164" class="t t-s t-mono">Perecedero.prototype =</text>
+<text x="502" y="184" class="t t-s t-mono">  Object.create(Producto.prototype);</text>
+<text x="502" y="210" class="t t-s t-mono">Perecedero.prototype.describir =</text>
+<text x="502" y="230" class="t t-s t-mono">  function () { /* … */ };</text>
+<text x="502" y="256" class="t t-s t-mono">Perecedero.prototype.constructor = Perecedero;</text>
+<text x="386" y="72" class="t t-b k-apl">①</text>
+<text x="858" y="184" class="t t-b k-apl">①</text>
+<text x="386" y="118" class="t t-b k-apl">②</text>
+<text x="858" y="98" class="t t-b k-apl">②</text>
+<text x="386" y="184" class="t t-b k-apl">③</text>
+<text x="858" y="210" class="t t-b k-apl">③</text>
+<text x="386" y="98" class="t t-b k-apl">④</text>
+<text x="858" y="72" class="t t-b k-apl">④</text>
+<rect x="150" y="292" width="600" height="56" rx="28" class="c-enl"/>
+<text x="450" y="316" class="t t-b" text-anchor="middle">La misma cadena:</text>
+<text x="450" y="336" class="t t-s t-mono" text-anchor="middle">huevos → Perecedero.prototype → Producto.prototype → Object.prototype</text>
+<path d="M214 274V288" class="ln ln-d"/>
+<path d="M686 274V288" class="ln ln-d"/>
+<text x="20" y="384" class="t t-b">Lo que class agrega encima de la cadena</text>
+<text x="20" y="408" class="t t-s">• Los métodos no son enumerables: no aparecen en for…in ni en Object.keys.</text>
+<text x="20" y="428" class="t t-s">• Llamar a la clase sin new lanza TypeError; la función común se ejecutaría con this equivocado.</text>
+<text x="20" y="448" class="t t-s">• El cuerpo corre en modo estricto, y la clase no se eleva como una función: está en zona muerta.</text>
+<text x="20" y="466" class="t t-s">• Solo con class existen los campos privados (#) y los métodos static se heredan al extender.</text>
+</svg></div><figcaption><b>Una clase y su equivalente con prototipos.</b> A la izquierda, la clase <code>Perecedero</code> que extiende a <code>Producto</code>; a la derecha, la función y el prototipo que hay debajo. Los números unen las piezas equivalentes: ① <code>extends</code> con <code>Object.create</code>, ② <code>super</code> con <code>Producto.call</code>, ③ el método con su asignación en el prototipo, ④ el constructor con la función. Abajo, lo que <code>class</code> agrega: los métodos no son enumerables (no aparecen al recorrer las propiedades con <code>for…in</code> ni con <code>Object.keys</code>), la clase exige <code>new</code>, el cuerpo es estricto y la clase está en zona muerta hasta su declaración.</figcaption></figure><div class="prose"><p><code>class</code> es <b>azúcar sintáctico</b> (<i>syntactic sugar</i>): una forma más cómoda de escribir algo que ya existía. Pero no es solo estética, porque tiene diferencias que el laboratorio hace visibles: los métodos de una clase <b>no son enumerables</b>, la clase se niega a ejecutarse sin <code>new</code> (lanza <code>TypeError</code>), el cuerpo corre en modo estricto, y la declaración de una clase está en zona muerta temporal, como un <code>let</code>. Una clase también puede declarar <b>getters</b> y <b>setters</b>: métodos que se leen y se escriben como si fueran propiedades (<code>get existencias() { … }</code>). Un <i>getter</i> sin <i>setter</i> es de solo lectura: asignarle algo, en modo estricto, lanza un error.</p></div><div class="lab" id="04-lab-2"><div class="lab-title"><span class="tag">Laboratorio</span><h3>Una clase y su equivalente con prototipos, lado a lado</h3></div><p class="hint">Dos bloques de código: la clase y lo que hay debajo. Cada botón corre la misma comprobación en las dos versiones y compara los resultados: la descripción y la cadena de prototipos dan igual, y los botones de <code>Object.keys</code>, <code>for…in</code> y llamar sin <code>new</code> muestran las pequeñas diferencias. El dibujo de abajo es la cadena de <code>huevos</code> en cada versión.</p><style>
+[id="04-lab-2"] .j4l2-rot{font:700 .7rem var(--f-display);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);display:block;margin-bottom:6px}
+[id="04-lab-2"] .j4l2-btns button{font-family:var(--f-display);font-size:.84rem}
+[id="04-lab-2"] .j4l2-dos{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:12px;align-items:start}
+[id="04-lab-2"] .j4l2-col{display:grid;gap:6px;min-width:0}
+[id="04-lab-2"] .j4l2-col h4{margin:0;font:700 .82rem var(--f-display);color:var(--muted)}
+[id="04-lab-2"] pre.j4l2-cod{margin:0;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);font:500 .74rem/1.55 var(--f-mono);font-variant-ligatures:none;overflow-x:auto;white-space:pre}
+[id="04-lab-2"] pre.j4l2-res{margin:0;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--paper);font:500 .78rem/1.5 var(--f-mono);font-variant-ligatures:none;white-space:pre-wrap;overflow-wrap:anywhere;min-height:2.6em}
+[id="04-lab-2"] pre.j4l2-res.j4l2-dif{border-color:var(--warm)}
+[id="04-lab-2"] pre.j4l2-res.j4l2-igual{border-color:var(--good)}
+[id="04-lab-2"] svg.j4l2-svg{display:block;width:100%;max-width:640px;height:auto;background:var(--card);border:1px solid var(--line);border-radius:10px}
+[id="04-lab-2"] .j4l2-svg text{font-family:var(--f-mono);font-size:11px;fill:var(--ink);font-variant-ligatures:none}
+[id="04-lab-2"] .j4l2-svg .j4l2-ti{font-family:var(--f-display);font-weight:700;font-size:12px}
+[id="04-lab-2"] .j4l2-svg .j4l2-mu{fill:var(--muted);font-family:var(--f-display);font-size:11px}
+[id="04-lab-2"] .j4l2-svg .j4l2-p0{fill:var(--c-apl-s);stroke:var(--c-apl);stroke-width:1.5}
+[id="04-lab-2"] .j4l2-svg .j4l2-p1{fill:var(--c-tra-s);stroke:var(--c-tra);stroke-width:1.5}
+[id="04-lab-2"] .j4l2-svg .j4l2-p2{fill:var(--c-red-s);stroke:var(--c-red);stroke-width:1.5}
+[id="04-lab-2"] .j4l2-svg .j4l2-p3{fill:var(--d-inet-s);stroke:var(--d-inet);stroke-width:1.5}
+[id="04-lab-2"] .j4l2-svg .j4l2-flecha{stroke:var(--muted);stroke-width:1.6;fill:none}
+[id="04-lab-2"] .j4l2-svg .j4l2-fl{fill:var(--muted)}
+[id="04-lab-2"] .j4l2-svg .j4l2-igual{font-family:var(--f-display);font-weight:700;font-size:20px;fill:var(--good)}
+[id="04-lab-2"] .readout.texto{display:block;line-height:1.55}
+</style>
+<p class="hint">El mismo programa de dos maneras. Los dos bloques de código son el texto real de las funciones que el laboratorio ejecuta, y cada botón corre la misma comprobación en las dos versiones.</p>
+<div class="j4l2-dos">
+  <div class="j4l2-col"><h4>Con <code>class</code></h4><pre class="j4l2-cod" id="j4l2-cod-c" aria-label="Código con clases"></pre></div>
+  <div class="j4l2-col"><h4>Con función constructora y prototipos</h4><pre class="j4l2-cod" id="j4l2-cod-p" aria-label="Código con prototipos"></pre></div>
+</div>
+<div>
+  <span class="j4l2-rot">Comprueba algo en las dos versiones</span>
+  <div class="btns j4l2-btns" id="j4l2-acc" role="group" aria-label="Comprobación"></div>
+</div>
+<div class="j4l2-dos">
+  <div class="j4l2-col"><h4>Resultado con class</h4><pre class="j4l2-res" id="j4l2-res-c"></pre></div>
+  <div class="j4l2-col"><h4>Resultado con prototipos</h4><pre class="j4l2-res" id="j4l2-res-p"></pre></div>
+</div>
+<svg class="j4l2-svg" id="j4l2-svg" role="img" aria-label="La cadena de prototipos de huevos en las dos versiones, igual en las dos" viewBox="0 0 440 250"></svg>
+<div class="readout texto" id="j4l2-out" aria-live="polite"></div></div><div class="prose"><p>Si vienes de Python, esto se parece más de lo que parece: <code>class Perecedero(Producto)</code> y <code>super().__init__(…)</code> hacen el mismo trabajo. La diferencia es que en Python el método se busca en la clase del objeto, y en JavaScript en el objeto prototipo: la cadena es explícita y se puede inspeccionar y modificar mientras corre. Los <i>frameworks</i> de interfaz (marcos de trabajo: bibliotecas grandes que dan la estructura de una aplicación, como React, Angular y Vue) usan estas piezas de maneras distintas y están en <a href="https://aaramirez.github.io/frontend/temario.html" target="_blank" rel="noopener">Frontend</a>.</p></div></section>
+<section><h2>Campos privados (<code>#</code>), <code>static</code> y <code>extends</code></h2><div class="prose"><p>Las clases traen tres herramientas más. La primera son los <b>campos privados</b> (<i>private fields</i>), que se escriben con <code>#</code> y llegaron en <b>ES2022</b> (<i>ECMAScript 2022</i>, la edición de 2022): solo se pueden leer y escribir desde dentro del cuerpo de la clase. Cualquier intento desde afuera es un error de sintaxis, no un <code>undefined</code>. (La palabra <code>export</code> del fragmento se explica en el <a href="https://aaramirez.github.io/javascript/08-modulos.html" target="_blank" rel="noopener">capítulo 8</a>; aquí solo hace visible la clase para otros archivos.)</p><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">export class Producto {</span>
+<span class="ln">  #existencias;                        // privado: solo visible dentro de la clase</span>
+<span class="ln"></span>
+<span class="ln">  constructor(codigo, nombre, precio, existencias) {</span>
+<span class="ln">    this.codigo = codigo;</span>
+<span class="ln">    this.nombre = nombre;</span>
+<span class="ln">    this.precio = precio;</span>
+<span class="ln">    this.#existencias = existencias;</span>
+<span class="ln">  }</span>
+<span class="ln"></span>
+<span class="ln">  get existencias() { return this.#existencias; }       // solo lectura desde afuera</span>
+<span class="ln"></span>
+<span class="ln">  vender(cantidad) {</span>
+<span class="ln">    if (cantidad &gt; this.#existencias) {</span>
+<span class="ln">      throw new RangeError(`solo quedan ${this.#existencias} de ${this.nombre}`);</span>
+<span class="ln">    }</span>
+<span class="ln">    this.#existencias -= cantidad;</span>
+<span class="ln">    return this.#existencias;</span>
+<span class="ln">  }</span>
+<span class="ln">  // …</span>
+<span class="ln">}</span></code></pre><button type="button" class="ver-todo" aria-expanded="false">Ver las 21 líneas</button><button type="button" class="copiar copiar-todo">Copiar</button></div><p>Es la misma idea de privacidad del capítulo 3 (datos que solo ven las funciones de adentro), pero con soporte del lenguaje: <code>Object.keys(leche)</code> no muestra <code>#existencias</code>, <code>JSON.stringify(leche)</code> tampoco (<b>JSON</b>, <i>JavaScript Object Notation</i>, es el formato de texto de la última sección), y <code>leche.#existencias</code> fuera de la clase ni siquiera compila. En Python, lo privado es una convención (<code>_existencias</code>) o un renombrado interno (<code>__existencias</code>), pero no una barrera del lenguaje.</p><p>La segunda herramienta es <b><code>static</code></b>: un método o un campo que cuelga de la clase y no de las instancias. Sirve para funciones relacionadas con la clase que no necesitan una instancia, como una fábrica:</p><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">static desdeJSON(texto) {</span>
+<span class="ln">  const { codigo, nombre, precio, existencias } = JSON.parse(texto);</span>
+<span class="ln">  return new this(codigo, nombre, precio, existencias);</span>
+<span class="ln">}</span>
+<span class="ln">// Producto.desdeJSON('{"codigo":"P05", …}')   → un Producto</span>
+<span class="ln">// leche.desdeJSON                              → undefined: no cuelga de las instancias</span></code></pre><button type="button" class="copiar copiar-todo">Copiar</button></div><p>La tercera es <b><code>extends</code></b>, que ya se vio: la clase hija hereda los métodos de la base (y los <code>static</code>), puede reemplazarlos y llama a los de la base con <code>super</code>. Dos reglas: en un constructor de una clase hija hay que llamar a <code>super(…)</code> antes de tocar <code>this</code>, y no conviene encadenar herencias profundas; el consejo extendido es preferir objetos que <b>se componen</b> (uno tiene dentro a otro) antes que jerarquías de cinco niveles.</p><p>Un último detalle de <code>this</code> que surge con las clases: un método suelto pierde su <code>this</code> igual que cualquier función (capítulo 3), y por eso los frameworks de interfaz a veces definen los manejadores como campos con flecha (<code>manejar = () =&gt; { … }</code>), que guardan el <code>this</code> de la instancia.</p></div><div class="practica"><div class="practica-title"><span class="tag">En la terminal</span><h3>Corre los programas del capítulo 4 y rompe la privacidad a propósito</h3></div><p>Vas a usar el proyecto <code>tienda-js</code> (si no lo tienes, descárgalo de <a href="https://aaramirez.github.io/javascript/tienda-js.zip" target="_blank" rel="noopener">tienda-js.zip</a> y descomprímelo en tu carpeta personal). Necesitas Node.js 22 o más nuevo. Cada programa imprime lo que hace de verdad.</p><div class="cmds"><div class="cmd-tabs" role="tablist" aria-label="Sistema operativo"><button type="button" role="tab" data-so="win">Windows</button><button type="button" role="tab" data-so="mac linux">macOS y Linux</button></div><div class="cmd-panel" role="tabpanel" data-so="win"><p class="cmd-nota">Windows (PowerShell)</p><div class="cmd-l"><code>cd $HOME\tienda-js</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>node cap04-objetos-y-prototipos/literales.mjs</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>node cap04-objetos-y-prototipos/prototipos.mjs</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>node cap04-objetos-y-prototipos/clases.mjs</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>node cap04-objetos-y-prototipos/colecciones.mjs</code><button type="button" class="copiar">Copiar</button></div></div><div class="cmd-panel" role="tabpanel" data-so="mac linux"><div class="cmd-l"><code>cd ~/tienda-js</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>node cap04-objetos-y-prototipos/literales.mjs</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>node cap04-objetos-y-prototipos/prototipos.mjs</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>node cap04-objetos-y-prototipos/clases.mjs</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>node cap04-objetos-y-prototipos/colecciones.mjs</code><button type="button" class="copiar">Copiar</button></div></div></div><ol class="steps"><li><span>En la salida de <code>literales.mjs</code>, busca la línea <code>¿comparten las líneas? true</code>.</span></li><li><span>En la de <code>prototipos.mjs</code>, compara las dos cadenas que imprime (la de <code>pan</code>, hecha con <code>Object.create</code>, y la de <code>huevos</code>, hecha con funciones constructoras) y mira cuántos eslabones tiene cada una.</span></li><li><span>En la de <code>clases.mjs</code>, mira qué imprime <code>JSON.stringify(leche)</code> y la línea de «claves enumerables de Producto.prototype».</span></li><li><span>Abre <code>clases.mjs</code> (está en la carpeta del capítulo), agrega la línea <code>console.log(leche.#existencias);</code> justo antes de la que empieza con <code>console.log("leche.existencias:"</code> y vuelve a correr el tercer comando. Es tu propia copia del proyecto, así que no hay riesgo, pero deshaz el cambio al terminar (o haz antes una copia del archivo).</span></li></ol><p><b>Qué observar:</b> <code>literales.mjs</code> confirma que la propagación copia solo el primer nivel. <code>prototipos.mjs</code> imprime que <code>describir</code> no es propia de <code>leche</code> pero sí está en el prototipo, y que la cadena de <code>huevos</code> tiene un eslabón más que la de <code>pan</code> (<code>Perecedero.prototype</code>). <code>clases.mjs</code> imprime <code>JSON.stringify(leche)</code> sin <code>existencias</code> (el campo privado no se serializa) y <code>claves enumerables de Producto.prototype: []</code>, y termina con <code>TypeError: Class constructor Producto cannot be invoked without 'new'</code>. Con la línea del paso 4, Node ni siquiera arranca el programa: avisa <code>SyntaxError: Private field '#existencias' must be declared in an enclosing class</code>, antes de ejecutar nada, porque <code>#existencias</code> fuera de la clase es un error de sintaxis, no un <code>undefined</code>.</p></div></section>
+<section><h2><code>Map</code>, <code>Set</code> y cuándo usarlos en lugar de un objeto</h2><div class="prose"><p>Un objeto sirve de diccionario, pero con tres incomodidades: sus claves solo pueden ser texto, hereda propiedades que uno no puso (<code>"toString" in {}</code> es <code>true</code>) y no tiene una manera directa de saber cuántas entradas tiene. <b><code>Map</code></b> (<i>Map</i>, mapa), de ES2015, es el diccionario hecho para eso, y <b><code>Set</code></b> (<i>Set</i>, conjunto) es una colección de valores sin repetir.</p><div class="tbl"><table><thead><tr><th></th><th>Objeto común</th><th><code>Map</code></th></tr></thead><tbody><tr><td>Claves</td><td>Texto o <code>symbol</code></td><td>Cualquier valor, incluso objetos</td></tr><tr><td>Propiedades heredadas</td><td>Sí (<code>toString</code>, …)</td><td>No: solo lo que se guardó</td></tr><tr><td>Orden</td><td>Enteros primero, luego inserción</td><td>Siempre el de inserción</td></tr><tr><td>Cantidad de entradas</td><td><code>Object.keys(obj).length</code></td><td><code>mapa.size</code></td></tr><tr><td>Recorrerlo</td><td><code>Object.entries</code>, <code>for…in</code></td><td><code>for…of</code> directo, <code>.forEach</code></td></tr><tr><td>Pasarlo a JSON</td><td>Directo</td><td>No se convierte solo (queda <code>{}</code>)</td></tr></tbody></table></div><p>La regla práctica: un <b>objeto</b> cuando representa una cosa con campos conocidos (un producto, un pedido), y un <b><code>Map</code></b> cuando representa un diccionario que crece y se consulta por clave (las existencias por código). El inventario de la tienda lo muestra:</p><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">const inventario = new Map(PRODUCTOS.map((p) =&gt; [p.codigo, p.existencias]));</span>
+<span class="ln">inventario.get("P05");                    // 12</span>
+<span class="ln">inventario.set("P05", inventario.get("P05") - 5);</span>
+<span class="ln">inventario.size;                          // 8</span>
+<span class="ln"></span>
+<span class="ln">const vendidos = new Set(entregados.flatMap((p) =&gt; p.lineas.map((l) =&gt; l.codigo)));</span>
+<span class="ln">const todos = new Set(PRODUCTOS.map((p) =&gt; p.codigo));</span>
+<span class="ln">[...todos.difference(vendidos)];          // ["P07"]: el jabón no salió de la tienda</span></code></pre><button type="button" class="copiar copiar-todo">Copiar</button></div><p>Después de restar lo de los pedidos entregados, <code>colecciones.mjs</code> deja el café en 7 existencias y el pan en 90. Y el <code>Set</code> de los códigos entregados tiene siete elementos, no ocho: el jabón (P07) solo estaba en el pedido 104, que se canceló. Los métodos de conjuntos como <code>difference</code>, <code>union</code> e <code>intersection</code> están disponibles en Node 22 o más nuevo y en los navegadores actuales; antes se escribía con <code>filter</code> y <code>has</code>.</p></div></section>
+<section><h2>JSON: el formato que nació de los objetos de JavaScript</h2><div class="analogia"><b>Imagínalo así</b><p>Un objeto vive en la memoria del programa, como una ficha sobre tu escritorio. Para mandar esa ficha a otra oficina no puedes enviar la ficha misma: la fotocopias, en papel, con un formato que la otra oficina sepa leer. <b>JSON</b> (<i>JavaScript Object Notation</i>, notación de objetos de JavaScript) es esa fotocopia en texto: lo que viaja por la red y se guarda en archivos; al llegar, se vuelve a armar una ficha nueva.</p></div><div class="prose"><p>Douglas Crockford lo especificó y popularizó a principios de los años 2000 (el primer mensaje JSON se envió en abril de 2001, y json.org salió ese año), tomando la sintaxis de los objetos literales de JavaScript porque los navegadores ya la entendían. Hoy no depende del lenguaje: lo leen y lo escriben todos, y tiene su propio estándar, ECMA-404 (primera edición en octubre de 2013), y el <b>RFC</b> 8259 (<i>Request for Comments</i>, los documentos que definen los estándares de Internet; diciembre de 2017). En JavaScript, <code>JSON.stringify</code> convierte un valor en texto y <code>JSON.parse</code> lo devuelve a valor; ambos entraron al lenguaje con ES5 (2009).</p><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">const texto = JSON.stringify(PEDIDOS[0]);</span>
+<span class="ln">// '{"id":101,"hora":"08:15","lineas":[{"codigo":"P01","cantidad":10},{"codigo":"P02","cantidad":2}],"pago":"efectivo","estado":"entregado"}'</span>
+<span class="ln"></span>
+<span class="ln">const vuelta = JSON.parse(texto);</span>
+<span class="ln">JSON.stringify(vuelta) === texto;   // true: igual en contenido</span>
+<span class="ln">vuelta === PEDIDOS[0];              // false: un objeto nuevo, no el mismo</span></code></pre><button type="button" class="copiar copiar-todo">Copiar</button></div><p>JSON es <b>más estricto</b> que un objeto literal: las claves van entre comillas dobles, los textos también, no admite comas al final ni comentarios, y no tiene <code>undefined</code>, ni funciones, ni fechas. Por eso <code>JSON.stringify</code> descarta lo que no sabe escribir (<code>undefined</code> y funciones, que desaparecen del objeto), cambia otras cosas (<code>NaN</code> e <code>Infinity</code> pasan a <code>null</code>, y una <code>Date</code> se escribe como texto con la norma internacional de fechas y horas <b>ISO 8601</b>, por ejemplo <code>2026-06-05T10:30:00.000Z</code>) y deja un <code>Map</code> o un <code>Set</code> como <code>{}</code>. Al volver con <code>JSON.parse</code>, la fecha es un texto, no una <code>Date</code>. Para controlar la conversión, un objeto puede tener un método <code>toJSON</code>, y <code>JSON.parse</code> acepta un segundo argumento (un <i>reviver</i>, una función que recibe cada valor leído y devuelve el que se quiere conservar) que transforma cada valor al leer. <code>JSON.stringify(valor, null, 2)</code> escribe el resultado con sangría, útil para leerlo. Si el texto está mal formado, <code>JSON.parse</code> lanza un <code>SyntaxError</code>.</p></div><figure class="fig fig-flujo" id="04-diagrama-5"><div class="lienzo"><svg viewBox="0 0 900 430" style="min-width:760px" role="img" aria-label="Qué sobrevive al pasar un objeto por JSON. A la izquierda, un objeto de JavaScript con id, nada undefined, una función, vacio null, nan NaN, una fecha y un Map. JSON.stringify lo convierte en un texto. En el texto quedan id, vacio como null, nan como null y la fecha como texto; se pierden nada y la función, y el Map queda como un objeto vacío. JSON.parse del texto devuelve un objeto nuevo igual en contenido pero no el mismo objeto, y la fecha vuelve como texto, no como Date.">
+<defs>
+<marker id="f04d5-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="fl-muted"/></marker>
+</defs>
+<rect x="14" y="30" width="270" height="250" rx="10" class="c-red"/>
+<text x="30" y="56" class="t t-b k-red">Objeto de JavaScript</text>
+<text x="30" y="84" class="t t-s t-mono">id: 1</text>
+<text x="30" y="106" class="t t-s t-mono">nada: undefined</text>
+<text x="30" y="128" class="t t-s t-mono">funcion() {}</text>
+<text x="30" y="150" class="t t-s t-mono">vacio: null</text>
+<text x="30" y="172" class="t t-s t-mono">nan: NaN</text>
+<text x="30" y="194" class="t t-s t-mono">fecha: new Date(…)</text>
+<text x="30" y="216" class="t t-s t-mono">mapa: new Map(…)</text>
+<text x="30" y="250" class="t t-s t-m">vive en la memoria del programa</text>
+<path d="M284 150H336" class="ln" style="stroke-width:2.2" marker-end="url(#f04d5-a)"/>
+<text x="310" y="136" class="t t-xs t-m" text-anchor="middle">stringify</text>
+<rect x="340" y="30" width="270" height="250" rx="10" class="c-enl"/>
+<text x="356" y="56" class="t t-b k-enl">Texto JSON</text>
+<text x="356" y="84" class="t t-s t-mono">{"id":1,</text>
+<text x="356" y="106" class="t t-s t-mono"> "vacio":null,</text>
+<text x="356" y="128" class="t t-s t-mono"> "nan":null,</text>
+<text x="356" y="150" class="t t-s t-mono"> "fecha":"2026-12-05T08:15:00.000Z",</text>
+<text x="356" y="172" class="t t-s t-mono"> "mapa":{}}</text>
+<text x="356" y="216" class="t t-s t-m">es solo texto: se guarda</text>
+<text x="356" y="234" class="t t-s t-m">en un archivo o se envía</text>
+<path d="M610 150H662" class="ln" style="stroke-width:2.2" marker-end="url(#f04d5-a)"/>
+<text x="636" y="136" class="t t-xs t-m" text-anchor="middle">parse</text>
+<rect x="666" y="30" width="214" height="250" rx="10" class="c-tra"/>
+<text x="682" y="56" class="t t-b k-tra">Objeto nuevo</text>
+<text x="682" y="84" class="t t-s t-mono">id: 1</text>
+<text x="682" y="106" class="t t-s t-mono">vacio: null</text>
+<text x="682" y="128" class="t t-s t-mono">nan: null</text>
+<text x="682" y="150" class="t t-s t-mono">fecha: "2026-…" (texto)</text>
+<text x="682" y="172" class="t t-s t-mono">mapa: { }</text>
+<text x="682" y="216" class="t t-s t-m">igual por fuera, pero</text>
+<text x="682" y="234" class="t t-s t-m">no es el mismo objeto</text>
+<text x="20" y="318" class="t t-b">Se pierde o cambia</text>
+<text x="20" y="340" class="t t-s">• undefined y las funciones desaparecen: JSON no tiene cómo escribirlos.</text>
+<text x="20" y="360" class="t t-s">• NaN e Infinity se vuelven null.</text>
+<text x="20" y="380" class="t t-s">• Date se escribe como texto y vuelve como texto; Map y Set quedan como { }.</text>
+<text x="20" y="408" class="t t-s t-m">Sobreviven bien: texto, números, true y false, null, arreglos y objetos de esos mismos valores.</text>
+</svg></div><figcaption><b>Qué sobrevive al pasar un objeto por JSON.</b> A la izquierda, un objeto con valores de varios tipos; en el centro, el texto que produce <code>JSON.stringify</code>; a la derecha, el objeto nuevo que devuelve <code>JSON.parse</code>. Se pierden <code>undefined</code> y las funciones; <code>NaN</code> queda <code>null</code>; la fecha y el <code>Map</code> cambian de forma. Sobreviven bien textos, números, booleanos, <code>null</code>, arreglos y objetos de esos valores.</figcaption></figure><div class="prose"><p>Los datos de la tienda viven en <code>datos/pedidos.json</code> en este mismo formato, y los programas de los capítulos 7 y 10 los leerán de ahí. Cuando un servidor responde con una lista, algunos lineamientos de referencia piden envolverla en un objeto con una clave <code>data</code> (<code>{ "data": [ … ] }</code>) y los errores en otro con <code>error</code> y <code>traceId</code>; el <a href="https://aaramirez.github.io/javascript/07-asincronia.html" target="_blank" rel="noopener">capítulo 7</a> usa ese formato. La construcción de <b>API</b> (<i>Application Programming Interface</i>, interfaz de programación) completas está en <a href="https://aaramirez.github.io/backend/08-frameworks.html" target="_blank" rel="noopener">Backend y APIs</a>.</p></div><div class="ml"><b>En la práctica</b><p><b>Dónde viven los prototipos hoy.</b> Cada vez que usas un arreglo, <code>Array.prototype</code> te da <code>map</code>, <code>filter</code> y <code>push</code>; cada vez que usas una cadena de texto, <code>String.prototype</code> te da <code>toUpperCase</code>; y el propio DOM del navegador es una cadena de prototipos (<code>HTMLButtonElement</code>, <code>HTMLElement</code>, <code>Element</code>, <code>Node</code>, <code>EventTarget</code>). Esa misma capacidad de modificar un prototipo compartido fue lo que permitió los <b>polyfills</b> (del inglés <i>polyfill</i>, «relleno»): código que agrega a <code>Array.prototype</code> un método nuevo en los navegadores viejos que aún no lo tienen. Y es también un riesgo: la <b>contaminación de prototipos</b> (<i>prototype pollution</i>) es una familia de vulnerabilidades en la que una entrada maliciosa logra escribir en <code>Object.prototype</code> y cambia el comportamiento de todos los objetos del programa; ha afectado a varias bibliotecas muy usadas. Por eso hoy se evita modificar los prototipos de los tipos nativos y se desconfía de <code>__proto__</code> en datos que llegan de afuera.</p></div></section>
+<section><h2>Lo que te llevas</h2><div class="prose"><p><b>Delegar en un prototipo en lugar de copiar.</b> El problema era que un producto de Tienda Amparo es solo un puñado de campos, y sin embargo sabe <code>describir</code> y <code>vender</code>. La respuesta es la cadena de prototipos: cada objeto tiene un enlace a otro, pedir una propiedad la busca hacia arriba, y escribirla crea una propia, así que los métodos viven una sola vez, en el prototipo, y los comparten todos los objetos que cuelgan de él. <code>class</code> es la misma cadena con una sintaxis más corta, más la privacidad real de <code>#</code> y los métodos <code>static</code>. Alrededor quedan las herramientas del día a día: copiar y desarmar objetos con <code>...</code>, guardar diccionarios en un <code>Map</code> y conjuntos en un <code>Set</code>, y pasar todo por JSON cuando hay que enviarlo o guardarlo, sabiendo lo que JSON pierde. Con los objetos claros, el <a href="https://aaramirez.github.io/javascript/05-javascript-funcional.html" target="_blank" rel="noopener">capítulo 5</a> pasa a lo que se hace con ellos: transformarlos con funciones.</p></div></section>
+<section><h2>Pruébate</h2><div class="quiz"><h3>Pruébate</h3><details><summary>¿Por qué <code>Object.hasOwn(leche, "describir")</code> da <code>false</code> si <code>leche.describir()</code> funciona?</summary><p>Porque <code>describir</code> no es una propiedad propia de <code>leche</code>: está en un prototipo de su cadena (<code>Perecedero.prototype</code>). Pedir una propiedad la busca hacia arriba, pero <code>Object.hasOwn</code> solo mira el objeto mismo.</p></details><details><summary>Si <code>leche</code> hereda <code>describir</code> de su prototipo y escribes <code>leche.describir = () =&gt; "otro"</code>, ¿qué cambia?</summary><p>Solo <code>leche</code>: la escritura crea una propiedad propia que tapa a la heredada. El prototipo y los demás objetos que cuelgan de él no cambian.</p></details><details><summary>¿Qué diferencia hay entre <code>[[Prototype]]</code>, <code>__proto__</code> y <code>Funcion.prototype</code>?</summary><p><code>[[Prototype]]</code> es el enlace interno de cada objeto a su prototipo (se lee con <code>Object.getPrototypeOf</code>); <code>__proto__</code> es una forma heredada de leerlo; <code>Funcion.prototype</code> es una propiedad de las funciones: el objeto que <code>new Funcion()</code> usará como prototipo de lo que crea.</p></details><details><summary>¿Qué cuatro cosas hace <code>new Perecedero(...)</code>?</summary><p>Crea un objeto vacío, lo enlaza con <code>Perecedero.prototype</code>, ejecuta la función con <code>this</code> apuntando a ese objeto y devuelve el objeto (salvo que la función devuelva otro objeto).</p></details><details><summary>¿En qué se diferencia una clase de la función constructora equivalente?</summary><p>En la cadena, en nada: es la misma. Pero los métodos de una clase no son enumerables, la clase lanza <code>TypeError</code> si se llama sin <code>new</code>, su cuerpo corre en modo estricto, está en zona muerta hasta su declaración y puede tener campos privados con <code>#</code>.</p></details><details><summary>¿Por qué <code>{ ...pedido, estado: "cancelado" }</code> no basta para tener un pedido totalmente independiente del original?</summary><p>Porque la propagación copia solo el primer nivel: <code>lineas</code> es un arreglo, y la copia apunta al mismo. Hay que copiar también <code>lineas</code> (por ejemplo con <code>structuredClone</code>) para que sean independientes.</p></details><details><summary>¿Cuándo conviene un <code>Map</code> en lugar de un objeto, y qué pasa si pasas un <code>Map</code> a <code>JSON.stringify</code>?</summary><p>Cuando es un diccionario que crece, con claves de cualquier tipo o sin querer heredar propiedades como <code>toString</code>. Un <code>Map</code> pasa a JSON como <code>{}</code>: hay que convertirlo antes, por ejemplo con <code>Object.fromEntries(mapa)</code>.</p></details></div></section>
+<section><h2>Para investigar</h2><div class="investiga"><h3>Para investigar</h3><p class="hint">Estas preguntas no se responden en el capítulo: búscalas por tu cuenta.</p><ol><li>¿Qué son los <i>getters</i> y <i>setters</i> de un objeto literal (<code>get precio() { … }</code>), y en qué casos conviene usarlos?<small>Pista: busca «JavaScript getters and setters».</small></li><li>¿Qué es un <code>Symbol</code> y por qué se usa como clave de propiedad en protocolos como la iteración (<code>Symbol.iterator</code>)?<small>Pista: busca «Symbol.iterator».</small></li><li>¿Qué es un <code>WeakMap</code> y en qué se diferencia de un <code>Map</code>?<small>Pista: busca «WeakMap vs Map garbage collection».</small></li><li>¿Qué son los descriptores de propiedad (<code>Object.defineProperty</code>, <code>enumerable</code>, <code>writable</code>)?<small>Pista: busca «property descriptors JavaScript».</small></li><li>¿Qué es la «herencia múltiple» y cómo se imita en JavaScript con <i>mixins</i>?<small>Pista: busca «JavaScript mixins class».</small></li></ol></div></section>
+<section><h2>Para saber más</h2><div class="vids"><span>Para saber más</span><a class="vid" href="https://developer.mozilla.org/es/docs/Web/JavaScript/Inheritance_and_the_prototype_chain" target="_blank" rel="noopener">Herencia y la cadena de prototipos <small>la guía de MDN (<i>MDN Web Docs</i>, la documentación web de Mozilla), con la búsqueda de propiedades y el sombreado, en español</small></a><a class="vid" href="https://developer.mozilla.org/es/docs/Web/JavaScript/Reference/Classes" target="_blank" rel="noopener">Clases <small>la referencia de MDN con <code>extends</code>, <code>static</code>, getters y campos, en español</small></a><a class="vid" href="https://developer.mozilla.org/es/docs/Web/JavaScript/Reference/Classes/Private_elements" target="_blank" rel="noopener">Elementos privados <small>la referencia de MDN sobre <code>#</code>, en español</small></a><a class="vid" href="https://es.javascript.info/prototype-inheritance" target="_blank" rel="noopener">Herencia de prototipos <small>el capítulo de javascript.info con ejemplos de <code>[[Prototype]]</code>, en español</small></a><a class="vid" href="https://www.json.org/json-es.html" target="_blank" rel="noopener">Introducing JSON <small>la página de JSON, con la gramática completa, en español</small></a></div></section>
+<label class="got"><input type="checkbox" id="got"> Lo tengo claro</label>
+<nav class="pager" id="pager" aria-label="Capítulo anterior y siguiente"></nav>
+</main>
+</div>
+<footer><span>Generado, editado y curado por <a href="https://www.linkedin.com/in/alexander-ramirez-morales/" target="_blank" rel="noopener">Alexander A. Ramírez M.</a></span><span>El contenido se comparte bajo la licencia <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.es" target="_blank" rel="noopener">CC BY-SA 4.0, Atribución/Reconocimiento-CompartirIgual 4.0 Internacional</a>.</span><span>© 2002–<span data-anio>2026</span> Alexander A. Ramírez M. · <a href="https://www.linkedin.com/in/alexander-ramirez-morales/" target="_blank" rel="noopener">LinkedIn</a> · <a href="https://github.com/aaramirez" target="_blank" rel="noopener">GitHub</a></span><script>document.querySelectorAll('[data-anio]').forEach(function (e) { e.textContent = new Date().getFullYear(); });</script></footer>
+</div>
+<script src="assets/lab.js"></script>
+<script>
+(function(){
+  'use strict';
+  const raiz=document.querySelector('[id="04-lab-1"]');
+  const $=s=>raiz.querySelector(s);
+  // Las clases del capítulo (las mismas de clases.mjs).
+  class Producto{
+    #existencias;
+    constructor(codigo,nombre,precio,existencias){
+      this.codigo=codigo;this.nombre=nombre;this.precio=precio;this.#existencias=existencias;
+    }
+    get existencias(){return this.#existencias;}
+    vender(cantidad){
+      if(cantidad>this.#existencias)throw new RangeError('solo quedan '+this.#existencias+' de '+this.nombre);
+      this.#existencias-=cantidad;return this.#existencias;
+    }
+    describir(){return this.nombre+' ('+this.codigo+') a '+this.precio.toFixed(2)+' USD';}
+  }
+  class Perecedero extends Producto{
+    constructor(codigo,nombre,precio,existencias,dias){super(codigo,nombre,precio,existencias);this.dias=dias;}
+    describir(){return super.describir()+', dura '+this.dias+' días';}
+  }
+  const nueva=()=>new Perecedero('P02','Leche',1.1,30,5);
+  let leche=nueva();
+  const PROPS=['nombre','dias','describir','vender','existencias','toString','hasOwnProperty','constructor','volar'];
+  const NOMBRES=()=>new Map([[leche,'leche'],[Perecedero.prototype,'Perecedero.prototype'],[Producto.prototype,'Producto.prototype'],[Object.prototype,'Object.prototype']]);
+  let prop='describir',op='leer',pos=-1,fin=false,jugando=false,ultimo=0,raf=0,resultado='',marcas=[];
+  function cadena(){const c=[];for(let o=leche;o!==null;o=Object.getPrototypeOf(o))c.push(o);return c;}
+  function formato(v){
+    if(typeof v==='function')return 'ƒ '+(v.name||'');
+    if(v===undefined)return 'undefined';
+    return JSON.stringify(v);
+  }
+  const NS='http://www.w3.org/2000/svg';
+  function el(tag,attrs,texto){
+    const e=document.createElementNS(NS,tag);
+    for(const k in attrs)e.setAttribute(k,attrs[k]);
+    if(texto!==undefined)e.textContent=texto;
+    return e;
+  }
+  function lineasDe(nombres){
+    // Reparte los nombres de propiedades en líneas de hasta 40 caracteres.
+    const L=[];let cur='';
+    nombres.forEach(n=>{
+      if((cur+', '+n).length>40&&cur){L.push(cur+',');cur=n;}
+      else cur=cur?cur+', '+n:n;
+    });
+    if(cur)L.push(cur);
+    return L;
+  }
+  function dibujar(){
+    const svg=$('#j4l1-svg');
+    svg.textContent='';
+    const ch=cadena(),nm=NOMBRES();
+    const cajas=ch.map((o,i)=>{
+      let nombres;
+      if(o===Object.prototype)nombres=['toString','hasOwnProperty','valueOf','… (y otras)'];
+      else nombres=Object.getOwnPropertyNames(o);
+      const L=lineasDe(nombres);
+      return {o:o,L:L,h:34+L.length*16+8};
+    });
+    let y=8;
+    const defs=el('defs',{});
+    const m=el('marker',{id:'j4l1-m',viewBox:'0 0 10 10',refX:'9',refY:'5',markerWidth:'7',markerHeight:'7',orient:'auto'});
+    m.appendChild(el('path',{d:'M0 0L10 5L0 10z',class:'j4l1-fl'}));
+    defs.appendChild(m);svg.appendChild(defs);
+    cajas.forEach((c,i)=>{
+      c.y=y;
+      const g=el('g',{});
+      g.appendChild(el('rect',{x:8,y:y,width:424,height:c.h,rx:9,class:'j4l1-p'+Math.min(i,3)+(i===pos?' j4l1-ahora':'')}));
+      g.appendChild(el('text',{x:18,y:y+20,class:'j4l1-ti'},nm.get(c.o)||'?'));
+      c.L.forEach((l,k)=>g.appendChild(el('text',{x:18,y:y+38+k*16},l)));
+      if(i<marcas.length){
+        const tiene=marcas[i];
+        g.appendChild(el('text',{x:424,y:y+20,'text-anchor':'end',class:'j4l1-hit '+(tiene?'j4l1-ok':'j4l1-ko')},tiene?'✔ la tiene':'✖ no la tiene'));
+      }
+      svg.appendChild(g);
+      y+=c.h;
+      if(i<cajas.length-1){
+        svg.appendChild(el('path',{d:'M220 '+y+'V'+(y+22),class:'j4l1-flecha','marker-end':'url(#j4l1-m)'}));
+        svg.appendChild(el('text',{x:232,y:y+15,class:'j4l1-mu'},'[[Prototype]]'));
+        y+=22;
+      }
+    });
+    // Al final de la cadena: null.
+    svg.appendChild(el('path',{d:'M220 '+y+'V'+(y+22),class:'j4l1-flecha','marker-end':'url(#j4l1-m)'}));
+    svg.appendChild(el('text',{x:232,y:y+15,class:'j4l1-mu'},'[[Prototype]]'));
+    y+=22;
+    const nulo=el('rect',{x:190,y:y,width:60,height:26,rx:13,class:'j4l1-p3'+(pos===ch.length?' j4l1-ahora':'')});
+    svg.appendChild(nulo);
+    svg.appendChild(el('text',{x:220,y:y+17,'text-anchor':'middle',class:'j4l1-ti'},'null'));
+    if(pos===ch.length)svg.appendChild(el('text',{x:424,y:y+17,'text-anchor':'end',class:'j4l1-hit j4l1-ko'},'fin: undefined'));
+    y+=34;
+    svg.setAttribute('viewBox','0 0 440 '+y);
+  }
+  function posHallado(){
+    const ch=cadena();
+    for(let i=0;i<ch.length;i++)if(Object.hasOwn(ch[i],prop))return i;
+    return -1;
+  }
+  function mensaje(t){
+    const out=$('#j4l1-out');out.textContent='';
+    const sp=document.createElement('span');sp.textContent=t;out.appendChild(sp);
+  }
+  function botones(cont,items,actual,alElegir,clase){
+    cont.textContent='';
+    items.forEach(([k,txt])=>{
+      const b=document.createElement('button');b.type='button';b.textContent=txt;
+      if(clase)b.className=clase;
+      b.setAttribute('aria-pressed',k===actual?'true':'false');
+      b.addEventListener('click',()=>alElegir(k));
+      cont.appendChild(b);
+    });
+  }
+  function aplicar(){
+    // La búsqueda terminó: se hace de verdad la lectura o la escritura sobre leche.
+    const ch=cadena(),nm=NOMBRES();
+    const hallado=posHallado();
+    if(op==='leer'){
+      const v=leche[prop];
+      if(hallado===0)resultado='leche.'+prop+' vale '+formato(v)+'. La encontró en el primer eslabón: es una propiedad propia.';
+      else if(hallado>0)resultado='leche.'+prop+' vale '+formato(v)+'. La encontró en '+nm.get(ch[hallado])+', el eslabón '+(hallado+1)+': leche no la tiene, la hereda.';
+      else resultado='leche.'+prop+' da undefined. Se recorrió toda la cadena hasta null y no está en ningún eslabón; leer una propiedad que no existe no lanza error.';
+      if(hallado>=0&&prop==='describir'&&hallado>=1&&Object.hasOwn(Producto.prototype,'describir')&&hallado===1)resultado+=' Producto.prototype también tiene describir, pero la búsqueda ya paró en la más cercana: la tapa.';
+    }else{
+      let r;
+      try{leche[prop]=99;r=null;}catch(e){r=e;}
+      if(r)resultado='Escribir leche.'+prop+' = 99 lanzó '+r.name+': '+r.message+'. En la cadena, '+prop+' es un getter sin setter, así que no se puede asignar y la escritura no crea nada.';
+      else if(hallado===0)resultado='leche.'+prop+' = 99 cambió la propiedad propia que ya existía.';
+      else if(hallado>0)resultado='leche.'+prop+' = 99 NO cambió '+nm.get(ch[hallado])+': escribir crea una propiedad propia en leche, que desde ahora tapa a la heredada. Mira cómo el primer eslabón la ganó.';
+      else resultado='leche.'+prop+' = 99 creó una propiedad nueva, propia de leche. Leer una propiedad que no existe da undefined; escribirla la crea.';
+    }
+    mensaje(resultado);
+  }
+  function paso(){
+    const ch=cadena(),hallado=posHallado();
+    if(fin)return;
+    pos+=1;
+    if(pos<ch.length)marcas.push(Object.hasOwn(ch[pos],prop));
+    const llegoFin=pos>=ch.length||pos===hallado;
+    if(llegoFin){fin=true;pintar();aplicar();pintar();detener();return;}
+    pintar();
+    mensaje('Eslabón '+(pos+1)+': '+(NOMBRES().get(ch[pos])||'?')+'. ¿Tiene «'+prop+'» propia? No: se sigue con su [[Prototype]].');
+  }
+  function detener(){jugando=false;if(raf)cancelAnimationFrame(raf);raf=0;botonesEstado();}
+  function botonesEstado(){
+    $('#j4l1-paso').disabled=fin;
+    $('#j4l1-play').disabled=jugando||fin;
+    $('#j4l1-pausa').disabled=!jugando;
+  }
+  function tick(ahora){
+    if(!jugando)return;
+    if(!ultimo)ultimo=ahora;
+    if(ahora-ultimo>=900){ultimo=ahora;paso();}
+    if(jugando)raf=requestAnimationFrame(tick);
+  }
+  function pintar(){
+    botones($('#j4l1-prop'),PROPS.map(p=>[p,p]),prop,p=>{detener();prop=p;pos=-1;fin=false;marcas=[];pintar();mensaje('Pide leche.'+prop+' y avanza paso a paso por la cadena.');});
+    botones($('#j4l1-op'),[['leer','leer: leche.'+prop],['escribir','escribir: leche.'+prop+' = 99']],op,o=>{detener();op=o;pos=-1;fin=false;marcas=[];pintar();mensaje('Pide la operación y avanza paso a paso por la cadena.');},'j4l1-n');
+    dibujar();
+    botonesEstado();
+  }
+  $('#j4l1-paso').addEventListener('click',()=>{detener();paso();});
+  $('#j4l1-play').addEventListener('click',()=>{jugando=true;ultimo=0;botonesEstado();raf=requestAnimationFrame(tick);});
+  $('#j4l1-pausa').addEventListener('click',detener);
+  $('#j4l1-reset').addEventListener('click',()=>{detener();leche=nueva();pos=-1;fin=false;marcas=[];pintar();mensaje('leche volvió a crearse: sin propiedades extra.');});
+  pintar();
+  mensaje('Elige una propiedad y pulsa «Paso» o «Iniciar»: la búsqueda empieza en leche y sube por la cadena.');
+})();
+</script>
+<script>
+(function(){
+  'use strict';
+  const raiz=document.querySelector('[id="04-lab-2"]');
+  const $=s=>raiz.querySelector(s);
+  // Versión 1: clases.
+  function armarConClases(){
+    class Producto {
+      constructor(codigo, nombre, precio) {
+        this.codigo = codigo;
+        this.nombre = nombre;
+        this.precio = precio;
+      }
+      describir() {
+        return this.nombre + ' (' + this.codigo + ') a ' + this.precio.toFixed(2) + ' USD';
+      }
+    }
+    class Perecedero extends Producto {
+      constructor(codigo, nombre, precio, dias) {
+        super(codigo, nombre, precio);
+        this.dias = dias;
+      }
+      describir() {
+        return super.describir() + ', dura ' + this.dias + ' días';
+      }
+    }
+    return {Producto, Perecedero};
+  }
+  // Versión 2: lo que hay debajo, con funciones y prototipos.
+  function armarConPrototipos(){
+    function Producto(codigo, nombre, precio) {
+      this.codigo = codigo;
+      this.nombre = nombre;
+      this.precio = precio;
+    }
+    Producto.prototype.describir = function () {
+      return this.nombre + ' (' + this.codigo + ') a ' + this.precio.toFixed(2) + ' USD';
+    };
+    function Perecedero(codigo, nombre, precio, dias) {
+      Producto.call(this, codigo, nombre, precio);
+      this.dias = dias;
+    }
+    Perecedero.prototype = Object.create(Producto.prototype);
+    Perecedero.prototype.constructor = Perecedero;
+    Perecedero.prototype.describir = function () {
+      return Producto.prototype.describir.call(this) + ', dura ' + this.dias + ' días';
+    };
+    return {Producto, Perecedero};
+  }
+  function cuerpo(fn){
+    // Muestra el cuerpo de la función sin su primera línea, su return final ni la sangría común.
+    const L=fn.toString().split('\n').slice(1,-1);
+    const sinReturn=L.slice(0,L.length-1);
+    const m=Math.min.apply(null,sinReturn.filter(l=>l.trim()).map(l=>l.match(/^ */)[0].length));
+    return sinReturn.map(l=>l.slice(m)).join('\n');
+  }
+  $('#j4l2-cod-c').textContent=cuerpo(armarConClases);
+  $('#j4l2-cod-p').textContent=cuerpo(armarConPrototipos);
+  const A=armarConClases(),B=armarConPrototipos();
+  const huevosA=new A.Perecedero('P03','Huevos (docena)',2.4,21);
+  const huevosB=new B.Perecedero('P03','Huevos (docena)',2.4,21);
+  const nombreDe=(o,M)=>o===M.Perecedero.prototype?'Perecedero.prototype':o===M.Producto.prototype?'Producto.prototype':o===Object.prototype?'Object.prototype':'huevos';
+  function cadena(h,M){const c=[];for(let o=h;o!==null;o=Object.getPrototypeOf(o))c.push(nombreDe(o,M));return c;}
+  function enumerables(h){const k=[];for(const x in h)k.push(x);return k;}
+  function intentar(f){try{return f();}catch(e){return e.name+': '+e.message;}}
+  const ACCIONES=[
+    {k:'desc',t:'huevos.describir()',f:(h,M)=>h.describir(),
+     nota:'Las dos versiones dan el mismo texto: para el código que las usa, la clase y la función constructora son indistinguibles en lo básico.'},
+    {k:'cadena',t:'cadena de prototipos',f:(h,M)=>JSON.stringify(cadena(h,M)),
+     nota:'La misma cadena: huevos, Perecedero.prototype, Producto.prototype y Object.prototype. class no inventó otro mecanismo, solo otra manera de escribirlo.'},
+    {k:'keys',t:'Object.keys(Producto.prototype)',f:(h,M)=>JSON.stringify(Object.keys(M.Producto.prototype)),
+     nota:'Primera diferencia: los métodos de una clase no son enumerables, y el método asignado a mano en el prototipo sí.'},
+    {k:'forin',t:'for…in sobre la instancia',f:(h,M)=>JSON.stringify(enumerables(h)),
+     nota:'Segunda diferencia: for…in recorre también lo heredado y enumerable. Con prototipos escritos a mano aparecen describir y constructor; con clase, no.'},
+    {k:'sinnew',t:'llamar sin new',f:(h,M)=>intentar(()=>M.Perecedero('P01','Pan',0.25,3)),
+     nota:'Tercera diferencia: la clase se niega a ejecutarse sin new, con un mensaje claro. La función común se ejecuta con this en undefined y falla más adentro (en modo no estricto habría escrito en el objeto global sin avisar).'}
+  ];
+  let acc=-1;
+  const NS='http://www.w3.org/2000/svg';
+  function el(tag,attrs,texto){
+    const e=document.createElementNS(NS,tag);
+    for(const k in attrs)e.setAttribute(k,attrs[k]);
+    if(texto!==undefined)e.textContent=texto;
+    return e;
+  }
+  function botones(){
+    const cont=$('#j4l2-acc');
+    cont.textContent='';
+    ACCIONES.forEach((a,i)=>{
+      const b=document.createElement('button');b.type='button';b.textContent=a.t;
+      b.setAttribute('aria-pressed',i===acc?'true':'false');
+      b.addEventListener('click',()=>{acc=i;correr();});
+      cont.appendChild(b);
+    });
+  }
+  function dibujar(){
+    const svg=$('#j4l2-svg');
+    svg.textContent='';
+    const defs=el('defs',{});
+    const m=el('marker',{id:'j4l2-m',viewBox:'0 0 10 10',refX:'9',refY:'5',markerWidth:'6',markerHeight:'6',orient:'auto'});
+    m.appendChild(el('path',{d:'M0 0L10 5L0 10z',class:'j4l2-fl'}));
+    defs.appendChild(m);svg.appendChild(defs);
+    const col=(h,M,x,titulo)=>{
+      svg.appendChild(el('text',{x:x+100,y:16,'text-anchor':'middle',class:'j4l2-ti'},titulo));
+      const objs=[];for(let o=h;o!==null;o=Object.getPrototypeOf(o))objs.push(o);
+      objs.forEach((o,i)=>{
+        const y=26+i*54;
+        svg.appendChild(el('rect',{x:x,y:y,width:200,height:38,rx:8,class:'j4l2-p'+Math.min(i,3)}));
+        svg.appendChild(el('text',{x:x+8,y:y+16,class:'j4l2-ti'},nombreDe(o,M)));
+        const nombres=o===Object.prototype?'toString, hasOwnProperty, …':Object.getOwnPropertyNames(o).join(', ');
+        svg.appendChild(el('text',{x:x+8,y:y+31},nombres.length>30?nombres.slice(0,29)+'…':nombres));
+        if(i<objs.length-1)svg.appendChild(el('path',{d:'M'+(x+100)+' '+(y+38)+'V'+(y+54),class:'j4l2-flecha','marker-end':'url(#j4l2-m)'}));
+      });
+    };
+    col(huevosA,A,10,'con class');
+    col(huevosB,B,230,'con prototipos');
+    svg.appendChild(el('text',{x:220,y:128,'text-anchor':'middle',class:'j4l2-igual'},'='));
+    svg.setAttribute('viewBox','0 0 440 '+(26+4*54));
+  }
+  function correr(){
+    botones();
+    const a=ACCIONES[acc];
+    const ra=String(a.f(huevosA,A)),rb=String(a.f(huevosB,B));
+    const c=$('#j4l2-res-c'),p=$('#j4l2-res-p');
+    c.textContent=ra;p.textContent=rb;
+    const igual=ra===rb;
+    c.className='j4l2-res '+(igual?'j4l2-igual':'j4l2-dif');
+    p.className=c.className;
+    const out=$('#j4l2-out');out.textContent='';
+    const sp=document.createElement('span');sp.textContent=(igual?'Resultados iguales. ':'Resultados distintos. ')+a.nota;
+    out.appendChild(sp);
+  }
+  botones();dibujar();
+  $('#j4l2-res-c').textContent='';
+  $('#j4l2-res-p').textContent='';
+  const out0=$('#j4l2-out');const s0=document.createElement('span');s0.textContent='Elige una comprobación: la cadena de prototipos de abajo es la misma en las dos versiones, y las diferencias están en los detalles.';out0.appendChild(s0);
+})();
+</script>
+</body>
+</html>

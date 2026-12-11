@@ -1,0 +1,748 @@
+<!doctype html>
+<html lang="es">
+<head>
+<!-- Google Tag Manager -->
+<script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
+new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
+j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
+'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
+})(window,document,'script','dataLayer','GTM-KX76XF8R');</script>
+<!-- End Google Tag Manager -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Valores, tipos y coerción · JavaScript · JavaScript</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="El lenguaje JavaScript por dentro: su historia, tipos y coerción, closures y this, prototipos, el estilo funcional, el event loop, la asincronía, los módulos, npm y Node, con código que corre en la página.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400;1,8..60,600&display=swap">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<!-- Google Tag Manager (noscript) -->
+<noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-KX76XF8R"
+height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
+<!-- End Google Tag Manager (noscript) -->
+<div class="wrap" data-page="valores-tipos-y-coercion">
+<header class="topbar"><a class="brand" href="index.html">Java<b>Script</b></a><span class="eyebrow">Curso visual e interactivo · Desarrollo de software</span><a class="al-sitio" href="https://aaramirez.github.io/">← Todos los cursos</a></header>
+<div class="layout">
+<nav class="toc" id="toc" aria-label="Ruta de aprendizaje"></nav>
+<main>
+<header class="page-head"><span class="num">CAPÍTULO 02 DE 10</span><h1>Valores, tipos y coerción</h1><p class="lede">Un pedido de Tienda Amparo llega con números, textos y objetos, y JavaScript los mezcla sin quejarse: suma un texto con un número, dice que dos cosas distintas son iguales y suma mal 0.1 más 0.2. Este capítulo explica los tipos del lenguaje, la diferencia entre copiar un valor y copiar una referencia, las conversiones que hace por su cuenta y por qué casi todas esas rarezas tienen una razón.</p></header>
+<section><div class="prose"><p>Los pedidos a domicilio de Tienda Amparo llegan como datos: un <code>id</code> que es un número, una <code>hora</code> que es un texto, unas <code>lineas</code> que son una lista de objetos. Antes de sumarlos hay que saber qué es cada cosa y qué hace JavaScript cuando le pides algo que no tiene sentido, como sumar <code>"2"</code> con <code>1.75</code>. En este capítulo aprendes las piezas con las que se construye todo lo demás, y por qué las «rarezas» famosas del lenguaje no son azar: tienen explicación. Si vienes de Python, notarás que muchas cosas que allí dan un error aquí siguen adelante con un resultado.</p></div></section>
+<section><h2>Los tipos primitivos: <code>number</code>, <code>string</code>, <code>boolean</code>, <code>null</code>, <code>undefined</code>, <code>bigint</code> y <code>symbol</code></h2><div class="prose"><p>Todo valor de JavaScript es de uno de dos grupos: un <b>primitivo</b> (<i>primitive</i>) o un <b>objeto</b> (<i>object</i>). Los primitivos son siete, y de ellos usarás cinco casi todo el tiempo:</p><ul><li><b><code>number</code></b>, para todos los números, enteros o con decimales. A diferencia de Python, que tiene <code>int</code> y <code>float</code>, JavaScript tiene un solo tipo de número: el café de la tienda cuesta <code>3.8</code> y el pedido tiene <code>id</code> <code>103</code>, y los dos son <code>number</code>.</li><li><b><code>string</code></b>, un texto entre comillas simples, dobles o invertidas: <code>"Pan"</code>, <code>'Leche'</code>, `<code> </code>Pedido ${103}<code> </code>`.</li><li><b><code>boolean</code></b>, <code>true</code> o <code>false</code>.</li><li><b><code>undefined</code></b>, «todavía no hay valor».</li><li><b><code>null</code></b>, «no hay nada, a propósito». La sección 5 los separa.</li><li><b><code>bigint</code></b>, enteros tan grandes como se quiera, que se escriben con una <code>n</code> al final: <code>10n</code>. Llegó en ES2020 (la edición de 2020 del estándar).</li><li><b><code>symbol</code></b>, un valor único e irrepetible, que se usa como identificador. Llegó en ES2015 (la edición de 2015 del estándar, que el <a href="https://aaramirez.github.io/javascript/01-historia.html" target="_blank" rel="noopener">capítulo 1</a> cuenta) y no lo necesitarás en este curso.</li></ul></div><div class="analogia"><b>Imagínalo así</b><p>Los primitivos son como monedas y billetes sueltos: valen lo que dicen, no tienen partes internas y, si le das uno a alguien, ya no es «el mismo» que tienes tú: es uno igual. Un billete de 5 no se puede «modificar»; si quieres cambiarlo, lo reemplazas por otro. Los objetos, en cambio, son como un cuaderno: tienen páginas, se les puede escribir encima y, si se lo prestas a alguien, escribe en el mismo cuaderno que tienes tú.</p></div><div class="prose"><p>Los primitivos son <b>inmutables</b> (<i>immutable</i>): no se pueden cambiar por dentro. Las operaciones sobre ellos devuelven un valor nuevo: <code>"Pan".toUpperCase()</code> da <code>"PAN"</code> y deja <code>"Pan"</code> como estaba; un intento de cambiar una letra (<code>s[0] = "X"</code>) falla, con un error en modo estricto y sin avisar fuera de él. Esto parece un detalle, pero es la mitad de la diferencia que verás en la sección siguiente.</p></div><figure class="fig fig-esquema" id="02-diagrama-1"><div class="lienzo"><svg viewBox="0 0 900 360" style="min-width:780px" role="img" aria-label="Los valores de JavaScript en dos grupos. A la izquierda, los siete primitivos, que se copian por valor y no se pueden modificar: number (12.54), string (&quot;Pan&quot;), boolean (true), bigint (10n), symbol (Symbol(&quot;P01&quot;)), undefined y null. A la derecha, los objetos, que se manejan por referencia y sí se pueden cambiar por dentro: un pedido { id: 101 }, un arreglo [ ], una función () =&gt; 1, y también Map, Set y Date.">
+<defs>
+<marker id="f02d1-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="fl-muted"/></marker>
+</defs>
+<rect x="10" y="10" width="430" height="340" rx="12" class="c-tra"/>
+<text x="225" y="38" class="t t-b k-tra" text-anchor="middle">Primitivos: siete</text>
+<text x="225" y="56" class="t t-s t-m" text-anchor="middle">se copian por valor · no se pueden cambiar</text>
+<rect x="28" y="72" width="394" height="30" rx="6" class="caja"/>
+<text x="40" y="92" class="t t-b t-mono" text-anchor="start">number</text>
+<text x="410" y="92" class="t t-mono" text-anchor="end">12.54</text>
+<rect x="28" y="110" width="394" height="30" rx="6" class="caja"/>
+<text x="40" y="130" class="t t-b t-mono" text-anchor="start">string</text>
+<text x="410" y="130" class="t t-mono" text-anchor="end">"Pan"</text>
+<rect x="28" y="148" width="394" height="30" rx="6" class="caja"/>
+<text x="40" y="168" class="t t-b t-mono" text-anchor="start">boolean</text>
+<text x="410" y="168" class="t t-mono" text-anchor="end">true</text>
+<rect x="28" y="186" width="394" height="30" rx="6" class="caja"/>
+<text x="40" y="206" class="t t-b t-mono" text-anchor="start">bigint</text>
+<text x="410" y="206" class="t t-mono" text-anchor="end">10n</text>
+<rect x="28" y="224" width="394" height="30" rx="6" class="caja"/>
+<text x="40" y="244" class="t t-b t-mono" text-anchor="start">symbol</text>
+<text x="410" y="244" class="t t-mono" text-anchor="end">Symbol("P01")</text>
+<rect x="28" y="262" width="394" height="30" rx="6" class="caja"/>
+<text x="40" y="282" class="t t-b t-mono" text-anchor="start">undefined</text>
+<text x="410" y="282" class="t t-mono" text-anchor="end">undefined</text>
+<rect x="28" y="300" width="394" height="30" rx="6" class="caja"/>
+<text x="40" y="320" class="t t-b t-mono" text-anchor="start">null</text>
+<text x="410" y="320" class="t t-mono" text-anchor="end">null</text>
+<rect x="460" y="10" width="430" height="340" rx="12" class="c-enl"/>
+<text x="675" y="38" class="t t-b k-enl" text-anchor="middle">Objetos: todo lo demás</text>
+<text x="675" y="56" class="t t-s t-m" text-anchor="middle">se manejan por referencia · se cambian por dentro</text>
+<rect x="478" y="72" width="394" height="30" rx="6" class="caja"/>
+<text x="490" y="92" class="t t-b t-mono" text-anchor="start">objeto</text>
+<text x="860" y="92" class="t t-s t-mono" text-anchor="end">{ id: 101, estado: "entregado" }</text>
+<rect x="478" y="110" width="394" height="30" rx="6" class="caja"/>
+<text x="490" y="130" class="t t-b t-mono" text-anchor="start">arreglo</text>
+<text x="860" y="130" class="t t-s t-mono" text-anchor="end">[ "P01", "P02" ]</text>
+<rect x="478" y="148" width="394" height="30" rx="6" class="caja"/>
+<text x="490" y="168" class="t t-b t-mono" text-anchor="start">función</text>
+<text x="860" y="168" class="t t-s t-mono" text-anchor="end">(a, b) =&gt; a + b</text>
+<rect x="478" y="186" width="394" height="30" rx="6" class="caja"/>
+<text x="490" y="206" class="t t-b t-mono" text-anchor="start">Map, Set, Date</text>
+<text x="860" y="206" class="t t-s t-mono" text-anchor="end">new Set(["efectivo"])</text>
+<rect x="478" y="224" width="394" height="30" rx="6" class="caja"/>
+<text x="490" y="244" class="t t-b t-mono" text-anchor="start">Error</text>
+<text x="860" y="244" class="t t-s t-mono" text-anchor="end">new Error("503")</text>
+<text x="675" y="285" class="t t-s" text-anchor="middle">Un objeto es una colección de propiedades.</text>
+<text x="675" y="302" class="t t-s" text-anchor="middle">Las funciones, los arreglos y las fechas</text>
+<text x="675" y="319" class="t t-s" text-anchor="middle">también son objetos.</text>
+<text x="450" y="354" class="t" text-anchor="middle"></text>
+</svg></div><figcaption><b>Los valores de JavaScript en dos grupos.</b> A la izquierda, los siete primitivos con un ejemplo de cada uno: <code>number</code> (<code>12.54</code>), <code>string</code> (<code>"Pan"</code>), <code>boolean</code> (<code>true</code>), <code>bigint</code> (<code>10n</code>), <code>symbol</code>, <code>undefined</code> y <code>null</code>. A la derecha, los objetos: un pedido, un arreglo, una función, un <code>Map</code>, un <code>Set</code> o un <code>Date</code>, y un <code>Error</code>. Los primitivos se copian por valor y no se cambian; los objetos se manejan por referencia y se pueden cambiar por dentro.</figcaption></figure></section>
+<section><h2>Objetos y la diferencia entre valor y referencia</h2><div class="prose"><p>Todo lo que no es primitivo es un objeto: un pedido como <code>{ id: 101, estado: "entregado" }</code>, un arreglo de productos, una función (en JavaScript las funciones son objetos y por eso se pueden guardar en variables), una fecha. Un objeto es una colección de propiedades que se puede cambiar.</p><p>La diferencia práctica entre los dos grupos está en lo que pasa al copiar. Una variable que guarda un primitivo guarda el valor mismo. Una variable que guarda un objeto guarda una <b>referencia</b> (<i>reference</i>), algo así como la dirección de la casa donde está el objeto, no la casa. Copiar la variable copia la dirección, y las dos variables apuntan a la misma casa.</p></div><div class="analogia"><b>Imagínalo así</b><p>Si le das a un vecino la dirección de tu casa, y él pinta la fachada de azul, tu casa está azul. Nadie hizo una copia de la casa: copiaron la dirección. Para tener dos casas hay que construir una segunda (una copia de verdad), y entonces pintar una no pinta la otra.</p></div><div class="prose"><p>En la tienda, existencias y pedidos muestran las dos conductas. El número se copia por valor:</p><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">let existencias = 30;      // la leche</span>
+<span class="ln">let copia = existencias;</span>
+<span class="ln">copia = copia - 1;</span>
+<span class="ln">console.log(existencias, copia); // 30 29</span></code></pre><button type="button" class="copiar copiar-todo">Copiar</button></div><p>El objeto no:</p><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">const a = { id: 104, estado: "cancelado" };</span>
+<span class="ln">const b = a;               // no copia nada: un segundo nombre para el mismo pedido</span>
+<span class="ln">b.estado = "pendiente";</span>
+<span class="ln">console.log(a.estado);     // "pendiente"</span>
+<span class="ln">console.log(a === b);      // true</span></code></pre><button type="button" class="copiar copiar-todo">Copiar</button></div><p>Las comparaciones siguen la misma regla. Dos números iguales son iguales; dos objetos son iguales <b>solo si son el mismo objeto</b>, aunque tengan el mismo contenido: <code>{} === {}</code> es <code>false</code> porque son dos casas distintas con la misma pinta. Si necesitas una copia de verdad hay dos niveles. La <b>copia superficial</b> (<i>shallow copy</i>) copia las propiedades del primer nivel, y se escribe con la propagación (<i>spread</i>) <code>{ ...a }</code> (la ves otra vez en el <a href="https://aaramirez.github.io/javascript/04-objetos-y-prototipos.html" target="_blank" rel="noopener">capítulo 4</a>). Si una de esas propiedades es otro objeto, como las <code>lineas</code> del pedido, la copia superficial copia solo su dirección: el pedido nuevo y el original <b>comparten las líneas</b>. La <b>copia profunda</b> (<i>deep copy</i>) copia todos los niveles y se hace con <code>structuredClone(a)</code>.</p></div><figure class="fig fig-esquema" id="02-diagrama-2"><div class="lienzo"><svg viewBox="0 0 900 400" style="min-width:780px" role="img" aria-label="Valor frente a referencia en memoria. Panel de la izquierda, b = a con un objeto: las variables a y b guardan la misma dirección y apuntan a un solo pedido 104 con sus líneas; cambiar b.estado cambia lo que ve a. Panel de la derecha, b = structuredClone(a): a y b apuntan a dos pedidos separados, cada uno con sus propias líneas; cambiar la copia no toca el original. Arriba, un número se copia por valor: existencias y copia guardan cada una su 30.">
+<defs>
+<marker id="f02d2-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="fl-muted"/></marker>
+</defs>
+<rect x="10" y="10" width="880" height="70" rx="10" class="caja"/>
+<text x="26" y="36" class="t t-b" text-anchor="start">Un número se copia por valor:</text>
+<rect x="290" y="22" width="150" height="44" rx="6" class="c-tra"/>
+<text x="365" y="50" class="t t-s t-mono" text-anchor="middle">existencias  30</text>
+<rect x="470" y="22" width="150" height="44" rx="6" class="c-tra"/>
+<text x="545" y="50" class="t t-s t-mono" text-anchor="middle">copia  30</text>
+<text x="650" y="50" class="t t-s t-m" text-anchor="start">→ cada una guarda su 30</text>
+<rect x="10" y="96" width="430" height="296" rx="10" class="caja"/>
+<text x="225" y="120" class="t t-b" text-anchor="middle">b = a  ·  un objeto, dos nombres</text>
+<rect x="30" y="150" width="110" height="34" rx="6" class="c-apl"/>
+<text x="85" y="172" class="t t-b t-mono k-apl" text-anchor="middle">a</text>
+<rect x="30" y="250" width="110" height="34" rx="6" class="c-apl"/>
+<text x="85" y="272" class="t t-b t-mono k-apl" text-anchor="middle">b</text>
+<path d="M140 167C200 167 220 205 260 215" class="ln" marker-end="url(#f02d2-a)"/>
+<path d="M140 267C200 267 220 230 260 220" class="ln" marker-end="url(#f02d2-a)"/>
+<rect x="262" y="160" width="160" height="110" rx="8" class="c-enl"/>
+<text x="342" y="182" class="t t-s t-b" text-anchor="middle">pedido 104</text>
+<text x="342" y="200" class="t t-xs t-mono" text-anchor="middle">estado: "cancelado"</text>
+<rect x="278" y="214" width="128" height="44" rx="6" class="caja"/>
+<text x="342" y="232" class="t t-xs t-mono t-m" text-anchor="middle">lineas</text>
+<text x="342" y="248" class="t t-xs t-mono" text-anchor="middle">[ P02×3, P07×2 ]</text>
+<text x="225" y="322" class="t t-s t-mono" text-anchor="middle">b.estado = "pendiente"</text>
+<text x="225" y="342" class="t t-s" text-anchor="middle" style="fill:var(--warm)">a.estado también dice "pendiente"</text>
+<text x="225" y="366" class="t t-s t-mono t-m" text-anchor="middle">a === b  →  true</text>
+<rect x="460" y="96" width="430" height="296" rx="10" class="caja"/>
+<text x="675" y="120" class="t t-b" text-anchor="middle">b = structuredClone(a)  ·  dos objetos</text>
+<rect x="480" y="150" width="90" height="34" rx="6" class="c-apl"/>
+<text x="525" y="172" class="t t-b t-mono k-apl" text-anchor="middle">a</text>
+<rect x="480" y="250" width="90" height="34" rx="6" class="c-apl"/>
+<text x="525" y="272" class="t t-b t-mono k-apl" text-anchor="middle">b</text>
+<path d="M570 167H600" class="ln" marker-end="url(#f02d2-a)"/>
+<path d="M570 267H600" class="ln" marker-end="url(#f02d2-a)"/>
+<rect x="602" y="140" width="270" height="70" rx="8" class="c-enl"/>
+<text x="737" y="160" class="t t-xs t-b" text-anchor="middle">pedido 104 · "cancelado"</text>
+<rect x="618" y="170" width="238" height="32" rx="6" class="caja"/>
+<text x="737" y="191" class="t t-xs t-mono" text-anchor="middle">lineas: [ P02×3, P07×2 ]</text>
+<rect x="602" y="240" width="270" height="70" rx="8" class="c-enl"/>
+<text x="737" y="260" class="t t-xs t-b" text-anchor="middle">pedido 104 · "cancelado"</text>
+<rect x="618" y="270" width="238" height="32" rx="6" class="caja"/>
+<text x="737" y="291" class="t t-xs t-mono" text-anchor="middle">lineas: [ P02×3, P07×2 ]</text>
+<text x="675" y="336" class="t t-s t-mono" text-anchor="middle">b.estado = "entregado"</text>
+<text x="675" y="356" class="t t-s" text-anchor="middle" style="fill:var(--good)">a.estado sigue en "cancelado"</text>
+<text x="675" y="380" class="t t-s t-mono t-m" text-anchor="middle">a === b  →  false</text>
+</svg></div><figcaption><b>Valor frente a referencia en memoria.</b> Arriba, dos números: <code>existencias</code> y <code>copia</code> guardan cada uno su 30. Abajo a la izquierda, <code>b = a</code>: las variables <code>a</code> y <code>b</code> apuntan a un solo pedido 104 con sus líneas; cambiar <code>b.estado</code> cambia lo que ve <code>a</code>. Abajo a la derecha, <code>b = structuredClone(a)</code>: dos pedidos, cada uno con sus líneas; cambiar la copia no toca el original.</figcaption></figure><div class="lab" id="02-lab-2"><div class="lab-title"><span class="tag">Laboratorio</span><h3>Valor frente a referencia: copia un número y un objeto y cambia la copia</h3></div><p class="hint">Elige qué copias (el número de existencias de la leche o el pedido 104), cómo lo copias (<code>b = a</code>, <code>b = { ...a }</code> o <code>b = structuredClone(a)</code>) y qué cambias en la copia (un campo del primer nivel o la cantidad de la primera línea). El código se ejecuta de verdad y el dibujo se arma mirando los objetos reales: dos nombres para un mismo objeto se dibujan con una sola caja. Prueba <code>b = { ...a }</code> cambiando <code>b.estado</code> y después <code>b.lineas[0].cantidad</code>: la primera no llega al original; la segunda sí.</p><style>
+[id="02-lab-2"] .j2l2-rot{font:700 .7rem var(--f-display);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);display:block;margin-bottom:6px}
+[id="02-lab-2"] .j2l2-pasos{display:grid;gap:10px}
+[id="02-lab-2"] .j2l2-btns button{font-family:var(--f-mono);font-size:.78rem}
+[id="02-lab-2"] .j2l2-btns button:disabled{opacity:.35;cursor:not-allowed}
+[id="02-lab-2"] svg.j2l2-mem{display:block;width:100%;max-width:640px;height:auto;background:var(--card);border-radius:8px}
+[id="02-lab-2"] .j2l2-mem text{font:600 12px var(--f-mono);fill:var(--ink);font-variant-ligatures:none}
+[id="02-lab-2"] .j2l2-mem .j2l2-peq{font:500 10px var(--f-display);fill:var(--muted)}
+[id="02-lab-2"] .j2l2-mem .j2l2-var{fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5}
+[id="02-lab-2"] .j2l2-mem .j2l2-obj{fill:var(--paper);stroke:var(--good);stroke-width:2}
+[id="02-lab-2"] .j2l2-mem .j2l2-sub{fill:var(--card);stroke:var(--line);stroke-width:1.5}
+[id="02-lab-2"] .j2l2-mem .j2l2-flecha{stroke:var(--muted);stroke-width:1.6;fill:none}
+[id="02-lab-2"] .j2l2-mem .j2l2-cambio{fill:var(--warm);font-weight:700}
+[id="02-lab-2"] pre.j2l2-cod{margin:0;font:500 .8rem/1.55 var(--f-mono);font-variant-ligatures:none;background:var(--paper);border-radius:8px;padding:10px 12px;overflow-x:auto;white-space:pre}
+[id="02-lab-2"] code{font-variant-ligatures:none}
+</style>
+<div class="j2l2-pasos">
+  <div>
+    <span class="j2l2-rot">1. ¿Qué copias?</span>
+    <div class="btns j2l2-btns" id="j2l2-que" role="group" aria-label="Qué se copia"></div>
+  </div>
+  <div>
+    <span class="j2l2-rot">2. ¿Cómo copias?</span>
+    <div class="btns j2l2-btns" id="j2l2-como" role="group" aria-label="Cómo se copia"></div>
+  </div>
+  <div>
+    <span class="j2l2-rot">3. ¿Qué cambias en la copia (b)?</span>
+    <div class="btns j2l2-btns" id="j2l2-cambio" role="group" aria-label="Qué se cambia en b"></div>
+  </div>
+</div>
+<pre class="j2l2-cod" id="j2l2-cod" aria-label="Código que se ejecuta"></pre>
+<svg class="j2l2-mem" id="j2l2-mem" viewBox="0 0 640 300" role="img" aria-label="Memoria después de copiar y cambiar: variables a y b, y los objetos a los que apuntan"></svg>
+<div class="readout texto" id="j2l2-out" aria-live="polite"></div></div><div class="practica"><div class="practica-title"><span class="tag">En el navegador</span><h3>Copia un pedido de tres maneras y mira quién cambia</h3></div><p>Vas a repetir en la consola del navegador la diferencia entre alias, copia superficial y copia profunda. Abre una pestaña cualquiera, abre la consola de las herramientas de desarrollo (F12 o Ctrl+Mayús+J en Chrome y Edge; Cmd+Opción+J en macOS; Ctrl+Mayús+K en Firefox) y pega:</p><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">const pedido = { id: 104, estado: "cancelado", lineas: [{ codigo: "P02", cantidad: 3 }] };</span>
+<span class="ln">const alias = pedido;</span>
+<span class="ln">const superficial = { ...pedido };</span>
+<span class="ln">const profunda = structuredClone(pedido);</span>
+<span class="ln">alias.estado = "pendiente";</span>
+<span class="ln">superficial.lineas[0].cantidad = 99;</span>
+<span class="ln">console.log(pedido.estado, pedido.lineas[0].cantidad);</span>
+<span class="ln">console.log(profunda.estado, profunda.lineas[0].cantidad);</span>
+<span class="ln">console.log(pedido === alias, pedido === superficial, pedido.lineas === superficial.lineas, pedido.lineas === profunda.lineas);</span></code></pre><button type="button" class="copiar copiar-todo">Copiar</button></div><ol class="steps"><li><span>Mira la primera línea impresa: el estado y la cantidad del pedido <b>original</b>.</span></li><li><span>Mira la segunda: los de la copia profunda.</span></li><li><span>Mira la tercera: cuatro comparaciones. Cada una es verdadera o falsa por una razón de esta sección.</span></li><li><span>Si pegas el código dos veces en la misma pestaña, la consola protesta porque <code>pedido</code> ya existe (<code>const</code> no se declara dos veces); recarga la pestaña antes de repetir.</span></li></ol><p><b>Qué observar:</b> la primera línea dice <code>pendiente 99</code>: el original cambió dos veces, una por el alias (<code>alias.estado</code>) y otra por la copia superficial (<code>superficial.lineas[0]</code> es la misma línea que <code>pedido.lineas[0]</code>). La segunda dice <code>cancelado 3</code>: la copia profunda, hecha antes de los cambios, no se enteró de nada. La tercera dice <code>true false true false</code>: <code>pedido</code> y <code>alias</code> son el mismo objeto, <code>pedido</code> y <code>superficial</code> no (se copiaron las propiedades a un objeto nuevo), pero comparten las <code>lineas</code>, y <code>profunda</code> no comparte nada.</p></div></section>
+<section><h2><code>let</code>, <code>const</code> y el viejo <code>var</code></h2><div class="prose"><p>Una <b>variable</b> es un nombre que guarda un valor. JavaScript tiene tres maneras de declararla, y las tres están en el código que encontrarás por ahí:</p><ul><li><b><code>const</code></b> (por defecto): el nombre no se puede volver a asignar. Intentarlo da <code>TypeError: Assignment to constant variable</code>.</li><li><b><code>let</code></b>: se puede volver a asignar. Se usa cuando el valor realmente va a cambiar (un contador, un acumulador).</li><li><b><code>var</code></b>: la forma de antes de 2015. Hoy no se usa en código nuevo, pero está en millones de archivos viejos.</li></ul><p>Una trampa frecuente: <b><code>const</code> protege el nombre, no el contenido</b>. <code>const pedido = { estado: "pendiente" }</code> impide <code>pedido = otroPedido</code>, pero no impide <code>pedido.estado = "entregado"</code>, porque eso no reasigna la variable, cambia el objeto por dentro. Por eso el <a href="https://aaramirez.github.io/javascript/05-javascript-funcional.html" target="_blank" rel="noopener">capítulo 5</a> explica cómo hacer inmutable un objeto de verdad.</p><p>Las diferencias más importantes entre <code>var</code> y <code>let</code>/<code>const</code> son el <b>alcance</b> (<i>scope</i>, la región del programa donde un nombre existe) y qué pasa si usas el nombre antes de declararlo. <code>var</code> vive en toda la función que lo contiene, ignorando las llaves de los bloques; <code>let</code> y <code>const</code> viven solo dentro del bloque <code>{ ... }</code> en el que se declaran:</p><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">for (var i = 0; i &lt; 3; i++) {}</span>
+<span class="ln">console.log(i);         // 3: la i sigue viva después del for</span>
+<span class="ln"></span>
+<span class="ln">for (let j = 0; j &lt; 3; j++) {}</span>
+<span class="ln">console.log(typeof j);  // "undefined": la j murió con el for</span></code></pre><button type="button" class="copiar copiar-todo">Copiar</button></div><p>Usar un nombre antes de su línea de declaración también se comporta distinto: con <code>var</code> el nombre ya existe y vale <code>undefined</code>; con <code>let</code> y <code>const</code> da un <code>ReferenceError</code>, porque el nombre está en una <b>zona muerta temporal</b> (<i>temporal dead zone</i>) hasta que el programa llega a su declaración. Este fenómeno se llama <b>elevación</b> (<i>hoisting</i>) y lo explica el <a href="https://aaramirez.github.io/javascript/03-funciones-alcance-y-closures.html" target="_blank" rel="noopener">capítulo 3</a>, junto con los alcances de las funciones. La <a href="https://aaramirez.github.io/lenguajes-de-programacion/04-ligaduras-y-alcance.html" target="_blank" rel="noopener">teoría general de ligaduras y alcance</a> está en Lenguajes de programación.</p></div><figure class="fig fig-comparacion" id="02-diagrama-3"><div class="lienzo"><svg viewBox="0 0 900 372" style="min-width:780px" role="img" aria-label="Comparación de var, let y const. Alcance: var vive en toda la función; let y const solo en su bloque. Reasignar: var y let sí, const no. Declarar el mismo nombre otra vez en el mismo alcance: var lo permite; let y const dan error. Usar el nombre antes de su línea: con var vale undefined; con let y const hay zona muerta temporal y da ReferenceError. Cuándo usarlo: var casi nunca en código nuevo; let cuando el valor cambia; const por defecto.">
+<defs>
+<marker id="f02d3-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="fl-muted"/></marker>
+</defs>
+<text x="130" y="36" class="t" text-anchor="middle"></text>
+<rect x="250" y="14" width="200" height="40" rx="8" class="d-sis"/>
+<text x="350" y="40" class="t t-b t-mono k-sis" text-anchor="middle">var</text>
+<rect x="463" y="14" width="200" height="40" rx="8" class="c-red"/>
+<text x="563" y="40" class="t t-b t-mono k-red" text-anchor="middle">let</text>
+<rect x="676" y="14" width="200" height="40" rx="8" class="c-enl"/>
+<text x="776" y="40" class="t t-b t-mono k-enl" text-anchor="middle">const</text>
+<rect x="10" y="66" width="230" height="46" rx="6" class="caja"/>
+<text x="24" y="94" class="t t-s t-b" text-anchor="start">Alcance</text>
+<rect x="250" y="66" width="200" height="46" rx="6" class="caja"/>
+<text x="350" y="94" class="t" text-anchor="middle">la función</text>
+<rect x="463" y="66" width="200" height="46" rx="6" class="caja"/>
+<text x="563" y="94" class="t" text-anchor="middle">el bloque { }</text>
+<rect x="676" y="66" width="200" height="46" rx="6" class="caja"/>
+<text x="776" y="94" class="t" text-anchor="middle">el bloque { }</text>
+<rect x="10" y="120" width="230" height="46" rx="6" class="caja"/>
+<text x="24" y="148" class="t t-s t-b" text-anchor="start">Reasignar</text>
+<rect x="250" y="120" width="200" height="46" rx="6" class="caja"/>
+<text x="350" y="148" class="t" text-anchor="middle">sí</text>
+<rect x="463" y="120" width="200" height="46" rx="6" class="caja"/>
+<text x="563" y="148" class="t" text-anchor="middle">sí</text>
+<rect x="676" y="120" width="200" height="46" rx="6" class="caja"/>
+<text x="776" y="148" class="t t-mono" text-anchor="middle">no (TypeError)</text>
+<rect x="10" y="174" width="230" height="46" rx="6" class="caja"/>
+<text x="24" y="202" class="t t-s t-b" text-anchor="start">Declarar de nuevo</text>
+<rect x="250" y="174" width="200" height="46" rx="6" class="caja"/>
+<text x="350" y="202" class="t" text-anchor="middle" style="fill:var(--warm)">se permite</text>
+<rect x="463" y="174" width="200" height="46" rx="6" class="caja"/>
+<text x="563" y="202" class="t t-mono" text-anchor="middle">SyntaxError</text>
+<rect x="676" y="174" width="200" height="46" rx="6" class="caja"/>
+<text x="776" y="202" class="t t-mono" text-anchor="middle">SyntaxError</text>
+<rect x="10" y="228" width="230" height="46" rx="6" class="caja"/>
+<text x="24" y="256" class="t t-s t-b" text-anchor="start">Usar antes de declarar</text>
+<rect x="250" y="228" width="200" height="46" rx="6" class="caja"/>
+<text x="350" y="256" class="t t-mono" text-anchor="middle" style="fill:var(--warm)">undefined</text>
+<rect x="463" y="228" width="200" height="46" rx="6" class="caja"/>
+<text x="563" y="256" class="t t-mono" text-anchor="middle">ReferenceError</text>
+<rect x="676" y="228" width="200" height="46" rx="6" class="caja"/>
+<text x="776" y="256" class="t t-mono" text-anchor="middle">ReferenceError</text>
+<rect x="10" y="282" width="230" height="46" rx="6" class="caja"/>
+<text x="24" y="310" class="t t-s t-b" text-anchor="start">Cuándo usarlo</text>
+<rect x="250" y="282" width="200" height="46" rx="6" class="caja"/>
+<text x="350" y="310" class="t" text-anchor="middle" style="fill:var(--warm)">casi nunca</text>
+<rect x="463" y="282" width="200" height="46" rx="6" class="caja"/>
+<text x="563" y="310" class="t" text-anchor="middle">si el valor cambia</text>
+<rect x="676" y="282" width="200" height="46" rx="6" class="caja"/>
+<text x="776" y="310" class="t" text-anchor="middle" style="fill:var(--good)">por defecto</text>
+<text x="450" y="358" class="t t-s t-m" text-anchor="middle">«Zona muerta temporal»: entre el inicio del bloque y la línea del let o const, el nombre existe pero no se puede tocar.</text>
+</svg></div><figcaption><b><code>var</code>, <code>let</code> y <code>const</code> lado a lado.</b> Una tabla con cinco filas: el alcance (la función o el bloque), si se puede reasignar, qué pasa al declarar el mismo nombre de nuevo (<code>SyntaxError</code> para <code>let</code> y <code>const</code>), qué pasa al usarlo antes de declararlo (<code>undefined</code> con <code>var</code>, <code>ReferenceError</code> con las otras) y cuándo usar cada una. La regla práctica: <code>const</code> por defecto, <code>let</code> si el valor cambia, <code>var</code> casi nunca.</figcaption></figure></section>
+<section><h2><code>typeof</code> y sus sorpresas (<code>typeof null</code>)</h2><div class="prose"><p>El operador <b><code>typeof</code></b> devuelve un texto con el tipo de un valor. Para casi todo hace lo que esperas:</p><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">typeof 12.54       // "number"</span>
+<span class="ln">typeof "Pan"       // "string"</span>
+<span class="ln">typeof true        // "boolean"</span>
+<span class="ln">typeof undefined   // "undefined"</span>
+<span class="ln">typeof 10n         // "bigint"</span>
+<span class="ln">typeof (() =&gt; 1)   // "function"</span></code></pre><button type="button" class="copiar copiar-todo">Copiar</button></div><p>Tiene tres sorpresas. La primera, la más famosa: <b><code>typeof null</code> da <code>"object"</code></b>. Es un error de la primera implementación del lenguaje, en 1995: los valores se guardaban con una etiqueta de tipo y <code>null</code>, representado como un puntero nulo (una dirección vacía, que significa «no apunta a nada»), quedó con la misma etiqueta que los objetos. Se propuso corregirlo, pero se rechazó, porque habría roto código que ya dependía de ello. Nadie lo va a arreglar: hay que conocerlo. La segunda, <code>typeof [1, 2]</code> da <code>"object"</code> porque un arreglo es un objeto: para distinguirlos se usa <code>Array.isArray(valor)</code>. La tercera, <code>typeof NaN</code> da <code>"number"</code>: «no es un número» es, curiosamente, un valor de tipo número (la sección 8 lo retoma).</p><p>Para esas dos preguntas hay respuestas precisas. ¿Es nulo? <code>valor === null</code>. ¿Es un arreglo? <code>Array.isArray(valor)</code>. Una virtud de <code>typeof</code> es que no falla con un nombre que no existe: <code>typeof algoQueNoExiste</code> da <code>"undefined"</code> sin lanzar error, mientras que leer <code>algoQueNoExiste</code> da <code>ReferenceError</code>.</p></div><figure class="fig fig-esquema" id="02-diagrama-4"><div class="lienzo"><svg viewBox="0 0 900 380" style="min-width:780px" role="img" aria-label="Qué devuelve typeof para cada valor. 12.54 y NaN dan number. &quot;Pan&quot; da string. true da boolean. undefined da undefined. 10n da bigint. Symbol da symbol. Una función da function. Un objeto, un arreglo y null dan object; el caso de null es un error histórico del lenguaje. Para distinguirlos se usa valor === null y Array.isArray(valor).">
+<defs>
+<marker id="f02d4-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="fl-muted"/></marker>
+</defs>
+<rect x="14" y="14" width="134" height="38" rx="6" class="caja"/>
+<text x="81" y="38" class="t t-s t-mono" text-anchor="middle">12.54</text>
+<path d="M148 33H172" class="ln" marker-end="url(#f02d4-a)"/>
+<rect x="174" y="14" width="120" height="38" rx="6" class="caja"/>
+<text x="234" y="38" class="t t-s t-b t-mono" text-anchor="middle">number</text>
+<rect x="14" y="62" width="134" height="38" rx="6" class="caja"/>
+<text x="81" y="86" class="t t-s t-mono" text-anchor="middle">NaN</text>
+<path d="M148 81H172" class="ln" marker-end="url(#f02d4-a)"/>
+<rect x="174" y="62" width="120" height="38" rx="6" class="caja" style="stroke:var(--warm);fill:var(--warm-soft)"/>
+<text x="234" y="86" class="t t-s t-b t-mono" text-anchor="middle" style="fill:var(--warm)">number</text>
+<rect x="14" y="110" width="134" height="38" rx="6" class="caja"/>
+<text x="81" y="134" class="t t-s t-mono" text-anchor="middle">"Pan"</text>
+<path d="M148 129H172" class="ln" marker-end="url(#f02d4-a)"/>
+<rect x="174" y="110" width="120" height="38" rx="6" class="caja"/>
+<text x="234" y="134" class="t t-s t-b t-mono" text-anchor="middle">string</text>
+<rect x="14" y="158" width="134" height="38" rx="6" class="caja"/>
+<text x="81" y="182" class="t t-s t-mono" text-anchor="middle">true</text>
+<path d="M148 177H172" class="ln" marker-end="url(#f02d4-a)"/>
+<rect x="174" y="158" width="120" height="38" rx="6" class="caja"/>
+<text x="234" y="182" class="t t-s t-b t-mono" text-anchor="middle">boolean</text>
+<rect x="14" y="206" width="134" height="38" rx="6" class="caja"/>
+<text x="81" y="230" class="t t-s t-mono" text-anchor="middle">undefined</text>
+<path d="M148 225H172" class="ln" marker-end="url(#f02d4-a)"/>
+<rect x="174" y="206" width="120" height="38" rx="6" class="caja"/>
+<text x="234" y="230" class="t t-s t-b t-mono" text-anchor="middle">undefined</text>
+<rect x="14" y="254" width="134" height="38" rx="6" class="caja"/>
+<text x="81" y="278" class="t t-s t-mono" text-anchor="middle">10n</text>
+<path d="M148 273H172" class="ln" marker-end="url(#f02d4-a)"/>
+<rect x="174" y="254" width="120" height="38" rx="6" class="caja"/>
+<text x="234" y="278" class="t t-s t-b t-mono" text-anchor="middle">bigint</text>
+<rect x="314" y="14" width="134" height="38" rx="6" class="caja"/>
+<text x="381" y="38" class="t t-s t-mono" text-anchor="middle">Symbol("P01")</text>
+<path d="M448 33H472" class="ln" marker-end="url(#f02d4-a)"/>
+<rect x="474" y="14" width="120" height="38" rx="6" class="caja"/>
+<text x="534" y="38" class="t t-s t-b t-mono" text-anchor="middle">symbol</text>
+<rect x="314" y="62" width="134" height="38" rx="6" class="caja"/>
+<text x="381" y="86" class="t t-s t-mono" text-anchor="middle">(a) =&gt; a</text>
+<path d="M448 81H472" class="ln" marker-end="url(#f02d4-a)"/>
+<rect x="474" y="62" width="120" height="38" rx="6" class="caja"/>
+<text x="534" y="86" class="t t-s t-b t-mono" text-anchor="middle">function</text>
+<rect x="314" y="110" width="134" height="38" rx="6" class="caja"/>
+<text x="381" y="134" class="t t-s t-mono" text-anchor="middle">{ id: 101 }</text>
+<path d="M448 129H472" class="ln" marker-end="url(#f02d4-a)"/>
+<rect x="474" y="110" width="120" height="38" rx="6" class="caja"/>
+<text x="534" y="134" class="t t-s t-b t-mono" text-anchor="middle">object</text>
+<rect x="314" y="158" width="134" height="38" rx="6" class="caja"/>
+<text x="381" y="182" class="t t-s t-mono" text-anchor="middle">[ 1, 2 ]</text>
+<path d="M448 177H472" class="ln" marker-end="url(#f02d4-a)"/>
+<rect x="474" y="158" width="120" height="38" rx="6" class="caja" style="stroke:var(--warm);fill:var(--warm-soft)"/>
+<text x="534" y="182" class="t t-s t-b t-mono" text-anchor="middle" style="fill:var(--warm)">object</text>
+<rect x="314" y="206" width="134" height="38" rx="6" class="caja"/>
+<text x="381" y="230" class="t t-s t-mono" text-anchor="middle">null</text>
+<path d="M448 225H472" class="ln" marker-end="url(#f02d4-a)"/>
+<rect x="474" y="206" width="120" height="38" rx="6" class="caja" style="stroke:var(--warm);fill:var(--warm-soft)"/>
+<text x="534" y="230" class="t t-s t-b t-mono" text-anchor="middle" style="fill:var(--warm)">object</text>
+<rect x="614" y="14" width="272" height="290" rx="10" class="c-apl"/>
+<text x="750" y="40" class="t t-b k-apl" text-anchor="middle">Sorpresas</text>
+<text x="750" y="66" class="t t-s" text-anchor="middle">typeof null  →  "object"</text>
+<text x="750" y="83" class="t t-s" text-anchor="middle">un error de 1995 que ya</text>
+<text x="750" y="100" class="t t-s" text-anchor="middle">no se puede arreglar:</text>
+<text x="750" y="117" class="t t-s" text-anchor="middle">mucho código lo usa.</text>
+<text x="750" y="150" class="t t-s" text-anchor="middle">typeof [ ]  →  "object"</text>
+<text x="750" y="167" class="t t-s" text-anchor="middle">un arreglo es un objeto.</text>
+<text x="750" y="200" class="t t-s" text-anchor="middle">typeof NaN  →  "number"</text>
+<text x="750" y="217" class="t t-s" text-anchor="middle">"no es un número" es</text>
+<text x="750" y="234" class="t t-s" text-anchor="middle">un valor de tipo número.</text>
+<text x="450" y="336" class="t t-s t-mono" text-anchor="middle">Para distinguirlos:  valor === null  ·  Array.isArray(valor)  ·  Number.isNaN(valor)</text>
+<text x="450" y="360" class="t t-s t-m" text-anchor="middle">typeof es seguro con nombres que no existen: typeof algo da "undefined" sin lanzar error.</text>
+</svg></div><figcaption><b>Lo que devuelve <code>typeof</code> para cada valor.</b> Once valores con el texto que da <code>typeof</code>. Los tres casos que sorprenden van marcados: <code>NaN</code> da <code>number</code>, un arreglo da <code>object</code> y <code>null</code> da <code>object</code>. A la derecha, el recuadro de «Sorpresas» explica cada uno. Abajo, las pruebas que sí distinguen: <code>valor === null</code>, <code>Array.isArray(valor)</code> y <code>Number.isNaN(valor)</code>.</figcaption></figure></section>
+<section><h2><code>null</code> frente a <code>undefined</code></h2><div class="prose"><p>JavaScript tiene dos valores para «nada», y es una rareza propia: Python tiene solo <code>None</code>. La distinción es esta:</p><ul><li><b><code>undefined</code></b> es lo que JavaScript pone cuando no hay valor: una variable declarada sin asignar, una propiedad que no existe, un argumento que no se pasó, una función sin <code>return</code>, el resultado de <code>find</code> cuando no encuentra nada.</li><li><b><code>null</code></b> es lo que <b>tú</b> pones para decir «aquí no hay nada, y es a propósito».</li></ul><p>En la tienda: <code>PRODUCTOS.find((p) =&gt; p.codigo === "P99")</code> da <code>undefined</code>, porque el producto no existe y el lenguaje no sabe qué más decir. En cambio, si un pedido cancelado tiene un campo <code>motivo</code> que todavía nadie llenó, ponerlo en <code>null</code> es una decisión del programa: «el campo existe y está vacío».</p></div><div class="analogia"><b>Imagínalo así</b><p>Una casilla del formulario de pedidos puede estar vacía de dos maneras. En una, el papel no tiene la casilla (nadie la imprimió): eso es <code>undefined</code>. En la otra, la casilla existe y alguien escribió «ninguno» con su letra: eso es <code>null</code>. Para quien lee el papel, las dos dicen «no hay dato», pero no es lo mismo.</p></div><div class="prose"><p>Se comportan casi igual en la práctica, y por eso se confunden: los dos son falsos en una condición, los dos dan error si les pides una propiedad (<code>null.estado</code> y <code>undefined.estado</code> lanzan <code>TypeError</code>), y <code>null == undefined</code> es <code>true</code>. Pero <code>null === undefined</code> es <code>false</code>, y hay dos diferencias que importan. En <b>JSON</b> (<i>JavaScript Object Notation</i>, un formato de texto para intercambiar datos), <code>undefined</code> no existe: <code>JSON.stringify({ a: undefined, b: null })</code> da <code>{"b":null}</code>, y la propiedad con <code>undefined</code> desaparece. Y al convertir a número, <code>Number(null)</code> da <code>0</code> y <code>Number(undefined)</code> da <code>NaN</code>. La regla que usan los equipos para no pensarlo: <code>undefined</code> es lo que el lenguaje te da; <code>null</code> es lo que tú das.</p><p>Para tratar los dos «sin dato» de una vez, JavaScript tiene el operador de fusión de nulos (<i>nullish coalescing</i>) <code>??</code>, que devuelve el lado derecho solo si el izquierdo es <code>null</code> o <code>undefined</code>: <code>pedido.motivo ?? "sin motivo"</code>. Lo usarás más adelante; aquí basta saber que existe y que trata igual a los dos.</p></div></section>
+<section><h2>Coerción: cuando JavaScript convierte sin avisar</h2><div class="prose"><p>La <b>coerción</b> (<i>coercion</i>) es una conversión de tipo que el lenguaje hace por su cuenta cuando un operador recibe algo que no esperaba. Python, ante <code>"5" + 2</code>, lanza un <code>TypeError</code>; JavaScript sigue adelante:</p><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">"5" + 2    // "52"  el + con un texto concatena</span>
+<span class="ln">"5" - 2    // 3     el - solo sabe restar números: convierte el texto</span>
+<span class="ln">"5" * "4"  // 20</span>
+<span class="ln">true + true // 2</span>
+<span class="ln">1 + null   // 1</span>
+<span class="ln">1 + undefined // NaN</span></code></pre><button type="button" class="copiar copiar-todo">Copiar</button></div><p>La regla del <code>+</code> es la fuente de casi todos los sustos: <b>si alguno de los dos lados es un texto, concatena; si no, suma</b>. Los demás operadores aritméticos (<code>-</code>, <code>*</code>, <code>/</code>) no tienen versión de texto, así que convierten todo a número. En la tienda esto se ve cuando los datos vienen de afuera: todo lo que llega de un formulario, de un archivo o de la línea de comandos llega como <b>texto</b>.</p><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">const cantidad = "2";      // la cantidad escrita en un formulario</span>
+<span class="ln">cantidad * 1.75            // 3.5     (convierte a número)</span>
+<span class="ln">cantidad + 1.75            // "21.75" (concatena)</span></code></pre><button type="button" class="copiar copiar-todo">Copiar</button></div><p>Por eso conviene convertir a propósito, con funciones que dicen lo que hacen. <code>Number("12.54")</code> da <code>12.54</code>; <code>Number("")</code> da <code>0</code> (sorpresa) y <code>Number("doce")</code> da <code>NaN</code>. <code>String(12.54)</code> da <code>"12.54"</code> y <code>Boolean(valor)</code> da si es verdadero o falso. Ojo con <code>parseFloat</code>: <code>parseFloat("12.54 USD")</code> da <code>12.54</code> porque lee mientras puede, pero <code>parseFloat("12,54")</code> da <code>12</code>, porque no reconoce la coma decimal. Un total escrito con coma en un formulario necesita un tratamiento propio antes de ser un número.</p><p>Los objetos también se convierten, y ahí están los resultados que se usan para burlarse del lenguaje: <code>[] + []</code> da <code>""</code>, <code>[] + {}</code> da <code>"[object Object]"</code> y <code>[10, 9, 1].sort()</code> da <code>[1, 10, 9]</code>, porque <code>sort</code> sin argumentos compara los elementos como texto. Ninguno es un error del lenguaje: cada uno sigue una regla fija. Pero tampoco es código que quieras escribir. La conversión que importa: un <b>objeto</b> que se usa donde se espera un primitivo se convierte primero a un primitivo (llamando a <code>valueOf</code> o a <code>toString</code>), y de ahí se sigue.</p></div></section>
+<section><h2><code>==</code> frente a <code>===</code>, y valores verdaderos y falsos</h2><div class="prose"><p>JavaScript tiene dos operadores de igualdad. <b><code>===</code></b> (igualdad estricta) compara sin convertir: si los tipos son distintos, da <code>false</code>. <b><code>==</code></b> (igualdad flexible) convierte los tipos antes de comparar, según un algoritmo fijo que resume la figura: mismo tipo, se compara como <code>===</code>; <code>null</code> y <code>undefined</code> solo son iguales entre sí; un número contra un texto convierte el texto a número; un booleano pasa a número (<code>true</code> a 1, <code>false</code> a 0) y se vuelve a empezar; un objeto contra un primitivo pasa a primitivo; cualquier otro caso es <code>false</code>.</p></div><figure class="fig fig-flujo" id="02-diagrama-5"><div class="lienzo"><svg viewBox="0 0 900 520" style="min-width:780px" role="img" aria-label="El algoritmo de == resumido, de arriba abajo. Uno: si los dos son del mismo tipo, se compara como ===. Dos: null y undefined solo son iguales entre sí. Tres: un número contra un texto convierte el texto a número. Cuatro: un booleano se convierte a número (true es 1, false es 0) y se vuelve a empezar. Cinco: un objeto contra un primitivo se convierte a primitivo (con toString o valueOf) y se vuelve a empezar. Seis: cualquier otro caso da false. A la derecha, ejemplos con su recorrido: 1 == &quot;1&quot; es true; false == &quot;0&quot; pasa por 0 == &quot;0&quot; y 0 == 0 y es true; [] == false pasa por &quot;&quot; == false, &quot;&quot; == 0 y 0 == 0 y es true; null == 0 es false.">
+<defs>
+<marker id="f02d5-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="fl-muted"/></marker>
+</defs>
+<rect x="14" y="14" width="540" height="60" rx="8" class="c-enl"/>
+<circle cx="44" cy="44" r="14" class="caja"/>
+<text x="44" y="49" class="t t-b" text-anchor="middle">1</text>
+<text x="70" y="40" class="t t-b" text-anchor="start">¿Mismo tipo?</text>
+<text x="70" y="60" class="t t-s" text-anchor="start">se compara como ===  (NaN nunca es igual a NaN)</text>
+<path d="M284 74V94" class="ln" marker-end="url(#f02d5-a)"/>
+<text x="296" y="88" class="t t-xs t-m" text-anchor="start">no</text>
+<rect x="14" y="94" width="540" height="60" rx="8" class="c-enl"/>
+<circle cx="44" cy="124" r="14" class="caja"/>
+<text x="44" y="129" class="t t-b" text-anchor="middle">2</text>
+<text x="70" y="120" class="t t-b" text-anchor="start">¿null o undefined?</text>
+<text x="70" y="140" class="t t-s" text-anchor="start">solo son iguales entre sí: null == undefined, y nada más</text>
+<path d="M284 154V174" class="ln" marker-end="url(#f02d5-a)"/>
+<text x="296" y="168" class="t t-xs t-m" text-anchor="start">no</text>
+<rect x="14" y="174" width="540" height="60" rx="8" class="c-tra"/>
+<circle cx="44" cy="204" r="14" class="caja"/>
+<text x="44" y="209" class="t t-b" text-anchor="middle">3</text>
+<text x="70" y="200" class="t t-b" text-anchor="start">¿Número contra texto?</text>
+<text x="70" y="220" class="t t-s" text-anchor="start">el texto se convierte a número: 1 == "1"  →  1 == 1</text>
+<path d="M284 234V254" class="ln" marker-end="url(#f02d5-a)"/>
+<text x="296" y="248" class="t t-xs t-m" text-anchor="start">no</text>
+<rect x="14" y="254" width="540" height="60" rx="8" class="c-tra"/>
+<circle cx="44" cy="284" r="14" class="caja"/>
+<text x="44" y="289" class="t t-b" text-anchor="middle">4</text>
+<text x="70" y="280" class="t t-b" text-anchor="start">¿Hay un booleano?</text>
+<text x="70" y="300" class="t t-s" text-anchor="start">se convierte a número (true → 1, false → 0) y se vuelve a empezar</text>
+<path d="M284 314V334" class="ln" marker-end="url(#f02d5-a)"/>
+<text x="296" y="328" class="t t-xs t-m" text-anchor="start">no</text>
+<rect x="14" y="334" width="540" height="60" rx="8" class="c-tra"/>
+<circle cx="44" cy="364" r="14" class="caja"/>
+<text x="44" y="369" class="t t-b" text-anchor="middle">5</text>
+<text x="70" y="360" class="t t-b" text-anchor="start">¿Objeto contra primitivo?</text>
+<text x="70" y="380" class="t t-s" text-anchor="start">el objeto pasa a primitivo (valueOf, toString) y se vuelve a empezar</text>
+<path d="M284 394V414" class="ln" marker-end="url(#f02d5-a)"/>
+<text x="296" y="408" class="t t-xs t-m" text-anchor="start">no</text>
+<rect x="14" y="414" width="540" height="60" rx="8" class="c-apl"/>
+<circle cx="44" cy="444" r="14" class="caja"/>
+<text x="44" y="449" class="t t-b" text-anchor="middle">6</text>
+<text x="70" y="440" class="t t-b" text-anchor="start">Cualquier otro caso</text>
+<text x="70" y="460" class="t t-s" text-anchor="start">false</text>
+<text x="740" y="30" class="t t-xs t-m" text-anchor="middle">EJEMPLOS</text>
+<rect x="580" y="44" width="306" height="51" rx="6" class="caja"/>
+<text x="592" y="64" class="t t-s t-b t-mono" text-anchor="start">1 == "1"</text>
+<text x="874" y="64" class="t t-s t-b t-mono" text-anchor="end" style="fill:var(--good)">true</text>
+<text x="592" y="82" class="t t-xs t-m t-mono" text-anchor="start">paso 3:  1 == 1</text>
+<rect x="580" y="103" width="306" height="66" rx="6" class="caja"/>
+<text x="592" y="123" class="t t-s t-b t-mono" text-anchor="start">false == "0"</text>
+<text x="874" y="123" class="t t-s t-b t-mono" text-anchor="end" style="fill:var(--good)">true</text>
+<text x="592" y="141" class="t t-xs t-m t-mono" text-anchor="start">paso 4:  0 == "0"</text>
+<text x="592" y="156" class="t t-xs t-m t-mono" text-anchor="start">paso 3:  0 == 0</text>
+<rect x="580" y="177" width="306" height="81" rx="6" class="caja"/>
+<text x="592" y="197" class="t t-s t-b t-mono" text-anchor="start">[] == false</text>
+<text x="874" y="197" class="t t-s t-b t-mono" text-anchor="end" style="fill:var(--good)">true</text>
+<text x="592" y="215" class="t t-xs t-m t-mono" text-anchor="start">paso 4:  [] == 0</text>
+<text x="592" y="230" class="t t-xs t-m t-mono" text-anchor="start">paso 5:  "" == 0</text>
+<text x="592" y="245" class="t t-xs t-m t-mono" text-anchor="start">paso 3:  0 == 0</text>
+<rect x="580" y="266" width="306" height="66" rx="6" class="caja"/>
+<text x="592" y="286" class="t t-s t-b t-mono" text-anchor="start">null == 0</text>
+<text x="874" y="286" class="t t-s t-b t-mono" text-anchor="end" style="fill:var(--warm)">false</text>
+<text x="592" y="304" class="t t-xs t-m t-mono" text-anchor="start">paso 2:  no son los dos</text>
+<text x="592" y="319" class="t t-xs t-m t-mono" text-anchor="start">null o undefined</text>
+<rect x="580" y="340" width="306" height="66" rx="6" class="caja"/>
+<text x="592" y="360" class="t t-s t-b t-mono" text-anchor="start">"" == "0"</text>
+<text x="874" y="360" class="t t-s t-b t-mono" text-anchor="end" style="fill:var(--warm)">false</text>
+<text x="592" y="378" class="t t-xs t-m t-mono" text-anchor="start">paso 1:  mismo tipo,</text>
+<text x="592" y="393" class="t t-xs t-m t-mono" text-anchor="start">como ===</text>
+</svg></div><figcaption><b>El algoritmo de <code>==</code> resumido.</b> Seis pasos de arriba abajo; el primero que se aplica decide. A la derecha, cinco ejemplos con su recorrido: <code>1 == "1"</code> es <code>true</code> por el paso 3; <code>false == "0"</code> pasa por el paso 4 y luego el 3 y es <code>true</code>; <code>[] == false</code> pasa por los pasos 4, 5 y 3 y es <code>true</code>; <code>null == 0</code> es <code>false</code> por el paso 2; <code>"" == "0"</code> es <code>false</code> porque los dos son texto (paso 1).</figcaption></figure><div class="prose"><p>Con ese algoritmo los resultados «locos» dejan de serlo, aunque siguen siendo incómodos: <code>"" == "0"</code> es <code>false</code> (los dos son texto: se comparan como son), pero <code>0 == ""</code> y <code>0 == "0"</code> son <code>true</code> (el texto pasa a número), y las igualdades no son transitivas (que <code>a == b</code> y <code>b == c</code> no garantiza <code>a == c</code>). Por eso la regla práctica es una sola: <b>usa <code>===</code> y <code>!==</code></b>, y conviértelos a propósito cuando haga falta. Hay una excepción que muchos equipos aceptan: <code>valor == null</code> es una forma corta de preguntar «¿es <code>null</code> o <code>undefined</code>?».</p></div><div class="lab" id="02-lab-1"><div class="lab-title"><span class="tag">Laboratorio</span><h3>La tabla de coerciones sorprendentes: elige dos valores y mira qué da <code>==</code>, <code>===</code> y <code>+</code></h3></div><p class="hint">Elige dos valores de las listas (o con un clic en la tabla de abajo, donde la fila es el primero y la columna es el segundo) y mira qué dan <code>==</code>, <code>===</code>, <code>Object.is</code> y <code>+</code>, con el recorrido paso a paso de <code>==</code> según el algoritmo de la figura. En la tabla puedes cambiar lo que se resalta: las coincidencias de <code>==</code>, las de <code>===</code>, o solo las sorpresas, donde <code>==</code> dice «igual» y <code>===</code> dice «distinto». Prueba <code>[]</code> con <code>false</code>, <code>null</code> con <code>undefined</code> y <code>"0"</code> con <code>""</code>.</p><style>
+[id="02-lab-1"] .j2l1-rot{font:700 .7rem var(--f-display);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);display:block;margin-bottom:6px}
+[id="02-lab-1"] .j2l1-sel{display:flex;gap:10px 16px;flex-wrap:wrap;align-items:end}
+[id="02-lab-1"] .j2l1-sel label{display:grid;gap:4px;font:600 .8rem var(--f-display);color:var(--muted)}
+[id="02-lab-1"] .j2l1-sel select{font-family:var(--f-mono);min-width:120px}
+[id="02-lab-1"] .j2l1-res{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:8px}
+[id="02-lab-1"] .j2l1-t{border:2px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--card);display:grid;gap:2px;min-width:0}
+[id="02-lab-1"] .j2l1-t small{font:700 .7rem var(--f-mono);color:var(--muted);font-variant-ligatures:none}
+[id="02-lab-1"] .j2l1-t b{font:700 1.15rem var(--f-mono);font-variant-ligatures:none;overflow-wrap:anywhere}
+[id="02-lab-1"] .j2l1-t.j2l1-v{border-color:var(--good)}
+[id="02-lab-1"] .j2l1-t.j2l1-v b{color:var(--good)}
+[id="02-lab-1"] .j2l1-t.j2l1-f b{color:var(--warm)}
+[id="02-lab-1"] .j2l1-t em{font:500 .74rem var(--f-body);font-style:normal;color:var(--muted)}
+[id="02-lab-1"] ol.j2l1-traza{margin:0;padding-left:1.4em;font:500 .8rem/1.6 var(--f-mono);font-variant-ligatures:none;display:grid;gap:2px}
+[id="02-lab-1"] .j2l1-grid{overflow-x:auto;padding-bottom:4px}
+[id="02-lab-1"] table.j2l1-tabla{border-collapse:separate;border-spacing:2px;font:600 .72rem var(--f-mono);font-variant-ligatures:none}
+[id="02-lab-1"] .j2l1-tabla th{font-weight:700;color:var(--muted);padding:2px 4px;white-space:nowrap;text-align:right;background:none}
+[id="02-lab-1"] .j2l1-tabla thead th{text-align:center;writing-mode:vertical-rl;transform:rotate(180deg);height:78px;min-height:78px;padding:6px 2px}
+[id="02-lab-1"] .j2l1-tabla td{padding:0}
+[id="02-lab-1"] .j2l1-tabla button{width:24px;height:24px;padding:0;border-radius:5px;font:700 .7rem var(--f-mono);background:var(--paper);border:1px solid var(--line);color:var(--muted)}
+[id="02-lab-1"] .j2l1-tabla button.j2l1-si{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+[id="02-lab-1"] .j2l1-tabla button.j2l1-raro{background:var(--warm-soft);border-color:var(--warm);color:var(--warm)}
+[id="02-lab-1"] .j2l1-tabla button.j2l1-elegida{outline:3px solid var(--ink);outline-offset:1px}
+[id="02-lab-1"] code{font-variant-ligatures:none}
+</style>
+<div class="j2l1-sel">
+  <label>Primer valor (a)<select id="j2l1-a" aria-label="Primer valor"></select></label>
+  <label>Segundo valor (b)<select id="j2l1-b" aria-label="Segundo valor"></select></label>
+</div>
+<div class="j2l1-res" id="j2l1-res"></div>
+<div>
+  <span class="j2l1-rot">Cómo decide <code>==</code>, paso a paso</span>
+  <ol class="j2l1-traza" id="j2l1-traza"></ol>
+</div>
+<div>
+  <span class="j2l1-rot">La tabla completa</span>
+  <div class="btns" id="j2l1-modos" role="group" aria-label="Qué mostrar en la tabla"></div>
+  <div class="j2l1-grid"><table class="j2l1-tabla" id="j2l1-tabla"></table></div>
+</div>
+<div class="readout texto" id="j2l1-out" aria-live="polite"></div></div><div class="prose"><p>Una condición <code>if</code> también convierte: espera un booleano y le da el que corresponda a lo que reciba. Los valores que se convierten en <code>false</code> son pocos y están todos en la lista: <b><code>false</code>, <code>0</code>, <code>-0</code>, <code>0n</code>, <code>""</code> (el texto vacío), <code>null</code>, <code>undefined</code> y <code>NaN</code></b>. A esos se les llama valores <b>falsos</b> (<i>falsy</i>). Todos los demás son <b>verdaderos</b> (<i>truthy</i>), incluidos los que parecen vacíos o falsos: <code>"0"</code>, <code>"false"</code>, <code>[]</code> y <code>{}</code> son verdaderos. En Python un arreglo vacío es falso; en JavaScript no, y <code>if ([])</code> entra. Para saber si una lista está vacía se mira su longitud: <code>if (pedido.lineas.length === 0)</code>.</p><p>El mismo mecanismo está detrás del operador <code>||</code>, que devuelve el primer valor verdadero. Es una fuente de errores sutiles con el 0: <code>cantidad || 1</code> pone 1 aunque la cantidad sea 0, porque 0 es falso. <code>cantidad ?? 1</code> solo sustituye cuando falta (<code>null</code> o <code>undefined</code>) y respeta el 0.</p></div><div class="practica"><div class="practica-title"><span class="tag">En el navegador</span><h3>Mira una tabla de coerciones en la consola</h3></div><p>Vas a calcular en la consola de tu navegador (la misma de la práctica anterior) una tabla con nueve pares de valores y los resultados de <code>==</code> y de <code>===</code>.</p><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">const et = (v) =&gt; typeof v === "string" ? '"' + v + '"' : Array.isArray(v) ? "[]" : String(v);</span>
+<span class="ln">const pares = [[1, "1"], [0, ""], [0, "0"], ["", "0"], [false, "0"], [null, undefined], [null, 0], [NaN, NaN], [[], false]];</span>
+<span class="ln">console.table(pares.map(([a, b]) =&gt; ({ a: et(a), b: et(b), "==": a == b, "===": a === b })));</span></code></pre><button type="button" class="copiar copiar-todo">Copiar</button></div><ol class="steps"><li><span>Mira la columna <code>===</code>: ¿alguna fila da <code>true</code>?</span></li><li><span>Mira la columna <code>==</code> y busca los pares donde da <code>true</code> aunque los valores sean de tipos distintos.</span></li><li><span>Compara <code>0 == ""</code> y <code>0 == "0"</code> con <code>"" == "0"</code>: ¿por qué las dos primeras son <code>true</code> y la tercera <code>false</code>?</span></li><li><span>Prueba con tus propios pares agregándolos a la lista, por ejemplo <code>[false, ""]</code> o <code>[[0], false]</code>.</span></li></ol><p><b>Qué observar:</b> la columna <code>===</code> es <code>false</code> en las nueve filas: ningún par de la lista tiene el mismo tipo y el mismo valor (<code>NaN === NaN</code> es <code>false</code> incluso así). La columna <code>==</code> da <code>true</code> en <code>1 == "1"</code>, <code>0 == ""</code>, <code>0 == "0"</code>, <code>false == "0"</code>, <code>null == undefined</code> y <code>[] == false</code>, y <code>false</code> en <code>"" == "0"</code>, <code>null == 0</code> y <code>NaN == NaN</code>. La tercera pregunta se explica con la figura: <code>0 == ""</code> pasa el texto a número (<code>0 == 0</code>), pero <code>"" == "0"</code> son dos textos del mismo tipo y se comparan como son, y son distintos. Lo que parecía una lista de azares es un algoritmo, y el laboratorio te muestra el paso a paso de cada par.</p></div></section>
+<section><h2><code>NaN</code>, los decimales y <code>Number.EPSILON</code></h2><div class="prose"><p><b><code>NaN</code></b> (<i>Not a Number</i>, «no es un número») es el resultado de una operación numérica sin sentido: <code>Number("doce")</code>, <code>0 / 0</code>, <code>Math.sqrt(-1)</code>. Tiene dos rarezas. La primera, ya la viste, es que su tipo es <code>number</code>: la norma de la coma flotante, que explicamos enseguida, define <code>NaN</code> como un valor numérico especial. La segunda, que <b>no es igual a nada, ni a sí mismo</b>: <code>NaN === NaN</code> es <code>false</code>, y <code>NaN == NaN</code> también. Para preguntar si algo es <code>NaN</code> se usa <b><code>Number.isNaN(valor)</code></b>. Existe también <code>isNaN(valor)</code>, que primero convierte el valor a número y por eso da <code>true</code> con <code>"hola"</code>; casi nunca es lo que quieres. <code>NaN</code> contagia: cualquier cuenta que lo toque da <code>NaN</code>, y por eso el síntoma de un error de conversión aparece lejos de la causa, en el total del pedido.</p><p>Los decimales tienen una rareza más profunda, y no es de JavaScript. Los números del lenguaje son de <b>coma flotante</b> (<i>floating point</i>) de 64 bits, según la norma <b>IEEE 754</b>, la misma que usan Python, Java y casi todos los lenguajes. Un número de ese tipo guarda una fracción binaria, y la mayoría de los decimales que escribimos (<code>0.1</code>, <code>0.2</code>, <code>1.10</code>) no se pueden escribir exactos en binario, igual que 1/3 no se puede escribir exacto en decimal. El ordenador guarda el más cercano:</p><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">0.1 + 0.2        // 0.30000000000000004</span>
+<span class="ln">0.1 + 0.2 === 0.3 // false</span>
+<span class="ln">1.10 * 3         // 3.3000000000000003</span>
+<span class="ln">2.40 + 1.10      // 3.5 (no todas fallan)</span></code></pre><button type="button" class="copiar copiar-todo">Copiar</button></div></div><figure class="fig fig-esquema" id="02-diagrama-6"><div class="lienzo"><svg viewBox="0 0 900 380" style="min-width:780px" role="img" aria-label="Por qué 0.1 + 0.2 no da 0.3. Columna uno: lo que escribes, 0.1 más 0.2. Columna dos: lo que JavaScript guarda, números binarios de 64 bits (IEEE 754) que no pueden representar exacto el 0.1 ni el 0.2: 0.1 es en realidad 0.10000000000000000555 y 0.2 es 0.20000000000000001110. Su suma es 0.30000000000000004. Columna tres: la salida de la tienda, guardar centavos enteros: 10 más 20 es 30 y se divide entre 100 al final, así que da 0.30 exacto. Abajo, el mismo error en la tienda: 1.10 * 3 da 3.3000000000000003; en centavos, 110 * 3 es 330.">
+<defs>
+<marker id="f02d6-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="fl-muted"/></marker>
+</defs>
+<rect x="14" y="14" width="270" height="250" rx="10" class="caja"/>
+<text x="149" y="40" class="t t-b" text-anchor="middle">1. Lo que escribes</text>
+<text x="149" y="90" class="t t-mono t-b" text-anchor="middle" style="font-size:22px">0.1 + 0.2</text>
+<text x="149" y="130" class="t t-mono" text-anchor="middle" style="font-size:18px">=== 0.3</text>
+<text x="149" y="170" class="t t-b" text-anchor="middle">¿true?</text>
+<text x="149" y="196" class="t t-b" text-anchor="middle" style="fill:var(--warm)">no: da false</text>
+<rect x="318" y="14" width="270" height="250" rx="10" class="c-tra"/>
+<text x="453" y="40" class="t t-b k-tra" text-anchor="middle">2. Lo que guarda</text>
+<text x="453" y="60" class="t t-s t-m" text-anchor="middle">binario de 64 bits (IEEE 754)</text>
+<text x="453" y="100" class="t t-xs t-mono" text-anchor="middle">0.1  →  0.10000000000000000555</text>
+<text x="453" y="122" class="t t-xs t-mono" text-anchor="middle">0.2  →  0.20000000000000001110</text>
+<text x="453" y="144" class="t t-xs t-mono" text-anchor="middle">──────────────────────</text>
+<text x="453" y="166" class="t t-xs t-mono" text-anchor="middle">suma  →  0.30000000000000004441</text>
+<text x="453" y="188" class="t t-xs t-mono" text-anchor="middle">0.3  →  0.29999999999999998890</text>
+<text x="453" y="226" class="t t-s t-m" text-anchor="middle">como 1/3 en decimal: no cabe exacto</text>
+<rect x="622" y="14" width="264" height="250" rx="10" class="c-enl"/>
+<text x="754" y="40" class="t t-b k-enl" text-anchor="middle">3. La caja de la tienda</text>
+<text x="754" y="60" class="t t-s t-m" text-anchor="middle">centavos enteros</text>
+<text x="754" y="104" class="t t-s t-mono" text-anchor="middle">10 + 20  =  30</text>
+<text x="754" y="126" class="t t-s t-mono" text-anchor="middle">30 / 100  =  0.3</text>
+<text x="754" y="148" class="t t-s t-mono" text-anchor="middle"></text>
+<text x="754" y="170" class="t t-s t-mono" text-anchor="middle">aCentavos(0.1) → 10</text>
+<text x="754" y="192" class="t t-s t-mono" text-anchor="middle">aCentavos(0.2) → 20</text>
+<text x="754" y="226" class="t t-s t-m" text-anchor="middle">los enteros sí son exactos</text>
+<path d="M284 139H314" class="ln" marker-end="url(#f02d6-a)"/>
+<path d="M588 139H618" class="ln" marker-end="url(#f02d6-a)"/>
+<rect x="14" y="284" width="872" height="80" rx="10" class="caja"/>
+<text x="450" y="310" class="t t-s t-mono" text-anchor="middle">En la tienda:  1.10 * 3  →  3.3000000000000003      en centavos:  110 * 3  →  330  →  3.30</text>
+<text x="450" y="336" class="t t-s t-mono" text-anchor="middle">La suma de los ocho precios da 12.749999999999998; en centavos, 1275 y 12.75.</text>
+<text x="450" y="356" class="t t-s t-m" text-anchor="middle">No todas fallan: 2.40 + 1.10 da 3.5.</text>
+</svg></div><figcaption><b>Por qué <code>0.1 + 0.2</code> no da <code>0.3</code>.</b> Tres columnas. Primera: lo que escribes (<code>0.1 + 0.2 === 0.3</code>, que da <code>false</code>). Segunda: lo que JavaScript guarda, números binarios de 64 bits en los que <code>0.1</code> es en realidad <code>0.10000000000000000555</code> y <code>0.2</code> es <code>0.20000000000000001110</code>; su suma, <code>0.30000000000000004441</code>, no es el <code>0.3</code> más cercano. Tercera: la caja de la tienda, en centavos enteros (<code>10 + 20 = 30</code>, que se divide entre 100 al final), donde no hay error. Abajo, los mismos errores en los precios de la tienda.</figcaption></figure><div class="prose"><p>En una tienda esto importa porque el dinero se suma. La suma ingenua de los ocho precios de Tienda Amparo da <code>12.749999999999998</code>, no <code>12.75</code>. La solución de la caja es la que usan los sistemas serios: <b>no sumar decimales, sumar centavos enteros</b>. La función <code>aCentavos(usd)</code> del proyecto convierte <code>1.10</code> en <code>110</code> (redondeando, para quitar el error), todas las cuentas se hacen con enteros (que sí son exactos hasta 9.007.199.254.740.991, el valor de <code>Number.MAX_SAFE_INTEGER</code>) y solo al final se divide entre 100 para mostrar: la suma de los ocho precios en centavos es 1275, y <code>1275 / 100</code> da <code>12.75</code>.</p><p>Cuando de verdad hay que comparar dos decimales calculados, se compara con una tolerancia. <b><code>Number.EPSILON</code></b> (la «épsilon de la máquina», <code>2.220446049250313e-16</code>) es la diferencia entre <code>1</code> y el número más pequeño mayor que 1 que se puede representar. <code>Math.abs(0.1 + 0.2 - 0.3) &lt; Number.EPSILON</code> da <code>true</code>. Sirve para números cercanos a 1; para el resto de los casos el tamaño de la tolerancia depende de las magnitudes, y por eso en dinero no se usa: se usan enteros. Otro cuidado, <code>toFixed(2)</code> redondea con el mismo error: <code>(1.005).toFixed(2)</code> da <code>"1.00"</code> y no <code>"1.01"</code>, porque <code>1.005</code> es en realidad un poco menos de 1,005, y además devuelve un texto, no un número. Los enteros que superan <code>Number.MAX_SAFE_INTEGER</code> también pierden precisión (<code>9007199254740993</code> se imprime como <code>9007199254740992</code>), y para eso existe <code>bigint</code>: <code>9007199254740993n</code> es exacto.</p></div><div class="ml"><b>En la práctica</b><p><b>Cómo manejan el dinero los sistemas reales.</b> Muchas <b>API</b> (<i>Application Programming Interface</i>, interfaz de programación) de pagos piden los montos como <b>enteros en la unidad más pequeña</b> de la moneda (centavos para el dólar), por la misma razón de esta sección: el entero se suma, se resta y se guarda en una base de datos sin error. La conversión a «12,54 USD» solo ocurre al mostrar el monto. Cuando un programa necesita decimales exactos (un valor con muchos decimales, una tasa de interés), se usan bibliotecas de decimales o <code>bigint</code> con una escala fija. Lo que no se hace es sumar <code>number</code> con decimales y confiar en el resultado.</p></div><div class="practica"><div class="practica-title"><span class="tag">En la terminal</span><h3>Corre los programas del capítulo y mira cada rareza con los datos de la tienda</h3></div><p>Vas a ejecutar los cuatro programas de <code>cap02-valores-tipos-y-coercion/</code>. Necesitas el proyecto <code>tienda-js</code> y Node 22 o más nuevo; si no los tienes, el paso a paso está en la <a href="https://aaramirez.github.io/javascript/01-historia.html" target="_blank" rel="noopener">práctica del capítulo 1</a>. Desde la carpeta <code>tienda-js</code>:</p><div class="cmds"><div class="cmd-panel" data-so="win mac linux"><div class="cmd-l"><code>node cap02-valores-tipos-y-coercion/primitivos.mjs</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>node cap02-valores-tipos-y-coercion/coercion.mjs</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>node cap02-valores-tipos-y-coercion/valor-referencia.mjs</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>node cap02-valores-tipos-y-coercion/decimales.mjs</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>node --test tests/cap02.test.mjs</code><button type="button" class="copiar">Copiar</button></div></div></div><ol class="steps"><li><span>En <code>primitivos.mjs</code>, mira las diez líneas de <code>typeof</code> y las líneas finales sobre <code>const</code>.</span></li><li><span>En <code>coercion.mjs</code>, mira la tabla de pares y las conversiones hechas a propósito de la parte de abajo. Abre el archivo y agrega un par tuyo a la lista de pares.</span></li><li><span>En <code>valor-referencia.mjs</code>, mira cuándo cambia el original y cuándo no.</span></li><li><span>En <code>decimales.mjs</code>, mira la suma ingenua de los ocho precios y la suma en centavos.</span></li><li><span>Cuando termines, deshaz el par que agregaste en el paso 2 (o haz el cambio sobre una copia del archivo) para que <code>npm test</code> siga pasando.</span></li></ol><p><b>Qué observar:</b> <code>typeof null</code> imprime <code>object</code> y <code>typeof</code> de una función imprime <code>function</code>. En la tabla de coerciones, la columna <code>a === b</code> es <code>false</code> en las doce filas, y <code>a == b</code> es <code>true</code> en nueve y <code>false</code> en tres (<code>"" == "0"</code>, <code>null == 0</code> y <code>NaN == NaN</code>). En <code>valor-referencia.mjs</code>, el número copia por valor (<code>30</code> y <code>29</code>), el alias y la copia superficial cambian el original, y la copia profunda no. En <code>decimales.mjs</code>, la suma de los ocho precios imprime <code>12.749999999999998</code> y, en centavos, <code>1275 -&gt; 12.75</code>; <code>Number.isNaN('hola')</code> da <code>false</code> e <code>isNaN('hola')</code> da <code>true</code>. Las pruebas de <code>tests/cap02.test.mjs</code> pasan: son las mismas afirmaciones, ahora comprobadas por el programa.</p></div></section>
+<section><h2>Lo que te llevas</h2><div class="prose"><p><b>Usar <code>===</code> y convertir los tipos a propósito, nunca por accidente.</b> Los valores de JavaScript son primitivos (se copian por valor y no cambian) u objetos (se manejan por referencia y sí cambian); <code>typeof null</code> da <code>"object"</code> y <code>NaN</code> es un número que no es igual a nada, pero cada rareza tiene una regla. <code>==</code> convierte los tipos y por eso sorprende; <code>===</code> no. Las conversiones que sí quieres se escriben a mano (<code>Number(texto)</code>, <code>String(valor)</code>). Y el dinero no se suma con decimales: se cuenta en centavos enteros. El <a href="https://aaramirez.github.io/javascript/03-funciones-alcance-y-closures.html" target="_blank" rel="noopener">siguiente capítulo</a> toma estos valores y los mueve por el programa con funciones, alcances y closures.</p></div></section>
+<section><h2>Pruébate</h2><div class="quiz"><h3>Pruébate</h3><details><summary>¿Qué da <code>typeof null</code> y por qué?</summary><p>Da <code>"object"</code>. Es un error de la primera implementación de 1995, en la que <code>null</code> quedó con la misma etiqueta interna que los objetos. Se propuso corregirlo, pero habría roto código existente.</p></details><details><summary>Si <code>const a = { x: 1 }</code> y haces <code>const b = a; b.x = 2</code>, ¿cuánto vale <code>a.x</code> y por qué?</summary><p>Vale 2. <code>b = a</code> copia la referencia, no el objeto: los dos nombres apuntan al mismo objeto. Para tener una copia independiente se usa <code>structuredClone(a)</code>.</p></details><details><summary>¿Por qué <code>"5" + 2</code> da <code>"52"</code> y <code>"5" - 2</code> da <code>3</code>?</summary><p>El <code>+</code> concatena cuando alguno de sus lados es un texto; el <code>-</code> no tiene versión de texto y convierte los dos lados a número.</p></details><details><summary>¿Qué valores son falsos en una condición?</summary><p><code>false</code>, <code>0</code>, <code>-0</code>, <code>0n</code>, <code>""</code>, <code>null</code>, <code>undefined</code> y <code>NaN</code>. Todo lo demás es verdadero, incluidos <code>"0"</code>, <code>"false"</code>, <code>[]</code> y <code>{}</code>.</p></details><details><summary>¿Por qué <code>0.1 + 0.2</code> no da <code>0.3</code> y cómo lo evita la caja de la tienda?</summary><p>Los números son de coma flotante binaria y <code>0.1</code> y <code>0.2</code> no se pueden guardar exactos, así que la suma da <code>0.30000000000000004</code>. La caja cuenta en centavos enteros (<code>aCentavos</code>) y divide entre 100 solo al mostrar.</p></details><details><summary>¿Cómo se pregunta si un valor es <code>NaN</code>?</summary><p>Con <code>Number.isNaN(valor)</code>, porque <code>NaN === NaN</code> es <code>false</code>. <code>isNaN(valor)</code> convierte antes a número y da <code>true</code> con cualquier texto no numérico.</p></details></div></section>
+<section><h2>Para investigar</h2><div class="investiga"><h3>Para investigar</h3><p class="hint">Estas preguntas no se responden en el capítulo: búscalas por tu cuenta.</p><ol><li>¿Qué es la norma IEEE 754 y cómo se guarda un número <code>double</code> en 64 bits (signo, exponente y mantisa)?<small>Pista: busca «IEEE 754 double precision sign exponent mantissa».</small></li><li>¿Qué son los números <code>-0</code> y <code>+0</code>, por qué existen los dos en IEEE 754 y en qué cuenta se nota la diferencia (por ejemplo <code>1 / -0</code>)?<small>Pista: busca «negative zero floating point».</small></li><li>¿Qué más define IEEE 754 además de <code>NaN</code> y cómo aparece en JavaScript (<code>Infinity</code>, <code>-Infinity</code>, <code>Number.MAX_VALUE</code>)?<small>Pista: busca «IEEE 754 infinity special values JavaScript».</small></li><li>¿Qué hace <code>Symbol.toPrimitive</code> y en qué orden se prueban <code>valueOf</code> y <code>toString</code> según la «pista» (<i>hint</i>) <code>number</code> o <code>string</code>?<small>Pista: busca «JavaScript Symbol.toPrimitive hint».</small></li><li>¿Qué es <code>Number.MAX_VALUE</code> y por qué es tan distinto de <code>Number.MAX_SAFE_INTEGER</code>?<small>Pista: busca «MAX_VALUE MAX_SAFE_INTEGER diferencia».</small></li><li>¿Cómo se escribe JSON con números y por qué no admite <code>undefined</code> ni <code>NaN</code>?<small>Pista: busca «JSON numbers grammar json.org».</small></li></ol></div></section>
+<section><h2>Para saber más</h2><div class="vids"><span>Para saber más</span><a class="vid" href="https://developer.mozilla.org/es/docs/Web/JavaScript/Data_structures" target="_blank" rel="noopener">Estructuras de datos de JavaScript <small>los tipos y las conversiones, explicados por MDN (<i>MDN Web Docs</i>, la documentación web de Mozilla), en español</small></a><a class="vid" href="https://developer.mozilla.org/es/docs/Web/JavaScript/Equality_comparisons_and_sameness" target="_blank" rel="noopener">Comparaciones de igualdad e igualdad entre valores <small><code>==</code>, <code>===</code> y <code>Object.is</code> en una tabla, en español</small></a><a class="vid" href="https://developer.mozilla.org/es/docs/Web/JavaScript/Reference/Operators/typeof" target="_blank" rel="noopener">typeof <small>el operador y la historia de <code>typeof null</code>, en español</small></a><a class="vid" href="https://tc39.es/ecma262/#sec-islooselyequal" target="_blank" rel="noopener">IsLooselyEqual en el estándar <small>el algoritmo de <code>==</code> tal como lo escribe ECMAScript, en inglés</small></a><a class="vid" href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Number/EPSILON" target="_blank" rel="noopener">Number.EPSILON <small>la tolerancia entre números, en inglés</small></a><a class="vid" href="https://developer.mozilla.org/en-US/docs/Web/API/Window/structuredClone" target="_blank" rel="noopener">structuredClone <small>la copia profunda, con lo que puede y no puede copiar, en inglés</small></a><a class="vid" href="https://0.30000000000000004.com/" target="_blank" rel="noopener">0.30000000000000004.com <small>el mismo resultado en decenas de lenguajes y por qué, en inglés</small></a></div></section>
+<label class="got"><input type="checkbox" id="got"> Lo tengo claro</label>
+<nav class="pager" id="pager" aria-label="Capítulo anterior y siguiente"></nav>
+</main>
+</div>
+<footer><span>Generado, editado y curado por <a href="https://www.linkedin.com/in/alexander-ramirez-morales/" target="_blank" rel="noopener">Alexander A. Ramírez M.</a></span><span>El contenido se comparte bajo la licencia <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.es" target="_blank" rel="noopener">CC BY-SA 4.0, Atribución/Reconocimiento-CompartirIgual 4.0 Internacional</a>.</span><span>© 2002–<span data-anio>2026</span> Alexander A. Ramírez M. · <a href="https://www.linkedin.com/in/alexander-ramirez-morales/" target="_blank" rel="noopener">LinkedIn</a> · <a href="https://github.com/aaramirez" target="_blank" rel="noopener">GitHub</a></span><script>document.querySelectorAll('[data-anio]').forEach(function (e) { e.textContent = new Date().getFullYear(); });</script></footer>
+</div>
+<script src="assets/lab.js"></script>
+<script>
+(function(){
+  const raiz=document.querySelector('[id="02-lab-2"]');
+  const $=s=>raiz.querySelector(s);
+  const PEDIDO_104={id:104,hora:"11:20",lineas:[{codigo:"P02",cantidad:3},{codigo:"P07",cantidad:2}],pago:"efectivo",estado:"cancelado"};
+
+  const QUE=[{id:"numero",corto:"un número (existencias: 30)"},{id:"pedido",corto:"un objeto (el pedido 104)"}];
+  const COMO=[
+    {id:"asignar",corto:"b = a",src:"b = a;"},
+    {id:"propagar",corto:"b = { ...a }",src:"b = { ...a };"},
+    {id:"clonar",corto:"b = structuredClone(a)",src:"b = structuredClone(a);"}
+  ];
+  const CAMBIO_P=[
+    {id:"campo",corto:'b.estado = "entregado"',src:'b.estado = "entregado";'},
+    {id:"anidado",corto:"b.lineas[0].cantidad = 99",src:"b.lineas[0].cantidad = 99;"}
+  ];
+  const CAMBIO_N=[{id:"resta",corto:"b = b - 1",src:"b = b - 1;"}];
+  let que="pedido",como="asignar",cambio="campo";
+
+  const NS="http://www.w3.org/2000/svg";
+  const mk=(n,at,txt)=>{const e=document.createElementNS(NS,n);for(const k in at)e.setAttribute(k,at[k]);if(txt!==undefined)e.textContent=txt;return e;};
+
+  function estado(){
+    // Ejecuta de verdad el código que se muestra.
+    let a,b;
+    if(que==="numero"){
+      a=30;
+      b=a;
+      b=b-1;
+    }else{
+      a=structuredClone(PEDIDO_104);
+      if(como==="asignar")b=a;
+      else if(como==="propagar")b={...a};
+      else b=structuredClone(a);
+      if(cambio==="campo")b.estado="entregado";
+      else b.lineas[0].cantidad=99;
+    }
+    return {a,b};
+  }
+  function codigo(){
+    if(que==="numero")return "let a = 30;\nlet b = a;\nb = b - 1;\nconsole.log(a, b);   // 30 29";
+    const cm=COMO.find(x=>x.id===como).src,cb=CAMBIO_P.find(x=>x.id===cambio).src;
+    return 'const a = {\n  id: 104, estado: "cancelado",\n  lineas: [{ codigo: "P02", cantidad: 3 }, { codigo: "P07", cantidad: 2 }],\n};\nlet b;\n'+cm+"\n"+cb;
+  }
+  function botones(id,items,actual,fn,desactivar){
+    const c=$(id);c.textContent="";
+    items.forEach(x=>{
+      const b=document.createElement("button");b.type="button";b.textContent=x.corto;
+      b.setAttribute("aria-pressed",x.id===actual?"true":"false");
+      if(desactivar)b.disabled=true;
+      b.addEventListener("click",()=>fn(x.id));
+      c.appendChild(b);
+    });
+  }
+  function dibujar(a,b){
+    const svg=$("#j2l2-mem");svg.textContent="";
+    const defs=mk("defs",{});
+    const mar=mk("marker",{id:"j2l2-p",viewBox:"0 0 10 10",refX:"9",refY:"5",markerWidth:"7",markerHeight:"7",orient:"auto-start-reverse"});
+    mar.appendChild(mk("path",{d:"M0 0L10 5L0 10z",style:"fill:var(--muted)"}));defs.appendChild(mar);svg.appendChild(defs);
+    const flecha=(x1,y1,x2,y2)=>svg.appendChild(mk("path",{d:"M"+x1+" "+y1+"C"+(x1+50)+" "+y1+" "+(x2-50)+" "+y2+" "+x2+" "+y2,class:"j2l2-flecha","marker-end":"url(#j2l2-p)"}));
+    const variable=(y,nombre,contenido)=>{
+      svg.appendChild(mk("rect",{x:20,y:y,width:130,height:44,rx:6,class:"j2l2-var"}));
+      svg.appendChild(mk("text",{x:32,y:y+27},nombre));
+      if(contenido!==undefined)svg.appendChild(mk("text",{x:142,y:y+27,"text-anchor":"end"},String(contenido)));
+    };
+    svg.appendChild(mk("text",{x:20,y:20,class:"j2l2-peq"},"VARIABLES (nombres)"));
+    if(que==="numero"){
+      variable(70,"a",a);variable(150,"b",b);
+      svg.appendChild(mk("text",{x:190,y:98,class:"j2l2-peq"},"cada variable guarda su propio valor: 30 y 29"));
+      svg.appendChild(mk("text",{x:190,y:178,class:"j2l2-peq"},"cambiar b no toca a, porque no hay nada compartido"));
+      return;
+    }
+    svg.appendChild(mk("text",{x:250,y:20,class:"j2l2-peq"},"PEDIDOS EN MEMORIA"));
+    svg.appendChild(mk("text",{x:480,y:20,class:"j2l2-peq"},"LÍNEAS"));
+    const mismo=a===b,mismasLineas=a.lineas===b.lineas;
+    const pedidoCaja=(y,h,o,etiquetas)=>{
+      svg.appendChild(mk("rect",{x:230,y:y,width:190,height:h,rx:8,class:"j2l2-obj"}));
+      svg.appendChild(mk("text",{x:244,y:y+22},"pedido 104"));
+      svg.appendChild(mk("text",{x:244,y:y+42,class:o.estado!=="cancelado"?"j2l2-cambio":""},'estado: "'+o.estado+'"'));
+      svg.appendChild(mk("text",{x:244,y:y+62,class:"j2l2-peq"},etiquetas));
+    };
+    const lineasCaja=(y,o)=>{
+      svg.appendChild(mk("rect",{x:470,y:y,width:150,height:70,rx:8,class:"j2l2-sub"}));
+      svg.appendChild(mk("text",{x:482,y:y+22},"lineas"));
+      svg.appendChild(mk("text",{x:482,y:y+44,class:o.lineas[0].cantidad!==3?"j2l2-cambio":""},"[0].cantidad: "+o.lineas[0].cantidad));
+    };
+    if(mismo){
+      variable(60,"a");variable(200,"b");
+      pedidoCaja(110,90,a,"a y b apuntan aquí");
+      flecha(150,82,230,138);flecha(150,222,230,172);
+      lineasCaja(120,a);
+      svg.appendChild(mk("path",{d:"M420 155H468",class:"j2l2-flecha","marker-end":"url(#j2l2-p)"}));
+    }else{
+      variable(50,"a");variable(210,"b");
+      pedidoCaja(30,90,a,"solo a apunta aquí");
+      pedidoCaja(170,90,b,"solo b apunta aquí");
+      flecha(150,72,230,72);flecha(150,232,230,212);
+      if(mismasLineas){
+        lineasCaja(100,a);
+        svg.appendChild(mk("path",{d:"M420 85C445 85 445 125 468 125",class:"j2l2-flecha","marker-end":"url(#j2l2-p)"}));
+        svg.appendChild(mk("path",{d:"M420 225C445 225 445 150 468 150",class:"j2l2-flecha","marker-end":"url(#j2l2-p)"}));
+        svg.appendChild(mk("text",{x:470,y:188,class:"j2l2-peq"},"las dos comparten las líneas"));
+      }else{
+        lineasCaja(40,a);lineasCaja(180,b);
+        svg.appendChild(mk("path",{d:"M420 75H468",class:"j2l2-flecha","marker-end":"url(#j2l2-p)"}));
+        svg.appendChild(mk("path",{d:"M420 215H468",class:"j2l2-flecha","marker-end":"url(#j2l2-p)"}));
+      }
+    }
+  }
+  function leyenda(html){
+    const out=$("#j2l2-out");out.textContent="";
+    const s=document.createElement("span");s.innerHTML=html;out.appendChild(s);
+  }
+  function pintar(){
+    if(que==="numero"&&cambio!=="resta")cambio="resta";
+    if(que==="pedido"&&cambio==="resta")cambio="campo";
+    botones("#j2l2-que",QUE,que,id=>{que=id;pintar();});
+    botones("#j2l2-como",COMO,como,id=>{como=id;pintar();},que==="numero");
+    botones("#j2l2-cambio",que==="numero"?CAMBIO_N:CAMBIO_P,cambio,id=>{cambio=id;pintar();});
+    $("#j2l2-cod").textContent=codigo();
+    const {a,b}=estado();
+    dibujar(a,b);
+    if(que==="numero"){
+      leyenda("<b>a vale "+a+" y b vale "+b+".</b> Un número es un primitivo: <code>b = a</code> copia el valor, y desde ahí son dos cajas independientes. En el curso de la tienda: restar una unidad a la copia de las existencias de la leche no cambia las existencias originales.");
+      return;
+    }
+    let msg="<code>a === b</code> es <b>"+(a===b)+"</b> y <code>a.lineas === b.lineas</code> es <b>"+(a.lineas===b.lineas)+"</b>. ";
+    if(cambio==="campo"){
+      msg+=a.estado==="entregado"
+        ?"Cambiar <code>b.estado</code> también cambió <code>a.estado</code>, que ahora dice «"+a.estado+"»: <code>b = a</code> no copió nada, solo puso un segundo nombre al mismo pedido."
+        :"<code>a.estado</code> sigue en «"+a.estado+"» mientras <code>b.estado</code> dice «"+b.estado+"»: el cambio de un campo del primer nivel no alcanza al original porque <code>b</code> es un objeto aparte.";
+    }else{
+      msg+=a.lineas[0].cantidad===99
+        ?(a===b
+          ?"El cambio llegó a <code>a</code> porque <code>a</code> y <code>b</code> son el mismo pedido."
+          :"El cambio llegó a <code>a</code> aunque <code>b</code> es otro pedido: la propagación <code>{ ...a }</code> copia un solo nivel, y las líneas siguen siendo las mismas para los dos. Es una copia superficial.")
+        :"<code>a.lineas[0].cantidad</code> sigue en "+a.lineas[0].cantidad+": <code>structuredClone</code> copió también las líneas (copia profunda), así que no hay nada compartido.";
+    }
+    leyenda(msg);
+  }
+  pintar();
+})();
+</script>
+<script>
+(function(){
+  const raiz=document.querySelector('[id="02-lab-1"]');
+  const $=s=>raiz.querySelector(s);
+
+  // Los valores son reales; la etiqueta es como se escribirían en el código.
+  const VALORES=[["0",0],["1",1],['"1"',"1"],['""',""],['"0"',"0"],["false",false],["true",true],["null",null],["undefined",undefined],["NaN",NaN],["[]",[]],["[0]",[0]]];
+  const MODOS=[
+    {id:"igual",corto:"a == b"},
+    {id:"estricto",corto:"a === b"},
+    {id:"raro",corto:"Sorpresas: == sí, === no"}
+  ];
+  let ia=1,ib=2,modo="raro";
+
+  function tipo(v){return v===null?"null":typeof v;}
+  function etiqueta(v){
+    if(typeof v==="string")return JSON.stringify(v);
+    if(Array.isArray(v))return "["+v.map(etiqueta).join(", ")+"]";
+    if(typeof v==="object"&&v!==null)return "{}";
+    return String(v);
+  }
+  // El recorrido de == según la especificación, escrito como pasos legibles. Se comprueba contra el == real.
+  function traza(a,b,pasos){
+    const ta=tipo(a),tb=tipo(b);
+    const num=x=>typeof x==="string"?Number(x):x;
+    if(ta===tb){pasos.push("Paso 1: los dos son del mismo tipo ("+ta+"): se compara como ===."+(ta==="number"&&a!==a?" NaN nunca es igual a NaN.":"")+(ta==="object"?" Dos objetos distintos nunca son iguales.":""));return a===b;}
+    if((a===null||a===undefined)&&(b===null||b===undefined)){pasos.push("Paso 2: null y undefined son iguales entre sí.");return true;}
+    if(a===null||a===undefined||b===null||b===undefined){pasos.push("Paso 2: null y undefined solo son iguales entre sí: con cualquier otro valor da false.");return false;}
+    if(ta==="number"&&tb==="string"){const n=Number(b);pasos.push("Paso 3: el texto "+etiqueta(b)+" pasa a número ("+etiqueta(n)+"): "+etiqueta(a)+" == "+etiqueta(n)+".");return traza(a,n,pasos);}
+    if(ta==="string"&&tb==="number"){const n=Number(a);pasos.push("Paso 3: el texto "+etiqueta(a)+" pasa a número ("+etiqueta(n)+"): "+etiqueta(n)+" == "+etiqueta(b)+".");return traza(n,b,pasos);}
+    if(ta==="boolean"){pasos.push("Paso 4: el booleano "+etiqueta(a)+" pasa a número ("+Number(a)+"): "+Number(a)+" == "+etiqueta(b)+".");return traza(Number(a),b,pasos);}
+    if(tb==="boolean"){pasos.push("Paso 4: el booleano "+etiqueta(b)+" pasa a número ("+Number(b)+"): "+etiqueta(a)+" == "+Number(b)+".");return traza(a,Number(b),pasos);}
+    if(ta==="object"&&(tb==="number"||tb==="string")){const p=a+"";pasos.push("Paso 5: el objeto "+etiqueta(a)+" pasa a primitivo ("+etiqueta(p)+"): "+etiqueta(p)+" == "+etiqueta(b)+".");return traza(p,b,pasos);}
+    if(tb==="object"&&(ta==="number"||ta==="string")){const p=b+"";pasos.push("Paso 5: el objeto "+etiqueta(b)+" pasa a primitivo ("+etiqueta(p)+"): "+etiqueta(a)+" == "+etiqueta(p)+".");return traza(a,p,pasos);}
+    pasos.push("Paso 6: ningún caso aplica: false.");return false;
+  }
+  function leyenda(html){
+    const out=$("#j2l1-out");out.textContent="";
+    const s=document.createElement("span");s.innerHTML=html;out.appendChild(s);
+  }
+  function selects(){
+    for(const [id,sel] of [["#j2l1-a",ia],["#j2l1-b",ib]]){
+      const s=$(id);s.textContent="";
+      VALORES.forEach(([et],i)=>{const o=document.createElement("option");o.value=i;o.textContent=et;if(i===sel)o.selected=true;s.appendChild(o);});
+    }
+    $("#j2l1-a").addEventListener("change",e=>{ia=+e.target.value;pintar();});
+    $("#j2l1-b").addEventListener("change",e=>{ib=+e.target.value;pintar();});
+  }
+  function tarjeta(titulo,valor,nota,clase){
+    const d=document.createElement("div");d.className="j2l1-t "+(clase||"");
+    d.innerHTML="<small></small><b></b><em></em>";
+    d.children[0].textContent=titulo;d.children[1].textContent=valor;d.children[2].textContent=nota||"";
+    return d;
+  }
+  function tabla(){
+    const t=$("#j2l1-tabla");t.textContent="";
+    const cab=document.createElement("thead"),tr=document.createElement("tr");
+    tr.appendChild(document.createElement("th"));
+    VALORES.forEach(([et])=>{const th=document.createElement("th");th.textContent=et;tr.appendChild(th);});
+    cab.appendChild(tr);t.appendChild(cab);
+    const cuerpo=document.createElement("tbody");
+    VALORES.forEach(([eta,va],i)=>{
+      const r=document.createElement("tr");
+      const th=document.createElement("th");th.scope="row";th.textContent=eta;r.appendChild(th);
+      VALORES.forEach(([etb,vb],j)=>{
+        const td=document.createElement("td"),b=document.createElement("button");
+        b.type="button";b.dataset.i=i;b.dataset.j=j;
+        b.setAttribute("aria-label",eta+" == "+etb+": "+(va==vb?"true":"false")+"; "+eta+" === "+etb+": "+(va===vb?"true":"false"));
+        b.addEventListener("click",()=>{ia=i;ib=j;pintar();});
+        td.appendChild(b);r.appendChild(td);
+      });
+      cuerpo.appendChild(r);
+    });
+    t.appendChild(cuerpo);
+    const m=$("#j2l1-modos");m.textContent="";
+    MODOS.forEach(x=>{
+      const b=document.createElement("button");b.type="button";b.textContent=x.corto;b.dataset.id=x.id;
+      b.addEventListener("click",()=>{modo=x.id;pintar();});m.appendChild(b);
+    });
+  }
+  function colorear(){
+    $("#j2l1-modos").querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.id===modo?"true":"false"));
+    $("#j2l1-tabla").querySelectorAll("tbody button").forEach(b=>{
+      const i=+b.dataset.i,j=+b.dataset.j,va=VALORES[i][1],vb=VALORES[j][1];
+      const ig=va==vb,es=va===vb;
+      let si=false,raro=false,txt="";
+      if(modo==="igual"){si=ig;txt=ig?"=":"";}
+      else if(modo==="estricto"){si=es;txt=es?"=":"";}
+      else{raro=ig&&!es;si=ig&&es;txt=raro?"!":(si?"=":"");}
+      b.className=(si?"j2l1-si ":"")+(raro?"j2l1-raro ":"")+(i===ia&&j===ib?"j2l1-elegida":"");
+      b.textContent=txt;
+    });
+  }
+  function pintar(){
+    const [eta,a]=VALORES[ia],[etb,b]=VALORES[ib];
+    $("#j2l1-a").value=ia;$("#j2l1-b").value=ib;
+    const pasos=[];const calculado=traza(a,b,pasos);
+    const ig=a==b,es=a===b,oi=Object.is(a,b),suma=a+b;
+    const res=$("#j2l1-res");res.textContent="";
+    res.appendChild(tarjeta(eta+" == "+etb,String(ig),ig&&!es?"sorpresa: iguales sin serlo de verdad":"convierte los tipos",ig?"j2l1-v":"j2l1-f"));
+    res.appendChild(tarjeta(eta+" === "+etb,String(es),"sin convertir nada",es?"j2l1-v":"j2l1-f"));
+    res.appendChild(tarjeta("Object.is("+eta+", "+etb+")",String(oi),"como === salvo NaN y -0",oi?"j2l1-v":"j2l1-f"));
+    res.appendChild(tarjeta(eta+" + "+etb,etiqueta(suma),"da un "+tipo(suma)));
+    const ol=$("#j2l1-traza");ol.textContent="";
+    pasos.forEach(p=>{const li=document.createElement("li");li.textContent=p;ol.appendChild(li);});
+    colorear();
+    const coincide=calculado===ig;
+    let msg="<code>"+eta+" == "+etb+"</code> da <b>"+ig+"</b> y <code>"+eta+" === "+etb+"</code> da <b>"+es+"</b>. ";
+    if(ig&&!es)msg+="Aquí <code>==</code> convirtió los tipos por su cuenta: los valores son distintos y aun así <code>==</code> los da por iguales. ";
+    else if(!ig&&!es)msg+="Ninguno de los dos los da por iguales. ";
+    else if(es)msg+="Son iguales sin conversión alguna. ";
+    msg+="Con <code>+</code> el resultado es <code>"+etiqueta(suma)+"</code>, de tipo "+tipo(suma)+(typeof suma==="string"?": si uno de los dos es texto, <code>+</code> concatena.":".");
+    if(!coincide)msg+=" (El recorrido paso a paso no coincide con ==: avisa al autor.)";
+    leyenda(msg);
+  }
+  selects();
+  tabla();
+  pintar();
+})();
+</script>
+</body>
+</html>

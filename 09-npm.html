@@ -1,0 +1,611 @@
+<!doctype html>
+<html lang="es">
+<head>
+<!-- Google Tag Manager -->
+<script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
+new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
+j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
+'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
+})(window,document,'script','dataLayer','GTM-KX76XF8R');</script>
+<!-- End Google Tag Manager -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>npm y el ecosistema · JavaScript · JavaScript</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="El lenguaje JavaScript por dentro: su historia, tipos y coerción, closures y this, prototipos, el estilo funcional, el event loop, la asincronía, los módulos, npm y Node, con código que corre en la página.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400;1,8..60,600&display=swap">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<!-- Google Tag Manager (noscript) -->
+<noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-KX76XF8R"
+height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
+<!-- End Google Tag Manager (noscript) -->
+<div class="wrap" data-page="npm">
+<header class="topbar"><a class="brand" href="index.html">Java<b>Script</b></a><span class="eyebrow">Curso visual e interactivo · Desarrollo de software</span><a class="al-sitio" href="https://aaramirez.github.io/">← Todos los cursos</a></header>
+<div class="layout">
+<nav class="toc" id="toc" aria-label="Ruta de aprendizaje"></nav>
+<main>
+<header class="page-head"><span class="num">CAPÍTULO 09 DE 10</span><h1>npm y el ecosistema de paquetes</h1><p class="lede">Tienda Amparo ya procesa sus pedidos con código propio, pero tarde o temprano alguien dice «para eso hay un paquete», y una línea en un archivo hace llegar código de decenas de desconocidos. Este capítulo explica qué es npm, qué dice el package.json, por qué los números de versión tienen forma de rango y qué hace el archivo de bloqueo, cómo se arma el árbol de dependencias dentro de node_modules, en qué se distinguen pnpm y Yarn y cómo la cadena de suministro se volvió un riesgo real. Termina con una lista corta para decidir si un paquete merece entrar.</p></header>
+<section><h2>npm, el registro de paquetes más grande del mundo</h2><div class="prose"><p>La caja de Tienda Amparo ya imprime el ticket de cada pedido, pero las columnas salen torcidas: los importes de distinto largo no se alinean. Alguien le sugiere a Amparo «instala <code>left-pad</code>, que rellena un texto a la izquierda hasta que mida lo que pides». Con una línea de la terminal el código ajeno llega al proyecto y funciona. Este capítulo trata de lo que pasa entre esa línea y el resultado, porque ahí está casi todo lo bueno y casi todo lo peligroso de JavaScript hoy.</p></div><div class="analogia"><b>Imagínalo así</b><p>Piensa en un mayorista de piezas. En lugar de fabricar cada tornillo, haces un pedido por catálogo y llega una caja. Pero cada pieza viene con su propia lista de piezas que a su vez vienen de otros proveedores, y tú solo conoces al primero. El catálogo es el registro; el pedido, el <code>package.json</code>; y las cajas dentro de las cajas, el árbol de dependencias que ocupa el resto del capítulo.</p></div><div class="prose"><p><b>npm</b> (<i>Node Package Manager</i>, gestor de paquetes de Node) son tres cosas con el mismo nombre. Es un <b>registro</b> (<i>registry</i>): un servidor público, <code>registry.npmjs.org</code>, donde cualquiera publica <b>paquetes</b> (<i>packages</i>), carpetas de código con un nombre único. Es un <b>programa de línea de comandos</b>, <code>npm</code>, que viene incluido con Node y que descarga, instala y publica paquetes. Y fue una empresa, npm, Inc., que GitHub (de Microsoft) compró y <a href="https://github.blog/2020-03-16-npm-is-joining-github/" target="_blank" rel="noopener">anunció el 16 de marzo de 2020</a>; hoy el registro lo opera GitHub. Nació en 2010, un año después de Node, porque un entorno que corría JavaScript fuera del navegador necesitaba una manera de repartir bibliotecas, como <code>pip</code> y PyPI lo son para Python.</p><p>Cuántos paquetes hay no tiene una respuesta oficial: npm no publica una cifra oficial. El endpoint de replicación del registro (<code>replicate.npmjs.com/registry/</code>) informaba unos 4,7 millones de documentos el 11 de diciembre de 2026, y lo que cuente como paquete depende de cómo se traten los abandonados y los retirados. Lo importante es la escala: casi cualquier cosa que se te ocurra ya tiene un paquete, y casi cualquier paquete tiene a su vez dependencias.</p><p>Un paquete se identifica por su nombre (<code>express</code>) y, si lo publica una organización, por un <b>alcance</b> (<i>scope</i>) con arroba: <code>@eslint-community/eslint-utils</code>. Dentro del registro, cada paquete tiene muchas <b>versiones</b> publicadas e inmutables: una vez que <code>chalk@5.4.0</code> existe, su contenido no cambia. Lo que sí se puede es publicar una versión nueva o retirar una (más en la sección sobre cadena de suministro).</p></div><figure class="fig fig-flujo" id="09-diagrama-1"><div class="lienzo"><svg viewBox="0 0 900 430" style="min-width:760px" role="img" aria-label="Lo que hace npm install, en cinco pasos. Arriba, de izquierda a derecha: el archivo package.json con la dependencia chalk en el rango ^5.4.0; el programa npm; y el registro registry.npmjs.org. Paso 1: npm lee las dependencias de package.json. Paso 2: npm le pregunta al registro qué versiones de chalk existen. Paso 3: el registro devuelve la lista de versiones y el paquete comprimido con su hash. Abajo: paso 4, npm anota en package-lock.json la versión exacta que eligió, 5.6.2, con su hash; paso 5, npm descomprime el código en la carpeta node_modules. Una nota dice que con package-lock.json el paso 2 se salta y npm instala la versión anotada.">
+<defs>
+<marker id="f09d1-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="fl-muted"/></marker>
+</defs>
+<rect x="20" y="40" width="210" height="100" rx="10" class="c-red"/>
+<text x="125" y="68" class="t t-b t-mono k-red" text-anchor="middle">package.json</text>
+<text x="125" y="90" class="t t-s t-m" text-anchor="middle">lo que tu proyecto pide</text>
+<text x="125" y="116" class="t t-s t-mono" text-anchor="middle">"chalk": "^5.4.0"</text>
+<rect x="345" y="40" width="210" height="100" rx="10" class="d-sis"/>
+<text x="450" y="68" class="t t-b t-mono k-sis" text-anchor="middle">npm</text>
+<text x="450" y="90" class="t t-s t-m" text-anchor="middle">el programa que decide</text>
+<text x="450" y="116" class="t t-s t-mono" text-anchor="middle">npm install</text>
+<rect x="670" y="40" width="210" height="100" rx="10" class="d-inet"/>
+<text x="775" y="68" class="t t-b k-inet" text-anchor="middle">el registro</text>
+<text x="775" y="90" class="t t-s t-m" text-anchor="middle">el servidor público de paquetes</text>
+<text x="775" y="116" class="t t-s t-mono" text-anchor="middle">registry.npmjs.org</text>
+<path d="M230 90H341" class="ln" marker-end="url(#f09d1-a)"/>
+<text x="236" y="76" class="t t-s t-b">① lee lo que</text>
+<text x="236" y="112" class="t t-s t-b">pide el proyecto</text>
+<path d="M555 66H666" class="ln" marker-end="url(#f09d1-a)"/>
+<text x="560" y="55" class="t t-s t-b">② ¿qué versiones</text>
+<text x="560" y="82" class="t t-s t-b">de chalk hay?</text>
+<path d="M666 120H555" class="ln" marker-end="url(#f09d1-a)"/>
+<text x="560" y="136" class="t t-s t-b">③ lista + paquete + hash</text>
+<path d="M395 140V222H125V266" class="ln" marker-end="url(#f09d1-a)"/>
+<text x="140" y="190" class="t t-s t-b">④ anota la versión exacta</text>
+<text x="140" y="206" class="t t-s t-m">la mayor que entra en ^5.4.0</text>
+<path d="M450 140V266" class="ln" marker-end="url(#f09d1-a)"/>
+<text x="462" y="205" class="t t-s t-b">⑤ descomprime el código</text>
+<rect x="20" y="270" width="210" height="100" rx="10" class="c-tra"/>
+<text x="125" y="298" class="t t-b t-mono k-tra" text-anchor="middle">package-lock.json</text>
+<text x="125" y="320" class="t t-s t-mono" text-anchor="middle">chalk 5.6.2</text>
+<text x="125" y="340" class="t t-s t-mono t-m" text-anchor="middle">integrity: sha512-…</text>
+<rect x="345" y="270" width="210" height="100" rx="10" class="c-enl"/>
+<text x="450" y="298" class="t t-b t-mono k-enl" text-anchor="middle">node_modules/</text>
+<text x="450" y="320" class="t t-s t-mono" text-anchor="middle">chalk/</text>
+<text x="450" y="340" class="t t-s t-m" text-anchor="middle">el código que importas</text>
+<rect x="640" y="270" width="240" height="100" rx="10" class="caja"/>
+<text x="760" y="296" class="t t-s t-b" text-anchor="middle">La próxima vez, con el lock</text>
+<text x="760" y="316" class="t t-s" text-anchor="middle">npm se salta el paso ②:</text>
+<text x="760" y="334" class="t t-s" text-anchor="middle">instala la 5.6.2 anotada,</text>
+<text x="760" y="352" class="t t-s" text-anchor="middle">aunque salga otra más nueva.</text>
+<text x="20" y="408" class="t t-s t-m">Los tres archivos y carpetas de abajo son lo que npm deja en tu proyecto; el lock se guarda en git, node_modules no.</text>
+</svg></div><figcaption><b>Lo que hace <code>npm install</code>, en cinco pasos.</b> Arriba, de izquierda a derecha: el <code>package.json</code> del proyecto con la dependencia <code>chalk</code> en el rango <code>^5.4.0</code>, el programa <code>npm</code> y el registro. El paso 1 es que npm lee lo que pide el proyecto; el 2, que le pregunta al registro qué versiones de <code>chalk</code> existen; el 3, que el registro devuelve la lista y el paquete comprimido con su hash. Abajo: en el paso 4 npm anota en <code>package-lock.json</code> la versión exacta que eligió (5.6.2) y en el 5 descomprime el código en <code>node_modules/</code>. Una nota dice que, con un archivo de bloqueo existente, el paso 2 se salta.</figcaption></figure><div class="practica"><div class="practica-title"><span class="tag">En la terminal</span><h3>Pregúntale al registro sin instalar nada</h3></div><p>Vas a leer datos de paquetes reales con <code>npm view</code>, que solo consulta el registro: no instala ni cambia nada en tu computadora. Necesitas Node con npm (el <a href="https://aaramirez.github.io/javascript/01-historia.html" target="_blank" rel="noopener">capítulo 1</a> explica cómo instalarlo). Puedes correrlos desde cualquier carpeta.</p><div class="cmds"><div class="cmd-panel" data-so="win mac linux"><div class="cmd-l"><code>npm view express version</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>npm view express dependencies</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>npm view left-pad deprecated</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>npm view chalk dist-tags</code><button type="button" class="copiar">Copiar</button></div></div></div><ol class="steps"><li><span>Cuenta los nombres de paquete que imprime <code>npm view express dependencies</code> (una por línea, sin contar las llaves): son las dependencias directas de <code>express</code>.</span></li><li><span>Lee el mensaje de <code>left-pad</code>: dice con qué se reemplaza hoy.</span></li><li><span>En <code>dist-tags</code> (las etiquetas que apuntan a una versión concreta), mira la etiqueta <code>latest</code>: es la versión que se instala si no pides otra.</span></li></ol><p><b>Qué observar:</b> las cifras cambian con el tiempo, pero la forma se mantiene. Al 11 de diciembre de 2026, <code>express</code> está en la versión 5.3.0 y pide 28 dependencias directas; <code>left-pad</code> sigue en el registro (1.3.0) con el aviso «use String.prototype.padStart()», porque el lenguaje ya trae lo que el paquete hacía; y <code>chalk</code> tiene <code>latest</code> en la 6.0.1 y una etiqueta <code>next</code>, que apunta a una versión de prueba (3.0.0-beta.2), de las que <code>latest</code> nunca elige.</p></div></section>
+<section><h2><code>package.json</code>: dependencias, scripts y campos importantes</h2><div class="prose"><p>El <b><code>package.json</code></b> es el documento de identidad de un proyecto: un archivo JSON (el formato que viste en el <a href="https://aaramirez.github.io/javascript/04-objetos-y-prototipos.html" target="_blank" rel="noopener">capítulo 4</a>) en la raíz de la carpeta. Lo crea <code>npm init</code>, y <code>npm init -y</code> lo crea con los valores por defecto sin preguntar. El de <code>tienda-js</code>, el proyecto de este curso, es corto, y sus campos se agrupan en tres tipos de pregunta: quién eres, cómo se corre y qué necesitas.</p><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">{</span>
+<span class="ln">  "name": "tienda-js",</span>
+<span class="ln">  "version": "1.0.0",</span>
+<span class="ln">  "private": true,</span>
+<span class="ln">  "type": "module",</span>
+<span class="ln">  "engines": { "node": "&gt;=22" },</span>
+<span class="ln">  "scripts": { "test": "node --test \"tests/*.test.mjs\"" }</span>
+<span class="ln">}</span></code></pre><button type="button" class="copiar copiar-todo">Copiar</button></div><p><b>Identidad.</b> <code>name</code> y <code>version</code> son los que tendría el paquete en el registro. <code>private: true</code> hace que <code>npm publish</code> se niegue a publicarlo: la protección contra el accidente de regalar el código de la tienda. <b>Cómo se corre.</b> <code>type</code> dice qué sistema de módulos usan los archivos <code>.js</code> del proyecto (<code>"module"</code> para ES Modules, los módulos estándar de ECMAScript; el <a href="https://aaramirez.github.io/javascript/08-modulos.html" target="_blank" rel="noopener">capítulo 8</a> explica la diferencia con CommonJS); <code>engines</code> avisa qué versión de Node se espera; y <code>scripts</code> define atajos que se corren con <code>npm run</code>. El nombre <code>test</code> es especial: <code>npm test</code> lo corre sin el <code>run</code>, y lo mismo pasa con <code>start</code>. <b>Qué necesitas.</b> Aquí van <code>dependencies</code> (lo que el programa usa al ejecutarse) y <code>devDependencies</code> (lo que solo hace falta al desarrollar: un verificador de estilo, las pruebas). Si <code>tienda-js</code> usara <code>chalk</code> para colorear la salida de la terminal y <code>eslint</code> (un <i>linter</i>: programa que revisa el código en busca de errores y descuidos de estilo), agregaría:</p><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">"dependencies": { "chalk": "^5.4.0" },</span>
+<span class="ln">"devDependencies": { "eslint": "^10.16.0" }</span></code></pre><button type="button" class="copiar copiar-todo">Copiar</button></div><p>Cada valor no es una versión sino un <b>rango</b> (<i>range</i>), y lo que significa <code>^</code> es el tema de la sección siguiente. Otro campo importa a quien publica una biblioteca: <b><code>exports</code></b> declara los <b>puntos de entrada</b> del paquete, es decir, qué archivos puede importar quien lo usa y con qué nombre (<code>import "paquete"</code> o <code>import "paquete/utilidad"</code>); lo que no está en la lista queda fuera de alcance. Con <b>condiciones</b> (<code>"import"</code>, <code>"require"</code>, <code>"default"</code>) apunta a un archivo distinto según cómo se cargue el paquete, y así uno solo puede publicarse en ES Modules y en CommonJS a la vez (publicación dual; los dos sistemas están en el <a href="https://aaramirez.github.io/javascript/08-modulos.html" target="_blank" rel="noopener">capítulo 8</a>). Hay otros dos tipos de dependencia que conviene reconocer: <code>peerDependencies</code>, con las que un complemento avisa «necesito que tú ya tengas este paquete» (un complemento de ESLint le pide ESLint al proyecto), y <code>optionalDependencies</code>, que pueden fallar al instalarse sin que la instalación se detenga.</p></div><figure class="fig fig-esquema" id="09-diagrama-2"><div class="lienzo"><svg viewBox="0 0 900 380" style="min-width:760px" role="img" aria-label="Anatomía de un package.json con tres grupos de campos. Identidad: name, version y private. Cómo se corre: type, engines y scripts. Qué necesita: dependencies, con chalk en el rango ^5.4.0, y devDependencies, con eslint en el rango ^10.16.0. Una nota aclara que el package.json de tienda-js de verdad solo tiene los dos primeros grupos y ninguna dependencia.">
+<rect x="20" y="20" width="470" height="296" rx="10" class="caja"/>
+<text x="38" y="52" class="t t-mono t-s">{</text>
+<rect x="28" y="64" width="454" height="66" rx="6" class="c-red"/>
+<text x="46" y="86" class="t t-mono t-s">"name": "tienda-js",</text>
+<text x="46" y="106" class="t t-mono t-s">"version": "1.0.0",</text>
+<text x="46" y="126" class="t t-mono t-s">"private": true,</text>
+<rect x="28" y="138" width="454" height="66" rx="6" class="c-tra"/>
+<text x="46" y="160" class="t t-mono t-s">"type": "module",</text>
+<text x="46" y="180" class="t t-mono t-s">"engines": { "node": "&gt;=22" },</text>
+<text x="46" y="200" class="t t-mono t-s">"scripts": { "test": "node --test" },</text>
+<rect x="28" y="212" width="454" height="46" rx="6" class="c-enl"/>
+<text x="46" y="234" class="t t-mono t-s">"dependencies": { "chalk": "^5.4.0" },</text>
+<text x="46" y="254" class="t t-mono t-s">"devDependencies": { "eslint": "^10.16.0" }</text>
+<text x="38" y="284" class="t t-mono t-s">}</text>
+<text x="38" y="306" class="t t-s t-m">(las dos últimas líneas son un ejemplo: tienda-js no las tiene)</text>
+<path d="M486 97H536" class="ln s-red" style="stroke-width:2"/>
+<text x="548" y="78" class="t t-b k-red">Identidad</text>
+<text x="548" y="98" class="t t-s">name es el nombre en el registro, version la</text>
+<text x="548" y="114" class="t t-s">que publicas, private evita publicar por error.</text>
+<path d="M486 171H536" class="ln s-tra" style="stroke-width:2"/>
+<text x="548" y="152" class="t t-b k-tra">Cómo se corre</text>
+<text x="548" y="172" class="t t-s">type elige el sistema de módulos, engines la</text>
+<text x="548" y="188" class="t t-s">versión de Node, scripts los atajos de npm run.</text>
+<path d="M486 235H536" class="ln s-enl" style="stroke-width:2"/>
+<text x="548" y="226" class="t t-b k-enl">Qué necesita</text>
+<text x="548" y="246" class="t t-s">dependencies: lo que el programa usa al correr.</text>
+<text x="548" y="262" class="t t-s">devDependencies: lo que solo usas al desarrollar.</text>
+<text x="548" y="278" class="t t-s t-m">Cada valor es un rango de versiones.</text>
+<text x="20" y="350" class="t t-s t-m">El package.json de verdad de tienda-js tiene solo los dos primeros grupos: no depende de ningún paquete.</text>
+</svg></div><figcaption><b>Anatomía de un <code>package.json</code>.</b> A la izquierda, el archivo con sus líneas agrupadas en tres bandas de color. En rojo, la identidad: <code>name</code>, <code>version</code> y <code>private</code>. En violeta, cómo se corre: <code>type</code>, <code>engines</code> y <code>scripts</code>. En verde, lo que necesita: <code>dependencies</code> (con <code>chalk</code> en <code>^5.4.0</code>) y <code>devDependencies</code> (con <code>eslint</code> en <code>^10.16.0</code>). A la derecha, qué dice cada grupo. Una nota aclara que el <code>package.json</code> de verdad de <code>tienda-js</code> tiene solo los dos primeros grupos: no depende de ningún paquete.</figcaption></figure><div class="prose"><p>Una advertencia sobre los <b>scripts de ciclo de vida</b> (<i>lifecycle scripts</i>): <code>preinstall</code>, <code>install</code> y <code>postinstall</code>, entre otros, se ejecutan <b>automáticamente</b> cuando alguien instala el paquete, sin que escriba nada más. Sirven para compilar partes nativas, y por eso mismo son una puerta de entrada para código malicioso; la sección sobre cadena de suministro vuelve a ellos.</p></div></section>
+<section><h2>Versiones: <code>^</code>, <code>~</code> y el archivo de bloqueo (SemVer a fondo está en DevOps)</h2><div class="prose"><p>Un paquete cambia con el tiempo, y quien lo usa necesita saber si una versión nueva le va a romper el código. La convención que el ecosistema adoptó se llama <b>versionado semántico</b> (<i>semantic versioning</i>, o <b>SemVer</b>): la versión son tres números, <code>MAYOR.MENOR.PARCHE</code> (<code>5.6.2</code>). El <b>parche</b> sube cuando se corrige un error sin cambiar lo que el paquete hace. El <b>menor</b>, cuando se suma algo nuevo sin romper lo anterior. El <b>mayor</b>, cuando algo deja de ser compatible y puede romper tu código. Las reglas completas, con las etiquetas de prelanzamiento y cómo se relaciona con los mensajes de commit, están en <a href="https://aaramirez.github.io/devops/02-git.html" target="_blank" rel="noopener">DevOps, «Git»</a>; aquí basta con lo que npm hace con ellas.</p><p>Lo que npm escribe en tu <code>package.json</code> no es una versión sino un <b>rango</b>, y por defecto pone un acento circunflejo delante. Los operadores que vas a ver todo el tiempo:</p><div class="tbl"><table><thead><tr><th>Se escribe</th><th>Significa</th><th>Acepta (con las versiones reales de <code>chalk</code>)</th></tr></thead><tbody><tr><td><code>5.4.0</code></td><td>exactamente esa</td><td>solo la 5.4.0</td></tr><tr><td><code>~5.4.0</code></td><td>parches: <code>&gt;=5.4.0 &lt;5.5.0</code></td><td>la 5.4.0 y la 5.4.1</td></tr><tr><td><code>^5.4.0</code></td><td>sin cambiar de mayor: <code>&gt;=5.4.0 &lt;6.0.0</code></td><td>de la 5.4.0 a la 5.6.2; la 6.0.0 queda fuera</td></tr><tr><td><code>5.x</code></td><td>cualquier menor y parche de la 5</td><td>de la 5.0.0 a la 5.6.2</td></tr><tr><td><code>&gt;=5.0.0 &lt;6.0.0</code></td><td>un intervalo explícito</td><td>lo mismo que <code>5.x</code></td></tr><tr><td><code>*</code></td><td>cualquiera</td><td>todas las que no son de prueba</td></tr></tbody></table></div><p>El caso especial es el cero. En SemVer, mientras el mayor es 0 el paquete se considera en desarrollo y «cualquier cosa puede cambiar»; por eso <code>^0.4.0</code> es más estricto que <code>^5.4.0</code>: solo acepta <code>0.4.x</code>. Y las versiones de prelanzamiento (<code>3.0.0-beta.1</code>) no entran en un rango que no las menciona: <code>^3.0.0</code> nunca instala la beta de la 3. Por eso <code>latest</code> jamás apunta a una beta.</p></div><figure class="fig fig-comparacion" id="09-diagrama-3"><div class="lienzo"><svg viewBox="0 0 900 430" style="min-width:760px" role="img" aria-label="Qué versiones acepta cada rango, con las versiones reales de chalk. Arriba, el número 5.6.2 dividido en MAYOR, MENOR y PARCHE: el mayor cambia cuando algo deja de ser compatible, el menor cuando se suma algo compatible, el parche cuando se corrige un error. Abajo, una regla con once versiones: 4.1.2, 5.0.0, 5.2.0, 5.3.0, 5.4.0, 5.4.1, 5.5.0, 5.6.0, 5.6.2, 6.0.0 y 6.0.1. Cuatro filas con barras: la versión exacta 5.4.0 solo acepta 5.4.0; el rango ~5.4.0 acepta 5.4.0 y 5.4.1; el rango ^5.4.0 acepta de 5.4.0 a 5.6.2 y deja fuera 6.0.0; el rango >=5.0.0 acepta de 5.0.0 en adelante, incluida la 6. Una nota debajo dice que con package-lock.json, aunque ^5.4.0 ya acepte la 5.6.2, npm conserva la 5.4.1 que tenía anotada.">
+<defs>
+<marker id="f09d3-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="fl-muted"/></marker>
+</defs>
+<text x="20" y="40" class="t-mono" style="font-size:40px;fill:var(--ink);font-family:var(--f-mono)">5.6.2</text>
+<rect x="20" y="52" width="26" height="4" rx="2" class="c-apl"/>
+<rect x="56" y="52" width="26" height="4" rx="2" class="c-tra"/>
+<rect x="92" y="52" width="26" height="4" rx="2" class="c-enl"/>
+<text x="175" y="30" class="t t-s"><tspan class="k-apl" font-weight="700">MAYOR</tspan> cambia cuando algo deja de ser compatible: puede romper tu código.</text>
+<text x="175" y="48" class="t t-s"><tspan class="k-tra" font-weight="700">MENOR</tspan> cambia cuando se suma algo nuevo sin romper lo anterior.</text>
+<text x="175" y="66" class="t t-s"><tspan class="k-enl" font-weight="700">PARCHE</tspan> cambia cuando se corrige un error sin cambiar lo que hace.</text>
+<path d="M150 118H880" class="ln"/>
+<g class="t t-s t-mono" text-anchor="middle">
+<text x="170" y="106">4.1.2</text><text x="240" y="106">5.0.0</text><text x="310" y="106">5.2.0</text><text x="380" y="106">5.3.0</text><text x="450" y="106">5.4.0</text><text x="520" y="106">5.4.1</text><text x="590" y="106">5.5.0</text><text x="660" y="106">5.6.0</text><text x="730" y="106">5.6.2</text><text x="800" y="106">6.0.0</text><text x="870" y="106">6.0.1</text>
+</g>
+<g class="ln"><path d="M170 112V124M240 112V124M310 112V124M380 112V124M450 112V124M520 112V124M590 112V124M660 112V124M730 112V124M800 112V124M870 112V124"/></g>
+<path d="M765 130V400" class="ln ln-d s-apl"/>
+<text x="757" y="402" text-anchor="end" class="t t-xs k-apl">NUEVA VERSIÓN MAYOR</text>
+<text x="20" y="162" class="t t-mono t-b">5.4.0</text><text x="20" y="178" class="t t-s t-m">exacta</text>
+<rect x="436" y="150" width="28" height="22" rx="11" class="c-red"/>
+<text x="20" y="226" class="t t-mono t-b">~5.4.0</text><text x="20" y="242" class="t t-s t-m">solo parches</text>
+<rect x="436" y="214" width="98" height="22" rx="11" class="c-tra"/>
+<text x="20" y="290" class="t t-mono t-b">^5.4.0</text><text x="20" y="306" class="t t-s t-m">sin romper (el de npm)</text>
+<rect x="436" y="278" width="308" height="22" rx="11" class="c-enl"/>
+<text x="20" y="354" class="t t-mono t-b">&gt;=5.0.0</text><text x="20" y="370" class="t t-s t-m">sin tope</text>
+<rect x="226" y="342" width="658" height="22" rx="11" class="c-fis"/>
+<text x="460" y="172" class="t t-s t-m" transform="translate(30 -4)">solo esa</text>
+<text x="548" y="230" class="t t-s t-m">5.4.0 y 5.4.1</text>
+<text x="450" y="322" class="t t-s t-m" transform="translate(0 0)">de 5.4.0 a 5.6.2: la 6.0.0 queda fuera</text>
+<text x="440" y="384" class="t t-s t-m" transform="translate(0 0)">entra hasta la 6: puede romper</text>
+<text x="20" y="418" class="t t-s"><tspan font-weight="700">Con package-lock.json</tspan> que anotó 5.4.1, npm conserva la 5.4.1 aunque ^5.4.0 ya acepte la 5.6.2: el rango dice qué se permite; el lock, qué se instaló.</text>
+</svg></div><figcaption><b>Qué versiones acepta cada rango, con versiones reales de <code>chalk</code>.</b> Arriba, el número <code>5.6.2</code> partido en mayor, menor y parche, con lo que significa que cada uno suba. Abajo, una regla con once versiones publicadas, de la 4.1.2 a la 6.0.1, y cuatro barras: <code>5.4.0</code> cubre una sola; <code>~5.4.0</code>, la 5.4.0 y la 5.4.1; <code>^5.4.0</code>, desde la 5.4.0 hasta la 5.6.2, y se detiene antes de la 6.0.0; <code>&gt;=5.0.0</code>, de la 5.0.0 en adelante, la 6 incluida. Una línea punteada marca el salto de versión mayor. La nota final recuerda que un rango dice qué se permite, y el archivo de bloqueo, qué se instaló.</figcaption></figure><div class="lab" id="09-lab-2"><div class="lab-title"><span class="tag">Laboratorio</span><h3>Rango de versiones: escribe un rango y mira qué versiones publicadas acepta</h3></div><p class="hint">Escribe un rango o elige uno de los ejemplos. El laboratorio dibuja las 45 versiones reales de <code>chalk</code> agrupadas por número mayor, rellena las que entran en el rango y marca la más alta, que es la que instalaría npm. También muestra cómo traduce npm el rango a comparaciones. Prueba <code>^0.4.0</code>, <code>^3.0.0</code> frente a <code>^3.0.0-beta.1</code>, y <code>^4.0.0 || ^6.0.0</code>.</p><style>
+[id="09-lab-2"] .j92-rot{font:600 .74rem var(--f-display);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+[id="09-lab-2"] .j92-btns button{font-family:var(--f-mono);font-size:.8rem}
+[id="09-lab-2"] .j92-campo{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+[id="09-lab-2"] .j92-campo input{flex:1 1 220px;min-width:0;font:500 1rem var(--f-mono);padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)}
+[id="09-lab-2"] .j92-campo input[aria-invalid="true"]{border-color:var(--warm)}
+[id="09-lab-2"] .j92-desazucar{font:400 .82rem/1.5 var(--f-mono);color:var(--muted);overflow-wrap:anywhere}
+[id="09-lab-2"] .j92-desazucar b{color:var(--ink)}
+[id="09-lab-2"] .j92-svg{width:100%;max-width:640px;display:block;height:auto;font-family:var(--f-mono)}
+[id="09-lab-2"] .j92-svg text{font-size:10px;fill:var(--muted)}
+[id="09-lab-2"] .j92-svg .j92-col{font:700 11px var(--f-display);fill:var(--ink)}
+[id="09-lab-2"] .j92-svg .j92-si text{fill:var(--ink);font-weight:700}
+[id="09-lab-2"] .j92-svg .j92-nuevo text{fill:var(--card);font-weight:700}
+[id="09-lab-2"] .j92-leyenda{display:flex;flex-wrap:wrap;gap:6px 14px;font:500 .78rem var(--f-display);color:var(--muted)}
+[id="09-lab-2"] .j92-leyenda i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+[id="09-lab-2"] code,[id="09-lab-2"] button,[id="09-lab-2"] input,[id="09-lab-2"] .j92-desazucar{font-variant-ligatures:none!important}
+</style>
+<p class="hint">Las 45 versiones son las que publicó el paquete <code>chalk</code> según <code>npm view chalk versions</code> el 11 de diciembre de 2026. El comparador es una versión mínima de las reglas de rangos de npm; el real es el paquete <code>semver</code>, que es el que usa npm.</p>
+<div style="display:grid;gap:6px">
+  <span class="j92-rot">1. Escribe un rango o elige uno</span>
+  <div class="j92-campo"><input type="text" id="j92-rango" value="^5.4.0" spellcheck="false" autocomplete="off" aria-label="Rango de versiones" maxlength="60"></div>
+  <div class="btns j92-btns" id="j92-ejemplos" role="group" aria-label="Rangos de ejemplo"></div>
+</div>
+<div class="j92-desazucar" id="j92-desazucar"></div>
+<svg class="j92-svg" id="j92-svg" viewBox="0 0 640 262" role="img" aria-label="Las 45 versiones publicadas de chalk agrupadas por número mayor; las que el rango acepta aparecen rellenas y la más alta, que es la que instalaría npm, con borde grueso"></svg>
+<div class="j92-leyenda" aria-hidden="true"><span><i style="background:var(--accent)"></i>la que instalaría npm</span><span><i style="background:var(--accent-soft);border:1px solid var(--accent)"></i>entra en el rango</span><span><i style="background:var(--card);border:1px solid var(--line)"></i>no entra</span></div>
+<div class="readout" id="j92-out" aria-live="polite"><span></span></div></div><div class="prose"><p>Un rango resuelve un problema y crea otro. Resuelve que no tengas que editar el archivo cada vez que sale un parche. Pero el resultado de <code>npm install</code> ya no depende solo de tu proyecto sino del día en que lo corres: hoy <code>^5.4.0</code> instala la 5.6.2, y en seis meses podría instalar otra. Dos compañeras de trabajo que instalan con una semana de diferencia terminan con árboles distintos, y el error «en mi máquina funciona» tiene una causa que nadie escribió en ningún lado.</p><p>El <b>archivo de bloqueo</b> (<i>lockfile</i>), <code>package-lock.json</code>, lo resuelve. Al instalar, npm anota ahí, para <b>cada</b> paquete del árbol y no solo para los directos, la versión exacta, la dirección de donde la bajó y un <b>hash de integridad</b> (<code>sha512-…</code>), una huella del contenido que npm verifica al descargar. Mientras el archivo exista y concuerde con el <code>package.json</code>, <code>npm install</code> instala lo anotado y no vuelve a preguntar por versiones nuevas. Y <code>npm ci</code> (<i>clean install</i>, instalación limpia) es la versión estricta pensada para servidores y pruebas automáticas: borra <code>node_modules</code>, instala exactamente lo del archivo de bloqueo y se detiene con un error si el <code>package.json</code> y el archivo no concuerdan. La regla práctica: en una <b>aplicación</b>, el archivo de bloqueo se guarda en git; en una <b>biblioteca</b> que otros instalarán, no se publica (cada usuario resuelve con sus propios rangos).</p><p>Si vienes de Python, el equivalente es la pareja <code>requirements.txt</code> con rangos y el mismo archivo con <code>==</code> fijado (o el <code>poetry.lock</code>): npm lo hace automático.</p></div><div class="practica"><div class="practica-title"><span class="tag">En la terminal</span><h3>Prueba los rangos con el comparador del proyecto</h3></div><p>Vas a correr <code>rangos.mjs</code>, el comparador mínimo de <code>tienda-js</code>, sobre la lista de versiones que publicó <code>chalk</code>. No instala nada. Necesitas el proyecto <code>tienda-js</code> (se descarga de <a href="https://aaramirez.github.io/javascript/tienda-js.zip" target="_blank" rel="noopener">tienda-js.zip</a>) y Node 22 o más nuevo. Desde la raíz del proyecto:</p><div class="cmds"><div class="cmd-panel" data-so="win mac linux"><div class="cmd-l"><code>node cap09-npm/rangos.mjs "^5.4.0"</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>node cap09-npm/rangos.mjs "~5.4.0"</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>node cap09-npm/rangos.mjs "^0.4.0"</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>node cap09-npm/rangos.mjs "^3.0.0"</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>node cap09-npm/rangos.mjs "^1.2.3" 1.2.9 1.3.0-beta.1 2.0.0</code><button type="button" class="copiar">Copiar</button></div></div></div><ol class="steps"><li><span>Con <code>^5.4.0</code>, mira cuántas versiones entran y cuál es la que instalaría npm.</span></li><li><span>Compara con <code>~5.4.0</code>: ¿cuántas entran ahora?</span></li><li><span>En <code>^3.0.0</code>, busca las dos versiones <code>3.0.0-beta</code> en la lista.</span></li><li><span>En el último comando le diste tus propias versiones: ¿entra la <code>1.3.0-beta.1</code>?</span></li></ol><p><b>Qué observar:</b> <code>^5.4.0</code> acepta cinco versiones y elige la 5.6.2, mientras que <code>~5.4.0</code> solo dos. <code>^0.4.0</code> acepta una sola, la 0.4.0, porque en 0.x el candado se cierra. Con <code>^3.0.0</code> las betas no entran aunque sean «de la 3», y con <code>^1.2.3</code> tampoco entra <code>1.3.0-beta.1</code>. El archivo <code>semver-mini.mjs</code> es un comparador mínimo de las reglas de rangos de npm, en poco más de cien líneas; el real es el paquete <code>semver</code>.</p></div></section>
+<section><h2>El árbol de dependencias y <code>node_modules</code></h2><div class="prose"><p>Cuando pides un paquete, él pide los suyos, y estos los suyos. Lo que se forma es un <b>árbol de dependencias</b> (<i>dependency tree</i>). Las que declaras tú en <code>package.json</code> son las <b>dependencias directas</b>; todo lo que llega porque otro paquete lo pide son las <b>dependencias transitivas</b> (<i>transitive dependencies</i>). Para llegar a una de ellas no escribiste nada, y sin embargo su código corre en tu programa.</p><p>El tamaño del árbol sorprende, y varía mucho. Medido el 11 de diciembre de 2026 instalando cada paquete solo en una carpeta vacía: <code>left-pad</code> y <code>chalk</code>, que no dependen de nada, traen <b>1</b> paquete; <code>axios</code>, que declara 3 dependencias directas, trae <b>26</b>; <code>express</code>, con 28 directas, <b>65</b>; y <code>eslint</code>, con 30, <b>78</b>. El laboratorio de abajo te deja recorrer cada uno.</p></div><div class="lab" id="09-lab-1"><div class="lab-title"><span class="tag">Laboratorio</span><h3>Explora el árbol de dependencias de un proyecto: instala un paquete y mira cuántos llegan con él</h3></div><p class="hint">Elige uno de cinco paquetes (los árboles salen de instalaciones reales) y mueve el control de nivel: el laboratorio dibuja cuántos paquetes aparecen por primera vez en cada nivel y lista el árbol. Haz clic en cualquier nombre para marcar todas sus apariciones y ver quién lo pide. Compara <code>chalk</code> (cero dependencias) con <code>express</code> y fíjate en cuántos pedidos entre paquetes hay para tan pocos paquetes distintos.</p><style>
+[id="09-lab-1"] .j91-rot{font:600 .74rem var(--f-display);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+[id="09-lab-1"] .j91-btns button{font-family:var(--f-mono);font-size:.8rem}
+[id="09-lab-1"] .j91-datos{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr));gap:8px}
+[id="09-lab-1"] .j91-dato{border:1px solid var(--line);border-radius:10px;background:var(--card);padding:8px 10px;display:grid;gap:2px;min-width:0}
+[id="09-lab-1"] .j91-dato b{font:700 1.35rem var(--f-display);color:var(--accent);font-variant-numeric:tabular-nums}
+[id="09-lab-1"] .j91-dato span{font:500 .74rem var(--f-display);color:var(--muted)}
+[id="09-lab-1"] .j91-dato.j91-alto b{color:var(--warm)}
+[id="09-lab-1"] .j91-grafica{width:100%;max-width:640px;display:block;height:auto;font-family:var(--f-display)}
+[id="09-lab-1"] .j91-grafica text{fill:var(--muted);font-size:11px}
+[id="09-lab-1"] .j91-grafica .j91-num{fill:var(--ink);font-weight:700;font-family:var(--f-mono)}
+[id="09-lab-1"] .j91-arbol{max-height:300px;overflow:auto;border:1px solid var(--line);border-radius:8px;background:var(--card);padding:6px 4px;font:400 .8rem/1.5 var(--f-mono)}
+[id="09-lab-1"] .j91-fila{display:flex;align-items:baseline;gap:6px;white-space:nowrap}
+[id="09-lab-1"] .j91-fila button{font:500 .8rem var(--f-mono);padding:0 5px;border:1px solid transparent;border-radius:5px;background:transparent;color:var(--ink);cursor:pointer;text-align:left}
+[id="09-lab-1"] .j91-fila button:hover{border-color:var(--line)}
+[id="09-lab-1"] .j91-fila.j91-marca button{background:var(--accent-soft);border-color:var(--accent)}
+[id="09-lab-1"] .j91-fila.j91-raiz button{font-weight:700}
+[id="09-lab-1"] .j91-rep{color:var(--muted);font-size:.72rem}
+[id="09-lab-1"] .j91-guia{color:var(--line)}
+[id="09-lab-1"] .j91-vacio{color:var(--muted);padding:6px 8px;font-family:var(--f-display)}
+[id="09-lab-1"] code,[id="09-lab-1"] button,[id="09-lab-1"] .j91-arbol *{font-variant-ligatures:none!important}
+</style>
+<p class="hint">Los árboles son reales: salen de instalar cada paquete en una carpeta vacía con npm 11 y Node 24 (el 11 de diciembre de 2026) y leer <code>npm ls --all</code> y el <code>package-lock.json</code>. Si lo haces hoy, las versiones pueden ser otras. Haz clic en un nombre del árbol para ver cuántas veces aparece.</p>
+<div style="display:grid;gap:6px">
+  <span class="j91-rot">1. Instala un paquete (<code>npm install …</code>)</span>
+  <div class="btns j91-btns" id="j91-paquetes" role="group" aria-label="Paquete que se instala"></div>
+</div>
+<div class="ctls">
+  <label class="ctl"><span>2. Hasta qué nivel de dependencias miras</span><output id="j91-nivel-o">0</output>
+    <input type="range" id="j91-nivel" min="0" max="1" value="0" step="1" aria-label="Nivel de dependencias que se muestra"></label>
+</div>
+<div class="j91-datos" id="j91-datos" aria-hidden="true"></div>
+<svg class="j91-grafica" id="j91-svg" viewBox="0 0 640 164" role="img" aria-label="Barras con el número de paquetes distintos que aparecen en cada nivel del árbol de dependencias del paquete elegido"></svg>
+<div class="j91-arbol" id="j91-arbol" role="group" aria-label="Árbol de dependencias del paquete elegido"></div>
+<div class="readout" id="j91-out" aria-live="polite"><span></span></div></div><div class="prose"><p>Todo eso aterriza en una carpeta, <b><code>node_modules</code></b>, junto al <code>package.json</code>. La instalación de npm la arma así: cada nombre de paquete sube a la raíz de <code>node_modules</code> <b>una sola vez</b> (la <b>elevación</b>, <i>hoisting</i> en inglés, una idea parecida a la del <a href="https://aaramirez.github.io/javascript/03-funciones-alcance-y-closures.html" target="_blank" rel="noopener">capítulo 3</a>, aplicada a carpetas), y si dos paquetes necesitan versiones incompatibles del mismo nombre, la segunda se <b>anida</b> en un <code>node_modules</code> dentro del paquete que la pide. Cuando tu código hace <code>import "chalk"</code>, Node busca <code>node_modules/chalk</code> empezando en la carpeta del archivo y subiendo carpeta por carpeta hasta la raíz del disco: por eso un paquete anidado solo lo ve su paquete padre.</p></div><figure class="fig fig-esquema" id="09-diagrama-4"><div class="lienzo"><svg viewBox="0 0 900 400" style="min-width:760px" role="img" aria-label="Del árbol de dependencias a las carpetas de node_modules, con un caso real de ESLint 10.16.0. A la izquierda, quién pide a quién: eslint pide eslint-visitor-keys en el rango ^5.0.1 y @eslint-community/eslint-utils 4.10.1 en el rango ^4.8.0; ese segundo paquete, a su vez, pide eslint-visitor-keys en el rango ^3.4.3. Son dos versiones del mismo nombre que no caben en una sola carpeta. A la derecha, cómo queda node_modules: eslint-visitor-keys 5.0.1 sube a la raíz, junto a eslint; la 3.4.3 se anida en node_modules dentro de @eslint-community/eslint-utils, el paquete que la necesita.">
+<defs>
+<marker id="f09d4-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="fl-muted"/></marker>
+<marker id="f09d4-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="k-warm"/></marker>
+</defs>
+<text x="20" y="24" class="t t-xs t-b t-m">EL ÁRBOL: QUIÉN PIDE A QUIÉN</text>
+<rect x="140" y="40" width="190" height="38" rx="8" class="d-sis"/>
+<text x="235" y="64" class="t t-s t-mono k-sis t-b" text-anchor="middle">eslint@10.16.0</text>
+<path d="M190 78L125 150" class="ln" marker-end="url(#f09d4-a)"/>
+<text x="40" y="118" class="t t-s t-mono">^5.0.1</text>
+<path d="M280 78L345 150" class="ln" marker-end="url(#f09d4-a)"/>
+<text x="338" y="118" class="t t-s t-mono">^4.8.0</text>
+<rect x="20" y="152" width="210" height="46" rx="8" class="c-red"/>
+<text x="125" y="172" class="t t-s t-mono" text-anchor="middle">eslint-visitor-keys</text>
+<text x="125" y="188" class="t t-s t-mono t-b k-red" text-anchor="middle">5.0.1</text>
+<rect x="240" y="152" width="210" height="46" rx="8" class="c-tra"/>
+<text x="345" y="172" class="t t-s t-mono" text-anchor="middle">@eslint-community/</text>
+<text x="345" y="188" class="t t-s t-mono t-b k-tra" text-anchor="middle">eslint-utils 4.10.1</text>
+<path d="M345 198V270" class="ln s-warm" style="stroke-width:2" marker-end="url(#f09d4-w)"/>
+<text x="357" y="238" class="t t-s t-mono k-warm t-b">^3.4.3</text>
+<rect x="240" y="274" width="210" height="46" rx="8" class="c-fis"/>
+<text x="345" y="294" class="t t-s t-mono" text-anchor="middle">eslint-visitor-keys</text>
+<text x="345" y="310" class="t t-s t-mono t-b k-fis" text-anchor="middle">3.4.3</text>
+<text x="20" y="352" class="t t-s">Mismo nombre, dos versiones:</text>
+<text x="20" y="368" class="t t-s">la 5 y la 3 no pueden ocupar la misma carpeta.</text>
+<path d="M470 20V380" class="ln ln-d"/>
+<text x="490" y="24" class="t t-xs t-b t-m">LAS CARPETAS: node_modules</text>
+<rect x="490" y="40" width="390" height="260" rx="10" class="caja"/>
+<g class="t t-s t-mono">
+<text x="506" y="66">node_modules/</text>
+<text x="506" y="90">├─ eslint/</text>
+<rect x="500" y="100" width="370" height="22" rx="5" class="c-red"/>
+<text x="506" y="116">├─ eslint-visitor-keys/   ← 5.0.1, en la raíz</text>
+<text x="506" y="140">├─ @eslint-community/</text>
+<text x="506" y="164">│  └─ eslint-utils/</text>
+<text x="506" y="188">│     └─ node_modules/</text>
+<rect x="500" y="198" width="370" height="22" rx="5" class="c-fis"/>
+<text x="506" y="214">│        └─ eslint-visitor-keys/  ← 3.4.3, anidada</text>
+<text x="506" y="238">└─ … una carpeta por cada uno de los otros</text>
+<text x="506" y="258">   paquetes: 78 en total para instalar eslint</text>
+</g>
+<text x="490" y="330" class="t t-s">Cada nombre sube a la raíz una sola vez. Si dos versiones chocan,</text>
+<text x="490" y="346" class="t t-s">la segunda se anida dentro del paquete que la necesita.</text>
+<text x="490" y="368" class="t t-s t-m">Node busca hacia arriba: el código de eslint-utils ve su 3.4.3 antes que la 5.0.1.</text>
+</svg></div><figcaption><b>Del árbol a las carpetas, con un caso real: <code>eslint</code> 10.16.0.</b> A la izquierda, quién pide a quién: <code>eslint</code> pide <code>eslint-visitor-keys</code> en el rango <code>^5.0.1</code> y <code>@eslint-community/eslint-utils</code> en <code>^4.8.0</code>; este, a su vez, pide <code>eslint-visitor-keys</code> en <code>^3.4.3</code>. Dos versiones del mismo nombre que no caben en una carpeta. A la derecha, cómo queda <code>node_modules</code>: la 5.0.1 en la raíz, junto a <code>eslint</code>; la 3.4.3 anidada dentro de <code>@eslint-community/eslint-utils</code>. Debajo, la regla: cada nombre sube a la raíz una sola vez, y la segunda versión se anida dentro del paquete que la necesita.</figcaption></figure><div class="prose"><p>Este diseño trae dos problemas conocidos. El primero es el <b>tamaño</b>: ese mismo <code>eslint</code> ocupa unos 15 MB en 78 carpetas, y <code>express</code>, unos 3,6 MB en 65; <code>node_modules</code> nunca se sube a git, porque se reconstruye desde el archivo de bloqueo. El segundo es la <b>dependencia fantasma</b> (<i>phantom dependency</i>): como los paquetes elevados quedan en la raíz, tu código puede importar uno que <b>no declaraste</b>. Funciona hoy porque otro paquete lo trajo, y se rompe el día en que ese paquete deje de pedirlo. Cuando no sabes por qué algo está instalado, <code>npm ls</code> dibuja el árbol y <code>npm explain nombre</code> imprime las cadenas de quién lo pidió: por ejemplo, <code>npm explain qs</code> en un proyecto con <code>express</code> muestra que lo piden <code>body-parser</code> y el propio <code>express</code>.</p></div></section>
+<section><h2>pnpm, Yarn y otros gestores</h2><div class="prose"><p><code>npm</code> no es el único programa que instala paquetes del mismo registro. <b>Yarn</b> lo anunció Facebook el 11 de octubre de 2016, junto con Exponent, Google y Tilde, para resolver problemas de consistencia, seguridad y velocidad que entonces tenía npm: entre otras cosas hizo del archivo de bloqueo (<code>yarn.lock</code>) algo que se genera siempre. npm ya tenía <code>npm-shrinkwrap.json</code>, un archivo parecido pensado para publicarse con el paquete, y desde npm 5 (mayo de 2017) crea <code>package-lock.json</code> por defecto. <b>pnpm</b> (<i>performant npm</i>, npm eficiente), creado por Zoltan Kochan, cambia la forma de instalar: guarda cada versión de cada paquete <b>una sola vez</b> en una tienda global del disco, direccionada por su contenido (<i>content-addressable store</i>), y en cada proyecto pone enlaces a esos archivos en lugar de copias; además, en la raíz de <code>node_modules</code> deja solo tus dependencias directas, así que la dependencia fantasma de la sección anterior deja de funcionar. <b>Bun</b>, que verás en el capítulo siguiente, trae su propio <code>bun install</code>.</p><div class="tbl"><table><thead><tr><th>Tarea</th><th>npm</th><th>pnpm</th><th>Yarn</th><th>Bun</th></tr></thead><tbody><tr><td>Instalar todo</td><td><code>npm install</code></td><td><code>pnpm install</code></td><td><code>yarn install</code></td><td><code>bun install</code></td></tr><tr><td>Agregar un paquete</td><td><code>npm install chalk</code></td><td><code>pnpm add chalk</code></td><td><code>yarn add chalk</code></td><td><code>bun add chalk</code></td></tr><tr><td>Correr un script</td><td><code>npm run test</code></td><td><code>pnpm run test</code></td><td><code>yarn run test</code></td><td><code>bun run test</code></td></tr><tr><td>Correr una herramienta sin instalarla</td><td><code>npx</code></td><td><code>pnpm dlx</code></td><td><code>yarn dlx</code></td><td><code>bunx</code></td></tr><tr><td>Archivo de bloqueo</td><td><code>package-lock.json</code></td><td><code>pnpm-lock.yaml</code></td><td><code>yarn.lock</code></td><td><code>bun.lock</code></td></tr></tbody></table></div><p><code>npx</code> es el comando de npm que descarga un paquete, ejecuta su programa y no lo deja instalado en el proyecto.</p></div><figure class="fig fig-comparacion" id="09-diagrama-5"><div class="lienzo"><svg viewBox="0 0 900 420" style="min-width:760px" role="img" aria-label="Dos formas de instalar el mismo paquete en dos proyectos. A la izquierda, npm y Yarn clásico: cada proyecto, A y B, tiene su propia copia de chalk dentro de su node_modules, y además cualquier paquete subido a la raíz es visible para el código aunque no esté declarado. A la derecha, pnpm: una sola copia de chalk en una tienda global del disco, y cada proyecto tiene en su node_modules solo enlaces a esa copia, con solo las dependencias directas visibles en la raíz. Debajo, una tabla con el nombre del archivo de bloqueo de cada gestor: package-lock.json, yarn.lock, pnpm-lock.yaml y bun.lock.">
+<defs>
+<marker id="f09d5-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="fl-muted"/></marker>
+</defs>
+<text x="20" y="24" class="t t-b">npm (y Yarn clásico): una copia por proyecto</text>
+<rect x="20" y="40" width="190" height="96" rx="8" class="d-casa"/>
+<text x="115" y="62" class="t t-s t-b k-casa" text-anchor="middle">proyecto A</text>
+<text x="115" y="84" class="t t-s t-mono" text-anchor="middle">node_modules/</text>
+<rect x="40" y="94" width="150" height="30" rx="6" class="c-enl"/>
+<text x="115" y="114" class="t t-s t-mono" text-anchor="middle">chalk/ (copia 1)</text>
+<rect x="240" y="40" width="190" height="96" rx="8" class="d-casa"/>
+<text x="335" y="62" class="t t-s t-b k-casa" text-anchor="middle">proyecto B</text>
+<text x="335" y="84" class="t t-s t-mono" text-anchor="middle">node_modules/</text>
+<rect x="260" y="94" width="150" height="30" rx="6" class="c-enl"/>
+<text x="335" y="114" class="t t-s t-mono" text-anchor="middle">chalk/ (copia 2)</text>
+<text x="20" y="168" class="t t-s">En disco: tantas copias como proyectos.</text>
+<text x="20" y="186" class="t t-s">Lo que sube a la raíz de node_modules se puede importar</text>
+<text x="20" y="202" class="t t-s">aunque no esté en tu package.json (dependencia «fantasma»).</text>
+<path d="M450 20V222" class="ln ln-d"/>
+<text x="470" y="24" class="t t-b">pnpm: una copia en una tienda global</text>
+<rect x="470" y="40" width="190" height="96" rx="8" class="d-casa"/>
+<text x="565" y="62" class="t t-s t-b k-casa" text-anchor="middle">proyecto A</text>
+<text x="565" y="84" class="t t-s t-mono" text-anchor="middle">node_modules/</text>
+<rect x="490" y="94" width="150" height="30" rx="6" class="caja"/>
+<text x="565" y="114" class="t t-s t-mono" text-anchor="middle">chalk → enlace</text>
+<rect x="690" y="40" width="190" height="96" rx="8" class="d-casa"/>
+<text x="785" y="62" class="t t-s t-b k-casa" text-anchor="middle">proyecto B</text>
+<text x="785" y="84" class="t t-s t-mono" text-anchor="middle">node_modules/</text>
+<rect x="710" y="94" width="150" height="30" rx="6" class="caja"/>
+<text x="785" y="114" class="t t-s t-mono" text-anchor="middle">chalk → enlace</text>
+<path d="M565 124V164" class="ln" marker-end="url(#f09d5-a)"/>
+<path d="M785 124V164" class="ln" marker-end="url(#f09d5-a)"/>
+<rect x="500" y="168" width="350" height="44" rx="8" class="d-oper"/>
+<text x="675" y="188" class="t t-s t-b k-oper" text-anchor="middle">la tienda de pnpm (una por equipo)</text>
+<text x="675" y="204" class="t t-s t-mono" text-anchor="middle">chalk 5.6.2: una sola copia en disco</text>
+<text x="470" y="236" class="t t-s">En la raíz solo están tus dependencias directas.</text>
+<path d="M20 262H880" class="ln ln-d"/>
+<text x="20" y="288" class="t t-xs t-b t-m">CADA GESTOR GUARDA LAS VERSIONES EXACTAS EN SU PROPIO ARCHIVO DE BLOQUEO</text>
+<rect x="20" y="304" width="200" height="56" rx="8" class="d-sis"/>
+<text x="120" y="328" class="t t-s t-mono t-b k-sis" text-anchor="middle">package-lock.json</text>
+<text x="120" y="346" class="t t-s" text-anchor="middle">npm (por defecto desde 2017)</text>
+<rect x="240" y="304" width="200" height="56" rx="8" class="d-sis"/>
+<text x="340" y="328" class="t t-s t-mono t-b k-sis" text-anchor="middle">yarn.lock</text>
+<text x="340" y="346" class="t t-s" text-anchor="middle">Yarn</text>
+<rect x="460" y="304" width="200" height="56" rx="8" class="d-sis"/>
+<text x="560" y="328" class="t t-s t-mono t-b k-sis" text-anchor="middle">pnpm-lock.yaml</text>
+<text x="560" y="346" class="t t-s" text-anchor="middle">pnpm</text>
+<rect x="680" y="304" width="200" height="56" rx="8" class="d-sis"/>
+<text x="780" y="328" class="t t-s t-mono t-b k-sis" text-anchor="middle">bun.lock</text>
+<text x="780" y="346" class="t t-s" text-anchor="middle">Bun</text>
+<text x="20" y="394" class="t t-s t-m">Los cuatro hacen lo mismo con otro formato: fijar el árbol exacto para que dos máquinas instalen lo mismo.</text>
+</svg></div><figcaption><b>Una copia por proyecto frente a una tienda compartida.</b> A la izquierda, npm y Yarn clásico: los proyectos A y B tienen cada uno su <code>chalk/</code> dentro de <code>node_modules</code>, así que en disco hay tantas copias como proyectos, y todo lo que sube a la raíz se puede importar aunque no esté declarado. A la derecha, pnpm: una sola copia de <code>chalk</code> en una tienda global y, en cada proyecto, enlaces a ella; en la raíz solo están las dependencias directas. Abajo, el nombre del archivo de bloqueo de cada gestor, que cumplen la misma función con otro formato.</figcaption></figure><div class="prose"><p>Todos hacen lo mismo en lo esencial: leen el <code>package.json</code>, resuelven rangos, escriben un archivo de bloqueo y arman <code>node_modules</code>. Cuál usar es una decisión de equipo, no del lenguaje, y la regla es <b>uno solo por proyecto</b>: si dos personas usan gestores distintos, cada uno genera su archivo de bloqueo y los árboles se separan. El gestor que cada proyecto usa se reconoce por el archivo de bloqueo que trae.</p></div></section>
+<section><h2>La cadena de suministro: <code>left-pad</code>, paquetes maliciosos y <code>npm audit</code></h2><div class="prose"><p>La <b>cadena de suministro</b> (<i>supply chain</i>) de software es todo lo que ocurre entre quien escribe el código que usas y tu computadora: los autores, el registro, tus dependencias directas y las de ellas. En el árbol de <code>express</code> hay 64 paquetes ajenos; cada uno tiene un autor, y cada autor tiene una cuenta, una contraseña y una vida. Que todo ese código corra con tus permisos (sobre tus archivos, tu red, tus claves) es lo que hace de la cadena un riesgo, y tiene cuatro puertas de entrada conocidas.</p><p><b>La desaparición.</b> El 22 de marzo de 2016, Azer Koçulu retiró de npm sus paquetes, 273 en total, entre ellos <code>left-pad</code>, tras una disputa por el nombre de otro con la empresa Kik. Miles de proyectos que dependían de <code>left-pad</code> directa o indirectamente dejaron de construir. En unos diez minutos un tercero publicó una copia idéntica con el mismo nombre, y npm, con el aviso de que republicar una versión es normalmente imposible, restauró la original 0.0.3 desde una copia; la interrupción duró unas dos horas y media. <a href="https://blog.npmjs.org/post/141577284765/kik-left-pad-and-npm" target="_blank" rel="noopener">El relato de npm</a> es corto y vale la pena. Desde entonces npm limita cuándo se puede retirar un paquete que otros usan.</p><p><b>La cuenta tomada.</b> El 8 de septiembre de 2025, un correo de <i>phishing</i> (un mensaje falso que se hace pasar por un servicio conocido para robar accesos) que imitaba a npm convenció a un mantenedor (<i>maintainer</i>, la persona que cuida un paquete y puede publicar sus versiones) de dar acceso a su cuenta, y los atacantes publicaron versiones con código para robar criptomonedas de unos veinte paquetes muy usados, entre ellos <code>chalk</code> 5.6.1 y <code>debug</code> 4.4.2. Fueron retiradas del registro poco después. Pocos días más tarde apareció «Shai-Hulud», un gusano que usaba las claves robadas para publicar versiones infectadas de otros paquetes de las mismas víctimas. La agencia estadounidense de ciberseguridad CISA (<i>Cybersecurity and Infrastructure Security Agency</i>) recomendó en su <a href="https://www.cisa.gov/news-events/alerts/2025/09/23/widespread-supply-chain-compromise-impacting-npm-ecosystem" target="_blank" rel="noopener">alerta</a> fijar las versiones a las que existían antes del 16 de septiembre. La versión 5.6.1 de <code>chalk</code> ya no está en el registro: es la que falta en la lista del laboratorio de rangos.</p><p><b>El nombre parecido.</b> El <b>typosquatting</b> (<i>typosquatting</i>, «ocupación de erratas») es publicar un paquete con el nombre de uno popular escrito con una letra cambiada, esperando que alguien se equivoque al teclear <code>npm install</code>.</p><p><b>El script de instalación.</b> Los <code>postinstall</code> de la sección sobre <code>package.json</code> corren al instalar: un paquete puede ejecutar cualquier cosa en tu máquina antes de que importes una sola línea. <code>npm install --ignore-scripts</code> los desactiva (a costa de los paquetes que de verdad necesitan compilar algo), y pnpm, desde su versión 10, no ejecuta los scripts de las dependencias salvo que los apruebes.</p></div><figure class="fig fig-esquema" id="09-diagrama-6"><div class="lienzo"><svg viewBox="0 0 900 440" style="min-width:760px" role="img" aria-label="La cadena de suministro de un proyecto y sus cuatro puertas de entrada. A la izquierda, un proyecto de la tienda con una sola dependencia directa. Hacia la derecha, el árbol se abre en decenas de paquetes ajenos, cada uno escrito por personas distintas. Cuatro puertas por las que puede entrar un problema: uno, un paquete que desaparece o se retira, como left-pad en marzo de 2016; dos, una cuenta de mantenedor tomada, como la de septiembre de 2025 con chalk y debug; tres, un nombre parecido al de un paquete popular que alguien usa por error; cuatro, un script de instalación que corre código al ejecutar npm install. Abajo, las defensas: archivo de bloqueo con npm ci, pocas dependencias, npm audit y revisar las actualizaciones.">
+<defs>
+<marker id="f09d6-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="fl-muted"/></marker>
+</defs>
+<rect x="20" y="40" width="170" height="86" rx="10" class="d-casa"/>
+<text x="105" y="68" class="t t-b k-casa" text-anchor="middle">tu proyecto</text>
+<text x="105" y="88" class="t t-s t-mono" text-anchor="middle">"chalk": "^5.4.0"</text>
+<text x="105" y="106" class="t t-s t-m" text-anchor="middle">1 dependencia directa</text>
+<path d="M190 83H256" class="ln" marker-end="url(#f09d6-a)"/>
+<g class="c-red">
+<rect x="260" y="50" width="120" height="30" rx="6"/><rect x="260" y="90" width="120" height="30" rx="6"/>
+</g>
+<text x="320" y="70" class="t t-s t-mono" text-anchor="middle">paquete A</text>
+<text x="320" y="110" class="t t-s t-mono" text-anchor="middle">paquete B</text>
+<g class="c-red">
+<rect x="430" y="38" width="100" height="26" rx="6"/><rect x="430" y="70" width="100" height="26" rx="6"/><rect x="430" y="102" width="100" height="26" rx="6"/>
+</g>
+<text x="480" y="56" class="t t-s t-mono" text-anchor="middle">C</text><text x="480" y="88" class="t t-s t-mono" text-anchor="middle">D</text><text x="480" y="120" class="t t-s t-mono" text-anchor="middle">E</text>
+<path d="M380 65L426 51M380 65L426 83M380 105L426 83M380 105L426 115" class="ln"/>
+<g class="c-red">
+<rect x="580" y="40" width="80" height="22" rx="6"/><rect x="580" y="68" width="80" height="22" rx="6"/><rect x="580" y="96" width="80" height="22" rx="6"/><rect x="580" y="124" width="80" height="22" rx="6"/>
+</g>
+<path d="M530 51L576 51M530 83L576 79M530 83L576 107M530 115L576 135" class="ln"/>
+<text x="710" y="86" class="t t-s">… y así hasta</text>
+<text x="710" y="102" class="t t-s">decenas de paquetes</text>
+<text x="710" y="118" class="t t-s">de otras personas</text>
+<text x="20" y="160" class="t t-s t-m">Cada cuadro rojo es código ajeno que corre con tus permisos: lo que instalas es lo que confías.</text>
+<path d="M20 180H880" class="ln ln-d"/>
+<text x="20" y="206" class="t t-xs t-b t-m">CUATRO PUERTAS DE ENTRADA</text>
+<rect x="20" y="218" width="205" height="116" rx="10" class="c-apl"/>
+<text x="122" y="242" class="t t-s t-b k-apl" text-anchor="middle">1 · Desaparece</text>
+<text x="122" y="262" class="t t-s" text-anchor="middle">Un autor retira su paquete</text>
+<text x="122" y="278" class="t t-s" text-anchor="middle">y los proyectos que lo</text>
+<text x="122" y="294" class="t t-s" text-anchor="middle">pedían dejan de construir.</text>
+<text x="122" y="318" class="t t-s t-m" text-anchor="middle">left-pad, marzo de 2016</text>
+<rect x="240" y="218" width="205" height="116" rx="10" class="c-tra"/>
+<text x="342" y="242" class="t t-s t-b k-tra" text-anchor="middle">2 · Cuenta tomada</text>
+<text x="342" y="262" class="t t-s" text-anchor="middle">Alguien se hace pasar por</text>
+<text x="342" y="278" class="t t-s" text-anchor="middle">el mantenedor y publica</text>
+<text x="342" y="294" class="t t-s" text-anchor="middle">una versión con código malo.</text>
+<text x="342" y="318" class="t t-s t-m" text-anchor="middle">chalk y debug, sept. de 2025</text>
+<rect x="460" y="218" width="205" height="116" rx="10" class="c-fis"/>
+<text x="562" y="242" class="t t-s t-b k-fis" text-anchor="middle">3 · Nombre parecido</text>
+<text x="562" y="262" class="t t-s" text-anchor="middle">Un paquete casi igual al</text>
+<text x="562" y="278" class="t t-s" text-anchor="middle">popular (una letra de</text>
+<text x="562" y="294" class="t t-s" text-anchor="middle">diferencia) esperando un error.</text>
+<text x="562" y="318" class="t t-s t-m" text-anchor="middle">typosquatting</text>
+<rect x="680" y="218" width="200" height="116" rx="10" class="c-enl"/>
+<text x="780" y="242" class="t t-s t-b k-enl" text-anchor="middle">4 · Script de instalación</text>
+<text x="780" y="262" class="t t-s" text-anchor="middle">postinstall corre código</text>
+<text x="780" y="278" class="t t-s" text-anchor="middle">en cuanto escribes</text>
+<text x="780" y="294" class="t t-s" text-anchor="middle">npm install, antes de usarlo.</text>
+<text x="780" y="318" class="t t-s t-m" text-anchor="middle">ver «scripts» en package.json</text>
+<text x="20" y="368" class="t t-xs t-b t-m">DEFENSAS</text>
+<text x="20" y="390" class="t t-s"><tspan font-weight="700">Fijar:</tspan> package-lock.json y npm ci.   <tspan font-weight="700">Reducir:</tspan> pocas dependencias.   <tspan font-weight="700">Vigilar:</tspan> npm audit y revisar cada actualización.</text>
+<text x="20" y="410" class="t t-s t-m">Ninguna defensa es completa: sirven para que una puerta abierta cause menos daño y se note antes.</text>
+</svg></div><figcaption><b>La cadena de suministro y sus cuatro puertas de entrada.</b> Arriba, un proyecto con una sola dependencia directa que se abre en un árbol de decenas de paquetes ajenos, cada uno código de otras personas. Abajo, cuatro cuadros, uno por puerta: la desaparición (<code>left-pad</code>, marzo de 2016), la cuenta tomada (<code>chalk</code> y <code>debug</code>, septiembre de 2025), el nombre parecido (<i>typosquatting</i>) y el script de instalación. Una franja final con las defensas: archivo de bloqueo con <code>npm ci</code>, pocas dependencias, <code>npm audit</code> y revisar cada actualización; con la aclaración de que ninguna es completa.</figcaption></figure><div class="prose"><p>Las defensas son modestas, y todas se apoyan en lo que ya viste. <b>Fijar</b> las versiones con el archivo de bloqueo y <code>npm ci</code> hace que quien instala con el archivo intacto siga con la versión anterior mientras una nueva está comprometida; quien resuelve un rango otra vez en esa ventana puede recibirla. <b>Reducir</b> las dependencias reduce la superficie: cada una que no instalas es una puerta menos. Y <b>vigilar</b> con <code>npm audit</code>: el comando manda al registro la lista de paquetes y versiones de tu proyecto y recibe de vuelta los <b>avisos de seguridad</b> (<i>advisories</i>) conocidos que les corresponden, con su gravedad. Su límite es claro: solo ve lo que ya se reportó, no lo que todavía nadie descubrió. Terminar con código distinto de cero cuando encuentra algo permite usarlo en la integración continua, como cuenta <a href="https://aaramirez.github.io/devops/03-integracion-continua.html" target="_blank" rel="noopener">DevOps, «Integración continua»</a>. La cadena de suministro en general, con otros ecosistemas y las defensas de una organización, está en <a href="https://aaramirez.github.io/seguridad-informatica/11-cadena-de-suministro.html" target="_blank" rel="noopener">Seguridad informática, «Cadena de suministro»</a>.</p></div><div class="practica"><div class="practica-title"><span class="tag">En la terminal</span><h3>Mira un aviso de seguridad real en una carpeta de prueba</h3></div><p>Vas a instalar a propósito una versión vieja de <code>lodash</code> (4.17.20), con avisos conocidos, <b>en una carpeta nueva y aparte</b> (no dentro de <code>tienda-js</code>: si estás en el proyecto, sube antes a tu carpeta personal con <code>cd ..</code>), a pedirle a npm que la audite y a mirar el árbol. Es solo lectura salvo la carpeta que creas; al final la borras. Nunca uses esa versión en un proyecto real.</p><div class="cmds"><div class="cmd-panel" data-so="win mac linux"><div class="cmd-l"><code>mkdir prueba-npm</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>cd prueba-npm</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>npm init -y</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>npm install lodash@4.17.20</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>npm audit</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>npm ls</code><button type="button" class="copiar">Copiar</button></div></div></div><p>Cuando termines, borra la carpeta:</p><div class="cmds"><div class="cmd-tabs" role="tablist" aria-label="Sistema operativo"><button type="button" role="tab" data-so="win">Windows</button><button type="button" role="tab" data-so="mac linux">macOS y Linux</button></div><div class="cmd-panel" role="tabpanel" data-so="win"><p class="cmd-nota">Windows (PowerShell)</p><div class="cmd-l"><code>cd ..</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>Remove-Item -Recurse -Force prueba-npm</code><button type="button" class="copiar">Copiar</button></div></div><div class="cmd-panel" role="tabpanel" data-so="mac linux"><div class="cmd-l"><code>cd ..</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>rm -r prueba-npm</code><button type="button" class="copiar">Copiar</button></div></div></div><ol class="steps"><li><span>En <code>npm audit</code>, lee la gravedad, el rango de versiones afectado y cuántos avisos enumera.</span></li><li><span>Mira la línea final: dice con qué comando se arregla.</span></li><li><span>Abre el <code>package.json</code> de la carpeta y mira cómo quedó escrita la dependencia.</span></li><li><span>Corre <code>npm ls</code> y compara con lo que dijo <code>audit</code>.</span></li></ol><p><b>Qué observar:</b> el 11 de diciembre de 2026 <code>npm audit</code> reportaba 1 vulnerabilidad de gravedad alta en <code>lodash</code> (rango afectado hasta la 4.17.23), con varios avisos (inyección de comandos, denegación de servicio por expresiones regulares, inyección de código en <code>_.template</code>, contaminación de prototipos) y ofrecía <code>npm audit fix</code>. Cuando lo hagas tú, la lista puede ser otra, porque los avisos se agregan con el tiempo. El <code>package.json</code> quedó con <code>"lodash": "^4.17.20"</code>: npm escribe el rango con <code>^</code> aunque pediste una versión concreta, y es el archivo de bloqueo el que fija la 4.17.20. <code>npm ls</code> muestra el árbol de un solo paquete. Y <code>npm audit</code> terminó con código distinto de cero, lo que lo hace útil como alarma en un proceso automático.</p></div><div class="caso"><b>Un caso real</b><p>En una tienda de barrio no hay equipo de seguridad: lo que instala Amparo es lo que corre. El episodio de septiembre de 2025 muestra el límite de cada defensa. Los atacantes no vulneraron npm: engañaron a una persona; el registro retiró las versiones poco después y, por eso, el daño dependió de <b>cuándo</b> instaló cada quien. Un proyecto con archivo de bloqueo y <code>npm ci</code> siguió con lo anotado; uno que resolvió un rango nuevo en esa ventana pudo recibir la versión maligna. Y <code>npm audit</code> no avisa de lo que aún no está en la base de avisos. Quien publica paquetes puede además dar a sus lectores una prueba de origen: npm permite publicar con una <a href="https://docs.npmjs.com/generating-provenance-statements" target="_blank" rel="noopener">declaración de procedencia</a> (<i>provenance statement</i>) que enlaza cada versión con el código y el proceso automático que la construyó.</p></div></section>
+<section><h2>Elegir una dependencia: mantenimiento, tamaño y licencia</h2><div class="prose"><p>Antes de escribir <code>npm install</code> hay una pregunta que casi nadie se hace: ¿necesito un paquete? Para el ticket de Amparo, <code>left-pad</code> ya no hace falta: <code>"12,54".padStart(10)</code> rellena a la izquierda con lo que el lenguaje trae desde ES2017, y para dar formato a un importe como 12,54 USD existe <code>Intl.NumberFormat</code>. La biblioteca estándar y las <b>API</b> (<i>Application Programming Interface</i>, interfaz de programación) de Node (<code>fetch</code>, <code>node:test</code>, <code>structuredClone</code>, <code>node:util</code> con <code>parseArgs</code>) han ido absorbiendo paquetes que antes eran obligatorios, y el <a href="https://aaramirez.github.io/javascript/10-node.html" target="_blank" rel="noopener">capítulo 10</a> muestra varias. Si de verdad hace falta, tres cosas se miran:</p><ul><li><b>Mantenimiento.</b> ¿Cuándo fue la última versión? ¿Hay una persona detrás, o varias? Se ve con <code>npm view paquete time</code>, que lista la fecha de cada versión publicada (la última es la más reciente; <code>time.modified</code> también cambia con ajustes de metadatos y engaña), y con <code>npm view paquete maintainers</code>. Un paquete sin cambios desde hace años puede estar terminado (por ejemplo, uno de once líneas) o abandonado, y la diferencia se ve en si arrastra dependencias que sí envejecen.</li><li><b>Tamaño y dependencias.</b> <code>npm view paquete dist.unpackedSize</code> da el peso del paquete y <code>npm view paquete dependencies</code>, lo que arrastra. Para código que va al navegador, el tamaño que importa es el que pesa en la página, y herramientas como <a href="https://bundlephobia.com" target="_blank" rel="noopener">Bundlephobia</a> lo estiman.</li><li><b>Licencia.</b> <code>npm view paquete license</code> dice bajo qué términos puedes usarlo. MIT, ISC y Apache-2.0 son licencias permisivas: permiten usarlo en un producto comercial casi sin condiciones (MIT e ISC, muy cortas, piden sobre todo conservar el aviso de autoría; Apache-2.0 añade una concesión de patentes). Otras, como la GPL (<i>GNU General Public License</i>), imponen condiciones que tu organización debe revisar antes. <code>left-pad</code> usa la WTFPL, una licencia de tono humorístico, poco común, que casi no impone nada.</li></ul><p>Estos son los datos reales de cinco paquetes, leídos con <code>npm view</code> el 11 de diciembre de 2026:</p><div class="tbl"><table><thead><tr><th>Paquete</th><th>Versión</th><th>Licencia</th><th>Dependencias directas</th><th>Tamaño desempaquetado</th><th>Última versión publicada</th></tr></thead><tbody><tr><td><code>left-pad</code></td><td>1.3.0</td><td>WTFPL</td><td>0</td><td>9,5 KB</td><td>9 abr. 2018</td></tr><tr><td><code>chalk</code></td><td>6.0.1</td><td>MIT</td><td>0</td><td>55 KB</td><td>27 sep. 2026</td></tr><tr><td><code>axios</code></td><td>1.22.0</td><td>MIT</td><td>3</td><td>2,2 MB</td><td>2 dic. 2026</td></tr><tr><td><code>express</code></td><td>5.3.0</td><td>MIT</td><td>28</td><td>75 KB</td><td>9 oct. 2026</td></tr><tr><td><code>eslint</code></td><td>10.16.0</td><td>MIT</td><td>30</td><td>2,8 MB</td><td>27 nov. 2026</td></tr></tbody></table></div><p>El tamaño de un paquete y el de lo que arrastra son cosas distintas: <code>express</code> pesa 75 KB, pero su árbol llega a 65 paquetes. La fecha de la última versión da una pista: <code>left-pad</code> no cambia desde 2018 porque hace una sola cosa y está terminado. Pero que sea reciente tampoco dice si hay alguien cuidando el código con atención. Ninguno de estos criterios decide solo; juntos ayudan a decidir si lo que ganas por no escribirlo compensa el código ajeno que invitas a correr.</p></div></section>
+<section><h2>Lo que te llevas</h2><div class="prose"><p><b>Cada dependencia es código ajeno que corre con tus permisos: elige pocas y fija sus versiones.</b> El problema era que alguien le sugiere a Amparo un paquete para alinear las columnas del ticket y una línea de la terminal trae a su proyecto lo que ni ella ni nosotros escribimos. npm es el registro, el programa y la convención con que eso ocurre. El <code>package.json</code> dice qué pide tu proyecto en forma de rangos de versiones (<code>^</code>, <code>~</code>, <code>x</code>); el archivo de bloqueo dice qué se instaló, con su hash, y <code>npm ci</code> lo reproduce idéntico en otra máquina. Lo que pides arrastra un árbol: <code>express</code> son 28 dependencias que se vuelven 65 paquetes en <code>node_modules</code>, y cada nombre sube a la raíz una sola vez con la segunda versión anidada. pnpm y Yarn arman lo mismo con otra estrategia. Y la cadena de suministro tiene cuatro puertas (la desaparición, la cuenta tomada, el nombre parecido, el script de instalación), con defensas modestas: fijar, reducir y vigilar. Antes de instalar, la mejor pregunta es si el lenguaje ya lo trae. En el capítulo siguiente, Node, que usa todo esto, sale del navegador: es el entorno donde <code>npm</code> y los paquetes tienen su casa.</p></div></section>
+<section><h2>Pruébate</h2><div class="quiz"><h3>Pruébate</h3><details><summary>¿Qué instala <code>npm install chalk</code> cuando <code>package.json</code> dice <code>"chalk": "^5.4.0"</code> y el registro tiene las versiones 5.4.0, 5.4.1, 5.5.0, 5.6.0, 5.6.2, 6.0.0 y 6.0.1?</summary><p>La mayor que entra en el rango sin cambiar de versión mayor: la 5.6.2. La 6.0.0 y la 6.0.1 quedan fuera porque <code>^5.4.0</code> significa <code>&gt;=5.4.0 &lt;6.0.0</code>. Si ya existe un archivo de bloqueo que concuerda, instala la que anota.</p></details><details><summary>¿En qué se distinguen <code>~1.2.3</code> y <code>^1.2.3</code>?</summary><p><code>~1.2.3</code> acepta solo parches (<code>&gt;=1.2.3 &lt;1.3.0</code>); <code>^1.2.3</code>, también versiones menores (<code>&gt;=1.2.3 &lt;2.0.0</code>). Con un mayor igual a 0 el <code>^</code> es más estricto: <code>^0.2.3</code> solo acepta <code>0.2.x</code>.</p></details><details><summary>¿Para qué sirve el archivo de bloqueo si el <code>package.json</code> ya tiene rangos?</summary><p>Para que dos instalaciones en días o máquinas distintas den el mismo árbol: anota la versión exacta y el hash de cada paquete, directo o transitivo. El <code>package.json</code> dice qué se permite; el archivo de bloqueo, qué se instaló.</p></details><details><summary>¿Qué diferencia hay entre <code>npm install</code> y <code>npm ci</code>?</summary><p><code>npm install</code> puede actualizar el archivo de bloqueo si los rangos lo permiten; <code>npm ci</code> borra <code>node_modules</code>, instala exactamente lo anotado y falla si el <code>package.json</code> y el archivo no concuerdan. Por eso se usa en servidores y pruebas automáticas.</p></details><details><summary>¿Por qué <code>eslint</code> tiene dos copias de <code>eslint-visitor-keys</code> en <code>node_modules</code>?</summary><p>Porque dos paquetes piden versiones incompatibles (<code>^5.0.1</code> y <code>^3.4.3</code>) y no caben en la misma carpeta: una sube a la raíz y la otra se anida dentro del paquete que la necesita.</p></details><details><summary>¿Qué cubre <code>npm audit</code> y qué no?</summary><p>Compara las versiones de tu árbol con los avisos de seguridad conocidos y da su gravedad. No ve vulnerabilidades que nadie ha reportado todavía ni garantiza que un paquete nuevo no sea malicioso.</p></details><details><summary>¿Por qué un <code>postinstall</code> es un riesgo?</summary><p>Porque se ejecuta automáticamente al instalar el paquete, con tus permisos, antes de que escribas una sola línea que lo use.</p></details></div></section>
+<section><h2>Para investigar</h2><div class="investiga"><h3>Para investigar</h3><p class="hint">Estas preguntas no se responden en el capítulo: búscalas por tu cuenta.</p><ol><li>¿Qué es un SBOM (lista de materiales de software) y qué formatos usan las organizaciones para generarlo desde un proyecto de JavaScript?<small>Pista: busca «SBOM SPDX CycloneDX npm».</small></li><li>¿Qué es un CVE y cómo se calcula la puntuación CVSS de gravedad que muestra <code>npm audit</code>?<small>Pista: busca «CVE CVSS score severity».</small></li><li>¿Qué es un ataque de confusión de dependencias (<i>dependency confusion</i>) y por qué los paquetes con alcance (<code>@organización/nombre</code>) ayudan a evitarlo?<small>Pista: busca «dependency confusion Alex Birsan».</small></li><li>¿Qué es un registro privado de paquetes y por qué lo usa una empresa en lugar de bajar todo del registro público?<small>Pista: busca «Verdaccio» y «GitHub Packages».</small></li><li>¿Qué es una licencia <i>copyleft</i> y en qué se diferencian la GPL (<i>GNU General Public License</i>), la LGPL (su variante <i>Lesser</i>) y la AGPL (su variante <i>Affero</i>, pensada para servicios en red)?<small>Pista: busca «GPL LGPL AGPL copyleft diferencias».</small></li></ol></div></section>
+<section><h2>Para saber más</h2><div class="vids"><span>Para saber más</span><a class="vid" href="https://docs.npmjs.com/auditing-package-dependencies-for-security-vulnerabilities" target="_blank" rel="noopener">Auditing package dependencies for security vulnerabilities <small>la guía de npm para <code>npm audit</code> y sus arreglos, en inglés</small></a><a class="vid" href="https://docs.npmjs.com/cli/v11/configuring-npm/package-lock-json" target="_blank" rel="noopener">package-lock.json <small>qué guarda el archivo de bloqueo y cómo se usa, en inglés</small></a><a class="vid" href="https://semver.org/lang/es/" target="_blank" rel="noopener">Semantic Versioning 2.0.0 <small>la especificación completa de SemVer, en español</small></a><a class="vid" href="https://blog.npmjs.org/post/141577284765/kik-left-pad-and-npm" target="_blank" rel="noopener">Kik, left-pad, and npm <small>el relato que publicó npm sobre el 22 de marzo de 2016, en inglés</small></a><a class="vid" href="https://npmgraph.js.org/" target="_blank" rel="noopener">npmgraph <small>dibuja en el navegador el grafo de dependencias de cualquier paquete, sin registro</small></a><a class="vid" href="https://pnpm.io/motivation" target="_blank" rel="noopener">pnpm: Motivation <small>por qué pnpm usa una tienda compartida y enlaces, en inglés</small></a></div></section>
+<label class="got"><input type="checkbox" id="got"> Lo tengo claro</label>
+<nav class="pager" id="pager" aria-label="Capítulo anterior y siguiente"></nav>
+</main>
+</div>
+<footer><span>Generado, editado y curado por <a href="https://www.linkedin.com/in/alexander-ramirez-morales/" target="_blank" rel="noopener">Alexander A. Ramírez M.</a></span><span>El contenido se comparte bajo la licencia <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.es" target="_blank" rel="noopener">CC BY-SA 4.0, Atribución/Reconocimiento-CompartirIgual 4.0 Internacional</a>.</span><span>© 2002–<span data-anio>2026</span> Alexander A. Ramírez M. · <a href="https://www.linkedin.com/in/alexander-ramirez-morales/" target="_blank" rel="noopener">LinkedIn</a> · <a href="https://github.com/aaramirez" target="_blank" rel="noopener">GitHub</a></span><script>document.querySelectorAll('[data-anio]').forEach(function (e) { e.textContent = new Date().getFullYear(); });</script></footer>
+</div>
+<script src="assets/lab.js"></script>
+<script>
+(function(){
+  const raiz=document.querySelector('[id="09-lab-2"]');
+  const $=s=>raiz.querySelector(s);
+  // Las versiones publicadas de chalk (npm view chalk versions --json, 11 de diciembre de 2026).
+  const VERSIONES=["0.1.0","0.1.1","0.2.0","0.2.1","0.3.0","0.4.0","0.5.0","0.5.1","1.0.0","1.1.0","1.1.1","1.1.2","1.1.3","2.0.0","2.0.1","2.1.0","2.2.0","2.2.2","2.3.0","2.3.1","2.3.2","2.4.0","2.4.1","2.4.2","3.0.0-beta.1","3.0.0-beta.2","3.0.0","4.0.0","4.1.0","4.1.1","4.1.2","5.0.0","5.0.1","5.1.0","5.1.1","5.1.2","5.2.0","5.3.0","5.4.0","5.4.1","5.5.0","5.6.0","5.6.2","6.0.0","6.0.1"];
+/*SEMVER-MINI*/
+  const VERSION=/^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$/;
+  function parsear(texto){const m=VERSION.exec(texto.trim().replace(/^v/,''));if(!m)return null;return {M:+m[1],m:+m[2],p:+m[3],pre:m[4]?m[4].split('.'):[]};}
+  function compararPre(a,b){
+    if(!a.length&&!b.length)return 0;if(!a.length)return 1;if(!b.length)return -1;
+    for(let i=0;i<Math.max(a.length,b.length);i++){
+      if(a[i]===undefined)return -1;if(b[i]===undefined)return 1;
+      const na=/^\d+$/.test(a[i]),nb=/^\d+$/.test(b[i]);
+      if(na&&nb){if(+a[i]!==+b[i])return +a[i]<+b[i]?-1:1;}
+      else if(na)return -1;else if(nb)return 1;
+      else if(a[i]!==b[i])return a[i]<b[i]?-1:1;
+    }
+    return 0;
+  }
+  function comparar(a,b){for(const k of ['M','m','p'])if(a[k]!==b[k])return a[k]<b[k]?-1:1;return compararPre(a.pre,b.pre);}
+  const v=(M,m,p,pre=[])=>({M,m,p,pre});
+  const COMODIN=s=>s===undefined||s===''||/^[xX*]$/.test(s);
+  function parcial(s){
+    const m=/^v?([0-9xX*]+)(?:\.([0-9xX*]+))?(?:\.([0-9xX*]+))?(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$/.exec(s);
+    if(!m)throw new Error('«'+s+'» no es una versión ni un rango que npm entienda');
+    const num=x=>COMODIN(x)?null:+x;
+    const M=num(m[1]),mm=M===null?null:num(m[2]),p=mm===null?null:num(m[3]);
+    return {M,m:mm,p,pre:m[4]?m[4].split('.'):[]};
+  }
+  const CERO=[0];
+  function simple(token){
+    const m=/^(\^|~>?|>=|<=|>|<|=)?(.*)$/.exec(token);
+    const op=m[1]==='~>'?'~':m[1]||'';
+    const x=parcial(m[2]);const {M,m:mi,p,pre}=x;
+    if(M===null)return op==='<'||op==='>'?[['<',v(0,0,0,CERO)]]:[['>=',v(0,0,0)]];
+    const abajo=v(M,mi??0,p??0,pre);
+    const arriba=(a,b,c)=>['<',v(a,b,c,CERO)];
+    if(op==='^'){
+      if(M>0||mi===null)return [['>=',abajo],arriba(M+1,0,0)];
+      if(mi>0||p===null)return [['>=',abajo],arriba(0,mi+1,0)];
+      return [['>=',abajo],arriba(0,0,p+1)];
+    }
+    if(op==='~')return mi===null?[['>=',abajo],arriba(M+1,0,0)]:[['>=',abajo],arriba(M,mi+1,0)];
+    if(op===''||op==='='){
+      if(mi===null)return [['>=',abajo],arriba(M+1,0,0)];
+      if(p===null)return [['>=',abajo],arriba(M,mi+1,0)];
+      return [['=',abajo]];
+    }
+    if(op==='>'){if(mi===null)return [['>=',v(M+1,0,0)]];if(p===null)return [['>=',v(M,mi+1,0)]];return [['>',abajo]];}
+    if(op==='>=')return [['>=',abajo]];
+    if(op==='<')return [['<',v(M,mi??0,p??0,mi===null||p===null?CERO:pre)]];
+    if(mi===null)return [arriba(M+1,0,0)];
+    if(p===null)return [arriba(M,mi+1,0)];
+    return [['<=',abajo]];
+  }
+  function parsearRango(texto){
+    return texto.split('||').map(conjunto=>{
+      let s=conjunto.trim().replace(/([<>=~^]+)\s+/g,'$1').replace(/\s+/g,' ');
+      s=s.replace(/^(\S+) - (\S+)$/,(_,a,b)=>{
+        const A=parcial(a),B=parcial(b);
+        const desde=A.M===null?'':'>='+A.M+'.'+(A.m??0)+'.'+(A.p??0)+(A.pre.length?'-'+A.pre.join('.'):'');
+        let hasta;
+        if(B.M===null)hasta='';else if(B.m===null)hasta='<'+(B.M+1)+'.0.0-0';else if(B.p===null)hasta='<'+B.M+'.'+(B.m+1)+'.0-0';else hasta='<='+b;
+        return (desde+' '+hasta).trim();
+      });
+      return (s===''?['*']:s.split(' ')).flatMap(simple);
+    });
+  }
+  function cumple(version,[op,ref]){const c=comparar(version,ref);return {'=':c===0,'>':c>0,'>=':c>=0,'<':c<0,'<=':c<=0}[op];}
+  function satisface(textoVersion,conjuntos){
+    const version=parsear(textoVersion);if(!version)return false;
+    return conjuntos.some(conjunto=>{
+      if(!conjunto.every(c=>cumple(version,c)))return false;
+      if(!version.pre.length)return true;
+      return conjunto.some(([,r])=>r.pre.length&&r.pre!==CERO&&r.M===version.M&&r.m===version.m&&r.p===version.p);
+    });
+  }
+/*FIN-SEMVER-MINI*/
+  const txt=([op,r])=>(op==='='?'':op)+r.M+'.'+r.m+'.'+r.p+(r.pre.length?'-'+r.pre.join('.'):'');
+  const EJEMPLOS=['^5.4.0','~5.4.0','5.4.0','5.x','>=5.0.0 <6.0.0','^0.4.0','^3.0.0-beta.1','^3.0.0','*','4.1.0 - 5.1.0','^4.0.0 || ^6.0.0','>5.4.0'];
+  const NS='http://www.w3.org/2000/svg';
+  function el(t,a,tx){const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(tx!==undefined)e.textContent=tx;return e;}
+  const ORDEN=VERSIONES.slice().sort((a,b)=>comparar(parsear(a),parsear(b)));
+  const MAYORES=[...new Set(ORDEN.map(x=>parsear(x).M))];
+  let rango='^5.4.0';
+  function ejemplos(){
+    const c=$('#j92-ejemplos');c.textContent='';
+    EJEMPLOS.forEach(r=>{
+      const b=document.createElement('button');b.type='button';b.textContent=r;
+      b.setAttribute('aria-pressed',r===rango?'true':'false');
+      b.addEventListener('click',()=>{rango=r;$('#j92-rango').value=r;pintar();});
+      c.appendChild(b);
+    });
+  }
+  function dibujar(ok,mejor){
+    const s=$('#j92-svg');s.textContent='';
+    const colW=640/MAYORES.length;
+    MAYORES.forEach((M,i)=>{
+      const x0=i*colW+6;
+      s.appendChild(el('text',{x:x0,y:16,class:'j92-col'},'MAYOR '+M));
+      ORDEN.filter(x=>parsear(x).M===M).forEach((ver,j)=>{
+        const entra=ok.has(ver),es=ver===mejor;
+        const g=el('g',{class:es?'j92-nuevo':(entra?'j92-si':'')});
+        g.appendChild(el('rect',{x:x0,y:26+j*19,width:colW-12,height:16,rx:4,
+          style:'fill:'+(es?'var(--accent)':(entra?'var(--accent-soft)':'var(--card)'))+';stroke:'+(es||entra?'var(--accent)':'var(--line)')+';stroke-width:'+(es?2:1)}));
+        g.appendChild(el('text',{x:x0+(colW-12)/2,y:38+j*19,'text-anchor':'middle'},ver));
+        s.appendChild(g);
+      });
+    });
+  }
+  function pintar(){
+    ejemplos();
+    const campo=$('#j92-rango'),d=$('#j92-desazucar'),out=$('#j92-out span');
+    let conj;
+    try{conj=parsearRango(rango);campo.setAttribute('aria-invalid','false');}
+    catch(e){
+      campo.setAttribute('aria-invalid','true');d.textContent='';
+      dibujar(new Set(),null);
+      out.textContent='Rango no válido: '+e.message+'. Prueba con algo como ^5.4.0, ~5.4.0, 5.x o >=5.0.0 <6.0.0.';return;
+    }
+    d.innerHTML='npm lo lee así: '+conj.map(c=>'<b>'+c.map(txt).join(' ')+'</b>').join('  o  ');
+    const ok=new Set(ORDEN.filter(x=>satisface(x,conj)));
+    const mejor=ORDEN.filter(x=>ok.has(x)).pop()||null;
+    dibujar(ok,mejor);
+    let t='«'+rango+'» acepta '+ok.size+' de las '+ORDEN.length+' versiones. ';
+    if(mejor)t+='Con un <code>npm install</code> nuevo se instalaría la más alta que entra: <b>'+mejor+'</b>. ';
+    else t+='Ninguna cumple, así que <code>npm install</code> fallaría con ETARGET (no matching version). ';
+    const pre=ORDEN.filter(x=>parsear(x).pre.length);
+    if(pre.some(x=>!ok.has(x))&&!/-/.test(rango))t+='Las dos versiones beta (3.0.0-beta.1 y 3.0.0-beta.2) no entran: un rango sin etiqueta nunca acepta prelanzamientos. ';
+    if(/\^0\./.test(rango))t+='Con ^0.x el candado se cierra: ^0.4.0 solo acepta 0.4.x, porque en 0.x cualquier cambio puede romper. ';
+    if(ok.size&&mejor&&parsear(mejor).M!==parsear(ORDEN[ORDEN.length-1]).M)t+='La última versión publicada ('+ORDEN[ORDEN.length-1]+') queda fuera: el rango impide saltar de versión mayor sin que tú lo decidas.';
+    out.innerHTML=t;
+  }
+  $('#j92-rango').addEventListener('input',e=>{rango=e.target.value;pintar();});
+  pintar();
+})();
+</script>
+<script>
+(function(){
+  const raiz=document.querySelector('[id="09-lab-1"]');
+  const $=s=>raiz.querySelector(s);
+  // Datos reales: npm install <paquete> en una carpeta vacía, 11 de diciembre de 2026 (npm 11.17, Node 24.16).
+  // Cada nodo es [nombre, versión, hijos]; hijos = null cuando ese paquete ya apareció (npm lo muestra como «deduped»).
+  const DATOS={"left-pad":{"rango":"^1.3.0","version":"1.3.0","carpetas":1,"distintos":1,"enlaces":0,"arbol":["left-pad","1.3.0",[]]},"chalk":{"rango":"^6.0.1","version":"6.0.1","carpetas":1,"distintos":1,"enlaces":0,"arbol":["chalk","6.0.1",[]]},"axios":{"rango":"^1.22.0","version":"1.22.0","carpetas":26,"distintos":26,"enlaces":38,"arbol":["axios","1.22.0",[["follow-redirects","1.16.3",[]],["form-data","4.0.7",[["asynckit","0.4.0",[]],["combined-stream","1.0.8",[["delayed-stream","1.0.0",[]]]],["es-set-tostringtag","2.1.0",[["es-errors","1.3.0",[]],["get-intrinsic","1.3.0",[["call-bind-apply-helpers","1.0.2",[["es-errors","1.3.0",null],["function-bind","1.1.2",[]]]],["es-define-property","1.0.1",[]],["es-errors","1.3.0",null],["es-object-atoms","1.1.2",[["es-errors","1.3.0",null]]],["function-bind","1.1.2",null],["get-proto","1.0.1",[["dunder-proto","1.0.1",[["call-bind-apply-helpers","1.0.2",null],["es-errors","1.3.0",null],["gopd","1.2.0",[]]]],["es-object-atoms","1.1.2",null]]],["gopd","1.2.0",null],["has-symbols","1.1.0",[]],["hasown","2.0.4",[["function-bind","1.1.2",null]]],["math-intrinsics","1.1.0",[]]]],["has-tostringtag","1.0.2",[["has-symbols","1.1.0",null]]],["hasown","2.0.4",null]]],["hasown","2.0.4",null],["mime-types","2.1.35",[["mime-db","1.52.0",[]]]]]],["https-proxy-agent","5.0.1",[["agent-base","6.0.2",[["debug","4.4.3",[["ms","2.1.3",[]]]]]],["debug","4.4.3",null]]]]]},"express":{"rango":"^5.3.0","version":"5.3.0","carpetas":65,"distintos":65,"enlaces":124,"arbol":["express","5.3.0",[["accepts","2.0.0",[["mime-types","3.0.2",[["mime-db","1.54.0",[]]]],["negotiator","1.1.0",[["content-type","2.1.0",[]]]]]],["body-parser","2.4.0",[["bytes","3.1.2",[]],["content-type","2.1.0",null],["debug","4.4.3",[["ms","2.1.3",[]]]],["http-errors","2.0.1",[["depd","2.0.0",[]],["inherits","2.0.4",[]],["setprototypeof","1.2.0",[]],["statuses","2.0.2",[]],["toidentifier","1.0.1",[]]]],["iconv-lite","0.7.3",[["safer-buffer","2.1.2",[]]]],["on-finished","2.4.2",[["ee-first","1.1.1",[]]]],["qs","6.17.2",[["es-define-property","1.0.1",[]],["side-channel","1.1.1",[["es-errors","1.3.0",[]],["object-inspect","1.14.0",[]],["side-channel-list","1.0.1",[["es-errors","1.3.0",null],["object-inspect","1.14.0",null]]],["side-channel-map","1.0.1",[["call-bound","1.0.4",[["call-bind-apply-helpers","1.0.2",[["es-errors","1.3.0",null],["function-bind","1.1.2",[]]]],["get-intrinsic","1.3.0",[["call-bind-apply-helpers","1.0.2",null],["es-define-property","1.0.1",null],["es-errors","1.3.0",null],["es-object-atoms","1.1.2",[["es-errors","1.3.0",null]]],["function-bind","1.1.2",null],["get-proto","1.0.1",[["dunder-proto","1.0.1",[["call-bind-apply-helpers","1.0.2",null],["es-errors","1.3.0",null],["gopd","1.2.0",[]]]],["es-object-atoms","1.1.2",null]]],["gopd","1.2.0",null],["has-symbols","1.1.0",[]],["hasown","2.0.4",[["function-bind","1.1.2",null]]],["math-intrinsics","1.1.0",[]]]]]],["es-errors","1.3.0",null],["get-intrinsic","1.3.0",null],["object-inspect","1.14.0",null]]],["side-channel-weakmap","1.0.2",[["call-bound","1.0.4",null],["es-errors","1.3.0",null],["get-intrinsic","1.3.0",null],["object-inspect","1.14.0",null],["side-channel-map","1.0.1",null]]]]]]],["raw-body","3.0.2",[["bytes","3.1.2",null],["http-errors","2.0.1",null],["iconv-lite","0.7.3",null],["unpipe","1.0.0",[]]]],["type-is","2.1.0",[["content-type","2.1.0",null],["media-typer","1.1.1",[]],["mime-types","3.0.2",null]]]]],["content-disposition","2.0.1",[]],["content-type","2.1.0",null],["cookie-signature","1.2.2",[]],["cookie","0.7.2",[]],["debug","4.4.3",null],["depd","2.0.0",null],["encodeurl","2.0.3",[]],["escape-html","1.0.3",[]],["etag","1.8.1",[]],["finalhandler","2.1.1",[["debug","4.4.3",null],["encodeurl","2.0.3",null],["escape-html","1.0.3",null],["on-finished","2.4.2",null],["parseurl","1.3.3",[]],["statuses","2.0.2",null]]],["fresh","2.0.0",[]],["http-errors","2.0.1",null],["merge-descriptors","2.0.0",[]],["mime-types","3.0.2",null],["on-finished","2.4.2",null],["once","1.4.0",[["wrappy","1.0.2",[]]]],["parseurl","1.3.3",null],["proxy-addr","2.0.8",[["forwarded","0.2.0",[]],["ipaddr.js","1.9.1",[]]]],["qs","6.17.2",null],["range-parser","1.3.0",[]],["router","2.3.0",[["debug","4.4.3",null],["depd","2.0.0",null],["is-promise","4.0.0",[]],["parseurl","1.3.3",null],["path-to-regexp","8.4.2",[]]]],["send","1.2.1",[["debug","4.4.3",null],["encodeurl","2.0.3",null],["escape-html","1.0.3",null],["etag","1.8.1",null],["fresh","2.0.0",null],["http-errors","2.0.1",null],["mime-types","3.0.2",null],["ms","2.1.3",null],["on-finished","2.4.2",null],["range-parser","1.3.0",null],["statuses","2.0.2",null]]],["serve-static","2.2.1",[["encodeurl","2.0.3",null],["escape-html","1.0.3",null],["parseurl","1.3.3",null],["send","1.2.1",null]]],["statuses","2.0.2",null],["type-is","2.1.0",null],["vary","1.1.2",[]]]]},"eslint":{"rango":"^10.16.0","version":"10.16.0","carpetas":78,"distintos":78,"enlaces":104,"arbol":["eslint","10.16.0",[["@eslint-community/eslint-utils","4.10.1",[["eslint-visitor-keys","3.4.3",[]],["eslint","10.16.0",null]]],["@eslint-community/regexpp","4.12.4",[]],["@eslint/config-array","0.23.7",[["@eslint/object-schema","3.0.5",[]],["debug","4.4.3",[["ms","2.1.3",[]]]],["minimatch","11.0.12",[["@isaacs/nonrecursive-glob-match","1.1.0",[]],["brace-expansion","5.1.4",[["balanced-match","4.0.4",[]]]]]]]],["@eslint/config-helpers","0.7.0",[["@eslint/core","1.2.1",[["@types/json-schema","7.0.15",[]]]]]],["@eslint/core","1.2.1",null],["@eslint/plugin-kit","0.7.3",[["@eslint/core","1.2.1",null],["levn","0.4.1",[["prelude-ls","1.2.1",[]],["type-check","0.4.0",[["prelude-ls","1.2.1",null]]]]]]],["@humanfs/node","0.16.8",[["@humanfs/core","0.19.2",[["@humanfs/types","0.15.0",[]]]],["@humanfs/types","0.15.0",null],["@humanwhocodes/retry","0.4.3",[]]]],["@humanwhocodes/module-importer","1.0.1",[]],["@humanwhocodes/retry","0.4.3",null],["@types/estree","1.0.11",[]],["ajv","6.15.0",[["fast-deep-equal","3.1.3",[]],["fast-json-stable-stringify","2.1.0",[]],["json-schema-traverse","0.4.1",[]],["uri-js","4.4.1",[["punycode","2.3.1",[]]]]]],["cross-spawn","7.1.2",[["path-key","3.1.1",[]],["shebang-command","2.0.0",[["shebang-regex","3.0.0",[]]]],["which","2.0.2",[["isexe","2.0.0",[]]]]]],["debug","4.4.3",null],["escape-string-regexp","4.0.0",[]],["eslint-scope","9.1.2",[["@types/esrecurse","4.3.1",[]],["@types/estree","1.0.11",null],["esrecurse","4.3.0",[["estraverse","5.3.0",[]]]],["estraverse","5.3.0",null]]],["eslint-visitor-keys","5.0.1",[]],["espree","11.2.0",[["acorn-jsx","5.3.2",[["acorn","8.19.2",[]]]],["acorn","8.19.2",null],["eslint-visitor-keys","5.0.1",null]]],["esquery","1.7.0",[["estraverse","5.3.0",null]]],["esutils","2.0.3",[]],["fast-deep-equal","3.1.3",null],["file-entry-cache","11.1.5",[["flat-cache","6.1.23",[["cacheable","2.5.0",[["@cacheable/memory","2.2.0",[["@cacheable/utils","2.5.0",[["hashery","1.5.1",[["hookified","1.15.1",[]]]],["keyv","5.6.0",[["@keyv/serialize","1.1.1",[]]]]]],["@keyv/bigmap","1.3.1",[["hashery","1.5.1",null],["hookified","1.15.1",null],["keyv","5.6.0",null]]],["hookified","1.15.1",null],["keyv","5.6.0",null]]],["@cacheable/utils","2.5.0",null],["hookified","1.15.1",null],["keyv","5.6.0",null],["qified","0.10.1",[["hookified","2.2.0",[]]]]]],["flatted","3.6.1",[]],["hookified","1.15.1",null]]]]],["find-up","5.0.0",[["locate-path","6.0.0",[["p-locate","5.0.0",[["p-limit","3.1.0",[["yocto-queue","0.1.0",[]]]]]]]],["path-exists","4.0.0",[]]]],["glob-parent","6.0.2",[["is-glob","4.0.3",[["is-extglob","2.1.1",[]]]]]],["ignore","5.3.2",[]],["imurmurhash","0.1.4",[]],["is-glob","4.0.3",null],["json-stable-stringify-without-jsonify","1.0.1",[]],["minimatch","11.0.12",null],["natural-compare","1.4.0",[]],["optionator","0.9.4",[["deep-is","0.1.4",[]],["fast-levenshtein","2.0.6",[]],["levn","0.4.1",null],["prelude-ls","1.2.1",null],["type-check","0.4.0",null],["word-wrap","1.2.5",[]]]]]]}};
+  const ORDEN=['left-pad','chalk','axios','express','eslint'];
+  let pk='express',nivel=2,marca=null;
+  // Recorre el árbol y deja una lista plana de filas con su profundidad.
+  function aplanar(n,d,padre,filas){
+    filas.push({n:n[0],v:n[1],d,rep:n[2]===null,padre});
+    if(n[2])n[2].forEach(h=>aplanar(h,d+1,n[0],filas));
+    return filas;
+  }
+  const FILAS={};
+  ORDEN.forEach(k=>{FILAS[k]=aplanar(DATOS[k].arbol,0,null,[]);});
+  const maxNivel=k=>Math.max(...FILAS[k].map(f=>f.d));
+  function botones(){
+    const c=$('#j91-paquetes');c.textContent='';
+    ORDEN.forEach(k=>{
+      const b=document.createElement('button');b.type='button';b.textContent=k;
+      b.setAttribute('aria-pressed',k===pk?'true':'false');
+      b.addEventListener('click',()=>{pk=k;nivel=Math.min(2,maxNivel(k));marca=null;pintar();});
+      c.appendChild(b);
+    });
+  }
+  function dato(c,valor,rotulo,alto){
+    const d=document.createElement('div');d.className='j91-dato'+(alto?' j91-alto':'');
+    const b=document.createElement('b');b.textContent=valor;const s=document.createElement('span');s.textContent=rotulo;
+    d.appendChild(b);d.appendChild(s);c.appendChild(d);
+  }
+  const NS='http://www.w3.org/2000/svg';
+  function el(t,a,txt){const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(txt!==undefined)e.textContent=txt;return e;}
+  function grafica(filas,mx){
+    const s=$('#j91-svg');s.textContent='';
+    const porNivel=[];for(let d=0;d<=mx;d++)porNivel.push(filas.filter(f=>f.d===d&&!f.rep).length);
+    const tope=Math.max(...porNivel,1),ancho=560/(mx+1),base=118;
+    s.appendChild(el('line',{x1:40,y1:base,x2:620,y2:base,style:'stroke:var(--line)'}));
+    porNivel.forEach((c,d)=>{
+      const h=Math.max(2,c/tope*86),x=50+d*ancho+ancho*0.15,w=ancho*0.7;
+      const visible=d<=nivel;
+      s.appendChild(el('rect',{x,y:base-h,width:w,height:h,rx:4,style:'fill:'+(visible?'var(--accent)':'var(--line)')+';opacity:'+(visible?1:.55)}));
+      s.appendChild(el('text',{x:x+w/2,y:base-h-5,'text-anchor':'middle',class:'j91-num'},String(c)));
+      s.appendChild(el('text',{x:x+w/2,y:base+16,'text-anchor':'middle'},d===0?'nivel 0':'nivel '+d));
+    });
+    s.appendChild(el('text',{x:40,y:14},'Paquetes distintos que aparecen por primera vez en cada nivel'));
+    s.appendChild(el('text',{x:40,y:158},'nivel 0 = el paquete que instalas; nivel 1 = lo que pide directamente; nivel 2 = lo que piden esos…'));
+  }
+  function arbol(filas){
+    const c=$('#j91-arbol');c.textContent='';
+    const vis=filas.filter(f=>f.d<=nivel);
+    // Qué filas son hijas de la última fila de su nivel, para dibujar las guías.
+    vis.forEach((f,i)=>{
+      const fila=document.createElement('div');
+      fila.className='j91-fila'+(f.d===0?' j91-raiz':'')+(marca&&f.n===marca?' j91-marca':'');
+      const g=document.createElement('span');g.className='j91-guia';g.textContent=f.d?'│ '.repeat(f.d-1)+'├ ':'';
+      const b=document.createElement('button');b.type='button';b.textContent=f.n+'@'+f.v;
+      b.setAttribute('aria-pressed',marca===f.n?'true':'false');
+      b.addEventListener('click',()=>{marca=marca===f.n?null:f.n;pintar();});
+      fila.appendChild(g);fila.appendChild(b);
+      if(f.rep){const r=document.createElement('span');r.className='j91-rep';r.textContent='ya aparece';fila.appendChild(r);}
+      c.appendChild(fila);
+    });
+    if(!vis.length||vis.length===1&&filas.length===1){const v=document.createElement('div');v.className='j91-vacio';v.textContent='Sin dependencias: el árbol es una sola hoja.';c.appendChild(v);}
+  }
+  function pintar(){
+    const D=DATOS[pk],filas=FILAS[pk],mx=maxNivel(pk);
+    const sl=$('#j91-nivel');sl.max=String(Math.max(mx,1));sl.disabled=mx===0;
+    if(nivel>mx)nivel=mx;sl.value=String(nivel);$('#j91-nivel-o').textContent=String(nivel);
+    botones();
+    const directas=D.arbol[2].length,distintos=filas.filter(f=>!f.rep).length;
+    const alcanzados=filas.filter(f=>!f.rep&&f.d<=nivel).length;
+    const dc=$('#j91-datos');dc.textContent='';
+    dato(dc,String(directas),'dependencias directas');
+    dato(dc,String(D.distintos),'paquetes llegan en total',D.distintos>20);
+    dato(dc,String(D.enlaces),'veces que un paquete pide a otro');
+    dato(dc,String(D.carpetas),'carpetas en node_modules');
+    dato(dc,String(mx),'niveles de profundidad');
+    grafica(filas,mx);arbol(filas);
+    let t='';
+    if(D.distintos===1){
+      t='<code>npm install '+pk+'</code> trae un solo paquete: '+pk+' no depende de nada ('+D.rango+' fue el rango que npm escribió en package.json y '+D.version+' la versión que resolvió). Es el caso más sano: nada ajeno entra con él.';
+    }else{
+      t='Pedir <code>'+pk+'</code> ('+D.rango+', resuelto a '+D.version+') trae <b>'+D.distintos+' paquetes</b>: '+directas+' directos y '+(D.distintos-1-directas)+' que llegan porque otros los piden. Con el nivel en '+nivel+' ves '+alcanzados+' de los '+D.distintos+'. ';
+      if(D.enlaces>D.distintos-1)t+='Hay '+D.enlaces+' pedidos entre paquetes para solo '+(D.distintos-1)+' paquetes ajenos: muchos son pedidos por varios y npm los instala una sola vez. ';
+      if(pk==='eslint')t+='Dos nombres están dos veces con versiones distintas (<code>eslint-visitor-keys</code> y <code>hookified</code>): por eso hay una carpeta <code>node_modules</code> anidada. ';
+    }
+    if(marca){
+      const ap=filas.filter(f=>f.n===marca),vers=[...new Set(ap.map(f=>f.v))];
+      const quien=[...new Set(ap.map(f=>f.padre).filter(Boolean))];
+      t+=' Marcaste <code>'+marca+'</code>: aparece '+ap.length+(ap.length===1?' vez':' veces')+(vers.length>1?' (en '+vers.length+' versiones: '+vers.join(', ')+')':'')+(quien.length?', pedido por '+quien.slice(0,5).join(', ')+(quien.length>5?' y '+(quien.length-5)+' más':''):'')+'.';
+    }
+    $('#j91-out span').innerHTML=t;
+  }
+  $('#j91-nivel').addEventListener('input',e=>{nivel=+e.target.value;pintar();});
+  pintar();
+})();
+</script>
+</body>
+</html>

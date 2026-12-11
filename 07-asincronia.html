@@ -1,0 +1,776 @@
+<!doctype html>
+<html lang="es">
+<head>
+<!-- Google Tag Manager -->
+<script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
+new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
+j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
+'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
+})(window,document,'script','dataLayer','GTM-KX76XF8R');</script>
+<!-- End Google Tag Manager -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Asincronía · JavaScript · JavaScript</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="El lenguaje JavaScript por dentro: su historia, tipos y coerción, closures y this, prototipos, el estilo funcional, el event loop, la asincronía, los módulos, npm y Node, con código que corre en la página.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400;1,8..60,600&display=swap">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<!-- Google Tag Manager (noscript) -->
+<noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-KX76XF8R"
+height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
+<!-- End Google Tag Manager (noscript) -->
+<div class="wrap" data-page="asincronia">
+<header class="topbar"><a class="brand" href="index.html">Java<b>Script</b></a><span class="eyebrow">Curso visual e interactivo · Desarrollo de software</span><a class="al-sitio" href="https://aaramirez.github.io/">← Todos los cursos</a></header>
+<div class="layout">
+<nav class="toc" id="toc" aria-label="Ruta de aprendizaje"></nav>
+<main>
+<header class="page-head"><span class="num">CAPÍTULO 07 DE 10</span><h1>Asincronía: callbacks, promesas y async/await</h1><p class="lede">Los pedidos a domicilio de Tienda Amparo ya no viven en el programa: los guarda un servidor que tarda en responder y a veces no responde. Este capítulo muestra tres maneras de esperar ese resultado (callbacks, promesas y async/await), por qué la primera se volvió una escalera, cómo pedir varias cosas a la vez sin esperar de más, qué pasa con un error que nadie atrapa y cómo cancelar un pedido que ya no hace falta.</p></header>
+<section><div class="prose"><p>Hasta el capítulo 5, los pedidos de Tienda Amparo estaban en una lista que ya vivía dentro del programa. Los pedidos a domicilio reales no: los guarda un servidor, y pedirlos toma tiempo (800 ms, dos segundos, o ninguna respuesta si el servidor está caído). En el capítulo 6 viste que JavaScript tiene un solo hilo y que no puede quedarse mirando la pantalla mientras espera: deja un aviso, sigue con lo demás y el event loop lo llama cuando llega la respuesta. Este capítulo trata de <b>cómo se escribe ese aviso</b>. Usa el servidor simulado <code>pedirPedidos({ demora, falla })</code> de <code>tienda.mjs</code>, que responde con los seis pedidos del sábado 5 de diciembre de 2026 después de <code>demora</code> milisegundos, o se rechaza con <code>503: servidor no disponible</code> si <code>falla</code> es <code>true</code> (el número imita los códigos de estado de HTTP, <i>HyperText Transfer Protocol</i>, el protocolo de la web: 503 es «servicio no disponible»).</p></div></section>
+<section><h2>Callbacks y el «infierno de callbacks»</h2><div class="analogia"><b>Imagínalo así</b><p>Piensa en el mostrador de una panadería a la hora pico. Pides tu pan y no esperas parado frente al horno: dejas tu número de teléfono, te vas a hacer otra cosa y la panadería te llama cuando está listo. Ese número de teléfono es un <b>callback</b> (<i>callback</i>, función de retorno): una función que le entregas a quien va a tardar, para que te la llame cuando tenga el resultado. Funciona bien para un pedido. Se complica cuando el pan lleva a pedir la leche, y la leche a pedir el café, y en cada paso puede salir «no hay».</p></div><div class="prose"><p>Un callback es solo una función que se pasa como argumento. La convención de Node, desde sus primeros años (2009 en adelante), es que el callback recibe primero el error y después el resultado: <code>(error, resultado) =&gt; …</code>, el llamado <i>error-first callback</i>. Así se escribe, con esa convención, el trabajo de cierre de día de Amparo: pedir los pedidos, calcular las ventas, guardar el resumen en el servidor y mandarle un aviso. Cada paso necesita el resultado del anterior.</p><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">import { pedirPedidosCb, guardarResumenCb, enviarAvisoCb } from "./asincronia.mjs";</span>
+<span class="ln"></span>
+<span class="ln">pedirPedidosCb({ demora: 400 }, (error, pedidos) =&gt; {</span>
+<span class="ln">  if (error) return listo(error);</span>
+<span class="ln">  const ventas = ventasDelDia(pedidos);</span>
+<span class="ln">  guardarResumenCb({ ventas }, { demora: 400 }, (error, guardado) =&gt; {</span>
+<span class="ln">    if (error) return listo(error);</span>
+<span class="ln">    enviarAvisoCb(`ventas del día ${formatear(guardado.ventas)}`, { demora: 400 }, (error, aviso) =&gt; {</span>
+<span class="ln">      if (error) return listo(error);</span>
+<span class="ln">      listo(null, aviso);</span>
+<span class="ln">    });</span>
+<span class="ln">  });</span>
+<span class="ln">});</span></code></pre><button type="button" class="copiar copiar-todo">Copiar</button></div><p><code>ventasDelDia</code> y <code>formatear</code> vienen de <code>tienda.mjs</code>. Con tres pasos ya hay tres niveles de sangría, tres veces el mismo <code>if (error)</code> y un camino de lectura que baja en escalera hacia la derecha. Con ocho pasos es ilegible: de ahí el nombre «infierno de callbacks» (<i>callback hell</i>) o «pirámide de la perdición» (<i>pyramid of doom</i>). La sangría es el síntoma. Hay dos problemas más profundos.</p><p>El primero es el <b>error</b>: no hay un lugar único donde atraparlo. Un <code>try</code>/<code>catch</code> alrededor de <code>pedirPedidosCb(...)</code> no sirve de nada, porque cuando el callback corre, la llamada ya terminó hace rato y su <code>catch</code> ya no está en la pila (capítulo 6). Cada nivel tiene que revisar <code>error</code> por su cuenta, y olvidar un <code>if</code> deja pasar un error en silencio.</p><p>El segundo es la <b>inversión de control</b> (<i>inversion of control</i>): al pasar el callback entregas el control. Quien lo recibe decide cuándo llamarlo, cuántas veces y con qué. Una biblioteca mal escrita puede llamarlo dos veces (y Amparo recibe dos avisos), no llamarlo nunca (el programa se queda esperando) o llamarlo unas veces de inmediato y otras más tarde. Con una función propia de tres líneas eso se controla; con la de un tercero, no.</p></div><figure class="fig fig-comparacion" id="07-diagrama-1"><div class="lienzo"><svg viewBox="0 0 900 380" style="min-width:760px" role="img" aria-label="Los mismos tres pasos de cierre del día de Tienda Amparo en dos estilos. A la izquierda, con callbacks: pedirPedidosCb, guardarResumenCb y enviarAvisoCb anidados uno dentro de otro, con la sangría creciendo hacia la derecha y el mismo if (error) return listo(error) repetido en cada nivel. A la derecha, con async y await: tres líneas en fila, cada una con await, dentro de un solo try, y un solo catch que atrapa el error de cualquiera de los pasos.">
+<rect x="14" y="6" width="436" height="366" rx="12" class="caja"/>
+<rect x="466" y="6" width="420" height="366" rx="12" class="caja"/>
+<text x="30" y="30" class="t t-b">Callbacks: la escalera</text>
+<text x="482" y="30" class="t t-b">async/await: la fila</text>
+<rect x="26" y="44" width="412" height="238" rx="8" class="c-red"/>
+<rect x="46" y="92" width="384" height="162" rx="8" class="c-tra"/>
+<rect x="66" y="140" width="356" height="100" rx="8" class="c-apl"/>
+<rect x="48" y="73" width="236" height="18" rx="4" class="d-sis"/>
+<rect x="68" y="121" width="236" height="18" rx="4" class="d-sis"/>
+<rect x="88" y="169" width="236" height="18" rx="4" class="d-sis"/>
+<text x="34" y="64" class="t t-mono t-s">pedirPedidosCb(opc, (error, pedidos) =&gt; {</text>
+<text x="54" y="86" class="t t-mono t-s">if (error) return listo(error);</text>
+<text x="54" y="112" class="t t-mono t-s">guardarResumenCb(r, opc, (error, guardado) =&gt; {</text>
+<text x="74" y="134" class="t t-mono t-s">if (error) return listo(error);</text>
+<text x="74" y="160" class="t t-mono t-s">enviarAvisoCb(texto, opc, (error, aviso) =&gt; {</text>
+<text x="94" y="182" class="t t-mono t-s">if (error) return listo(error);</text>
+<text x="94" y="204" class="t t-mono t-s">listo(null, aviso);</text>
+<text x="74" y="226" class="t t-mono t-s">});</text>
+<text x="54" y="246" class="t t-mono t-s">});</text>
+<text x="34" y="266" class="t t-mono t-s">});</text>
+<text x="30" y="304" class="t t-s">Tres niveles de sangría y tres veces el mismo if (error).</text>
+<text x="30" y="324" class="t t-s t-m">Un try/catch alrededor de la primera llamada no atrapa nada:</text>
+<text x="30" y="342" class="t t-s t-m">cuando el callback corre, ese bloque ya terminó.</text>
+<text x="30" y="362" class="t t-s t-m">El control está en manos de quien llama al callback.</text>
+<rect x="478" y="44" width="396" height="238" rx="8" class="c-enl"/>
+<text x="494" y="68" class="t t-mono t-s">try {</text>
+<text x="514" y="96" class="t t-mono t-s">const pedidos = await pedirPedidos(opc);</text>
+<text x="514" y="124" class="t t-mono t-s">const guardado = await guardarResumen(r, opc);</text>
+<text x="514" y="152" class="t t-mono t-s">const aviso = await enviarAviso(texto, opc);</text>
+<text x="514" y="180" class="t t-mono t-s">console.log(aviso);</text>
+<text x="494" y="208" class="t t-mono t-s">} catch (error) {</text>
+<text x="514" y="236" class="t t-mono t-s">console.log(error.message);</text>
+<text x="494" y="264" class="t t-mono t-s">}</text>
+<text x="482" y="304" class="t t-s">Una fila, de arriba hacia abajo, y un solo catch</text>
+<text x="482" y="324" class="t t-s t-m">para los tres pasos: el error llega por el mismo</text>
+<text x="482" y="342" class="t t-s t-m">camino que el valor.</text>
+</svg></div><figcaption><b>La escalera y la fila.</b> A la izquierda, los tres pasos con callbacks: cada paso vive dentro del anterior, la sangría crece hacia la derecha y el mismo <code>if (error)</code> se repite en cada nivel (en rojo). A la derecha, los mismos tres pasos con <code>async</code>/<code>await</code>: una fila, de arriba hacia abajo, con un solo <code>try</code>/<code>catch</code> alrededor que cubre todos los pasos. El trabajo es el mismo; cambia la forma en que se lee y dónde se atrapa el error.</figcaption></figure></section>
+<section><h2>Promesas: pendiente, cumplida y rechazada</h2><div class="analogia"><b>Imagínalo así</b><p>Cuando pagas en la panadería te dan un <b>ticket con número</b>. El ticket no es el pan: es la promesa de que el pan va a llegar. Mientras tanto puedes guardarlo en el bolsillo, pasárselo a otra persona o decidir qué harás cuando llegue («cuando esté listo, lo llevo a casa de mi vecina»). El ticket tiene tres estados posibles: <b>pendiente</b> (el pan se está horneando), <b>cumplido</b> (aquí está tu pan) o <b>rechazado</b> (se acabó la harina). Una vez cumplido o rechazado, no cambia: un ticket no se «des-cumple».</p></div><div class="prose"><p>Una <b>promesa</b> (<i>promise</i>) es un objeto que representa un resultado que todavía no existe. Nació como idea en la comunidad de JavaScript (la especificación de bibliotecas Promises/A+ es de 2012) y entró al lenguaje en ES2015 (la edición de 2015 del estándar; capítulo 1). Tiene exactamente tres estados: <b>pendiente</b> (<i>pending</i>), <b>cumplida</b> (<i>fulfilled</i>, con un valor) y <b>rechazada</b> (<i>rejected</i>, con una razón, normalmente un <code>Error</code>). Cumplida o rechazada se llama <b>asentada</b> (<i>settled</i>) y ya no cambia nunca. Esa inmutabilidad es la ventaja sobre el callback: la promesa es un valor que puedes pasar de mano en mano, y quien la reciba no puede hacerla cumplir dos veces ni cambiar su resultado.</p><p>Así se crea una promesa: la función que recibe el constructor (el «ejecutor», <i>executor</i>) recibe dos funciones, una para cumplirla y otra para rechazarla. Esto es, casi tal cual, lo que hace <code>pedirPedidos</code> en <code>tienda.mjs</code>:</p><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">function pedirPedidos({ demora = 800, falla = false } = {}) {</span>
+<span class="ln">  return new Promise((resolver, rechazar) =&gt; {</span>
+<span class="ln">    setTimeout(() =&gt; (falla ? rechazar(new Error("503: servidor no disponible"))</span>
+<span class="ln">                             : resolver(structuredClone(PEDIDOS))), demora);</span>
+<span class="ln">  });</span>
+<span class="ln">}</span></code></pre><button type="button" class="copiar copiar-todo">Copiar</button></div><p>Quien la usa no pasa un callback a la función: recibe la promesa y le <b>engancha</b> lo que quiere hacer con <code>.then</code>. Y <code>.then</code> tiene una regla que conecta con el capítulo anterior: aunque la promesa ya esté cumplida, el código de <code>.then</code> <b>nunca</b> corre en el acto. Se encola como microtarea y corre cuando termina el código síncrono actual. Por eso el orden es siempre el mismo, y es el orden del que hablaba el capítulo 6.</p></div><figure class="fig fig-esquema" id="07-diagrama-2"><div class="lienzo"><svg viewBox="0 0 900 345" style="min-width:760px" role="img" aria-label="Los tres estados de una promesa. Nace pendiente, sin valor todavía. Llamar a resolver con un valor la pasa a cumplida, con ese valor, y entonces corren los then como microtareas. Llamar a rechazar con un error, o lanzar un error dentro del ejecutor, la pasa a rechazada, con una razón, y entonces corren los catch. Cumplida y rechazada forman el grupo asentada: ya no cambia nunca, y una promesa asentada no vuelve a pendiente.">
+<defs>
+<marker id="f07d2-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="fl-muted"/></marker>
+</defs>
+<text x="140" y="78" class="t t-s t-m" text-anchor="middle">Nace así:</text>
+<text x="140" y="96" class="t t-mono t-s" text-anchor="middle">new Promise((resolver, rechazar) =&gt; …)</text>
+<rect x="40" y="110" width="200" height="96" rx="8" class="c-red"/>
+<text x="140" y="142" class="t t-b k-red" text-anchor="middle">pendiente</text>
+<text x="140" y="160" class="t t-xs t-m" text-anchor="middle">PENDING</text>
+<text x="140" y="188" class="t t-s" text-anchor="middle">todavía no hay valor</text>
+<rect x="548" y="18" width="336" height="296" rx="14" class="ln ln-d" style="fill:none"/>
+<text x="716" y="332" class="t t-xs t-m" text-anchor="middle">ASENTADA (SETTLED): YA NO CAMBIA</text>
+<rect x="570" y="40" width="290" height="112" rx="8" class="c-enl"/>
+<text x="715" y="70" class="t t-b k-enl" text-anchor="middle">cumplida</text>
+<text x="715" y="88" class="t t-xs t-m" text-anchor="middle">FULFILLED</text>
+<text x="715" y="112" class="t t-s" text-anchor="middle">con un valor: la lista de 6 pedidos</text>
+<text x="715" y="134" class="t t-s t-m" text-anchor="middle">corren los .then(f) como microtareas</text>
+<rect x="570" y="176" width="290" height="112" rx="8" class="d-sis"/>
+<text x="715" y="206" class="t t-b k-sis" text-anchor="middle">rechazada</text>
+<text x="715" y="224" class="t t-xs t-m" text-anchor="middle">REJECTED</text>
+<text x="715" y="248" class="t t-s" text-anchor="middle">con una razón: Error("503: …")</text>
+<text x="715" y="270" class="t t-s t-m" text-anchor="middle">corren los .catch(f) como microtareas</text>
+<path d="M240 140C380 100 460 96 566 96" class="ln" marker-end="url(#f07d2-a)" style="stroke-width:2"/>
+<text x="310" y="98" class="t t-mono t-s">resolver(valor)</text>
+<path d="M240 176C380 214 460 234 566 232" class="ln" marker-end="url(#f07d2-a)" style="stroke-width:2"/>
+<text x="290" y="238" class="t t-mono t-s">rechazar(error)  o  throw</text>
+<text x="140" y="250" class="t t-s t-m" text-anchor="middle">Las dos salidas son de un solo sentido:</text>
+<text x="140" y="268" class="t t-s t-m" text-anchor="middle">una promesa asentada nunca vuelve</text>
+<text x="140" y="286" class="t t-s t-m" text-anchor="middle">a pendiente ni cambia de resultado.</text>
+</svg></div><figcaption><b>Los tres estados de una promesa.</b> Nace <b>pendiente</b> (azul). Llamar a <code>resolver(valor)</code> la pasa a <b>cumplida</b> (verde, con su valor); llamar a <code>rechazar(error)</code> o lanzar un error dentro del ejecutor la pasa a <b>rechazada</b> (rojo, con su razón). Las dos flechas son de un solo sentido: una promesa asentada no vuelve a pendiente ni cambia de estado. Los <code>.then</code> enganchados a una promesa cumplida corren como microtareas con el valor; los <code>.catch</code> enganchados a una rechazada, con el error. Se puede enganchar un <code>.then</code> antes o después de que se asiente: recibe el mismo resultado.</figcaption></figure><div class="practica"><div class="practica-title"><span class="tag">En el navegador</span><h3>Mira los estados de una promesa en la consola</h3></div><p>Vas a crear promesas a mano y ver cuándo cambian de estado y cuándo corre cada <code>.then</code>. Abre la consola de las herramientas de desarrollo (F12 o Ctrl+Mayús+J en Chrome y Edge, Cmd+Opción+J en macOS, Ctrl+Mayús+K en Firefox) en una pestaña cualquiera o en <code>about:blank</code>. Pega este código:</p><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">const espera = (ms, valor) =&gt; new Promise((resolver) =&gt; setTimeout(() =&gt; resolver(valor), ms));</span>
+<span class="ln">const p = espera(1000, "listo");</span>
+<span class="ln">console.log("1:", p);</span>
+<span class="ln">p.then((valor) =&gt; console.log("3: then recibe", valor));</span>
+<span class="ln">setTimeout(() =&gt; console.log("4:", p), 1500);</span>
+<span class="ln">console.log("2: fin del código síncrono");</span></code></pre><button type="button" class="copiar copiar-todo">Copiar</button></div><ol class="steps"><li><span>Mira en qué orden salen los cuatro mensajes y cuánto tarda cada uno.</span></li><li><span>Pega esta línea sola y mira lo que la consola escribe en rojo: <code>Promise.reject(new Error("503: servidor no disponible"))</code>.</span></li><li><span>Ahora pega esta, con el error atrapado: <code>Promise.reject(new Error("503: servidor no disponible")).catch((e) =&gt; console.log("atrapado:", e.message))</code>.</span></li></ol><p><b>Qué observar:</b> el mensaje 1 muestra <code>Promise {&lt;pending&gt;}</code> y el 2 sale antes que el 3: el código síncrono termina siempre antes de que corra un <code>.then</code>. Un segundo después sale el 3, y a los 1,5 segundos el 4 muestra <code>Promise {&lt;fulfilled&gt;: 'listo'}</code>: la misma promesa, ya asentada. En el paso 2 la consola escribe <code>Uncaught (in promise) Error: 503: servidor no disponible</code>: una promesa rechazada que nadie atrapó (la sección «Errores asíncronos que nadie atrapa» vuelve sobre eso). En el paso 3 no hay nada en rojo: el <code>.catch</code> recibió el error.</p></div></section>
+<section><h2>Encadenar con <code>then</code> y atrapar con <code>catch</code></h2><div class="prose"><p>El truco que arregla la escalera es que <code>.then</code> <b>devuelve otra promesa</b>. Lo que devuelve el callback de <code>.then</code> se convierte en el valor de esa nueva promesa; y si lo que devuelve es a su vez una promesa, la nueva espera a que esa se asiente. Así los pasos dejan de anidarse y se alinean. Aquí <code>guardarResumen</code> y <code>enviarAviso</code> son las versiones con promesas de <code>asincronia.mjs</code> (el ejemplo de callbacks importaba las <code>Cb</code>), y <code>ventasDelDia</code> y <code>formatear</code> siguen viniendo de <code>tienda.mjs</code>:</p><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">pedirPedidos({ demora: 400 })</span>
+<span class="ln">  .then((pedidos) =&gt; guardarResumen({ ventas: ventasDelDia(pedidos) }, { demora: 400 }))</span>
+<span class="ln">  .then((guardado) =&gt; enviarAviso(`ventas del día ${formatear(guardado.ventas)}`, { demora: 400 }))</span>
+<span class="ln">  .then((aviso) =&gt; console.log(aviso))</span>
+<span class="ln">  .catch((error) =&gt; console.log(`error: ${error.message}`))</span>
+<span class="ln">  .finally(() =&gt; console.log("fin"));</span></code></pre><button type="button" class="copiar copiar-todo">Copiar</button></div><p>Los tres pasos en fila, y un solo <code>.catch</code> al final. Si <code>pedirPedidos</code> se rechaza, la cadena <b>salta</b> los dos <code>.then</code> siguientes (no tienen un manejador para el error) y cae en el primer <code>.catch</code> que encuentre. El mismo <code>.catch</code> atrapa también un error lanzado con <code>throw</code> dentro de cualquier <code>.then</code>. Y <code>.finally</code> corre al final en cualquier caso, sin recibir nada: sirve para cerrar lo que se abrió (ocultar un «cargando…», por ejemplo).</p><p>La trampa más común es <b>olvidar el <code>return</code></b>. Si el callback de un <code>.then</code> arma la promesa del paso siguiente pero no la devuelve, la cadena no la espera: el siguiente <code>.then</code> corre de inmediato con <code>undefined</code> y el error de ese paso queda sin atrapar. En la cadena de arriba, las flechas de una sola expresión devuelven sin escribir <code>return</code>; en cuanto uses llaves <code>{ … }</code>, el <code>return</code> hace falta.</p></div><figure class="fig fig-flujo" id="07-diagrama-3"><div class="lienzo"><svg viewBox="0 0 900 365" style="min-width:760px" role="img" aria-label="Una cadena de promesas y el camino del error. Arriba, el camino feliz: pedirPedidos entrega los pedidos al primer then, que llama a guardarResumen y entrega el guardado al segundo then, que llama a enviarAviso y entrega el aviso al tercero, que lo imprime. Abajo, un solo catch: un error en cualquiera de los pasos salta los then que le siguen y cae en el primer catch. Al final, finally corre por el camino feliz y por el del error.">
+<defs>
+<marker id="f07d3-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="fl-muted"/></marker>
+<marker id="f07d3-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker>
+</defs>
+<text x="20" y="24" class="t t-xs t-m">CAMINO FELIZ: CADA VALOR PASA AL SIGUIENTE PASO</text>
+<rect x="20" y="40" width="170" height="60" rx="8" class="c-red"/>
+<text x="105" y="76" class="t t-mono t-s" text-anchor="middle">pedirPedidos(…)</text>
+<rect x="240" y="40" width="170" height="60" rx="8" class="c-tra"/>
+<text x="325" y="76" class="t t-mono t-s" text-anchor="middle">.then(guardarResumen)</text>
+<rect x="460" y="40" width="170" height="60" rx="8" class="c-tra"/>
+<text x="545" y="76" class="t t-mono t-s" text-anchor="middle">.then(enviarAviso)</text>
+<rect x="680" y="40" width="170" height="60" rx="8" class="c-tra"/>
+<text x="765" y="76" class="t t-mono t-s" text-anchor="middle">.then(console.log)</text>
+<path d="M190 70H238" class="ln" marker-end="url(#f07d3-a)" style="stroke-width:2"/>
+<text x="215" y="62" class="t t-xs t-m" text-anchor="middle">pedidos</text>
+<path d="M410 70H458" class="ln" marker-end="url(#f07d3-a)" style="stroke-width:2"/>
+<text x="435" y="62" class="t t-xs t-m" text-anchor="middle">guardado</text>
+<path d="M630 70H678" class="ln" marker-end="url(#f07d3-a)" style="stroke-width:2"/>
+<text x="655" y="62" class="t t-xs t-m" text-anchor="middle">aviso</text>
+<path d="M105 100C105 160 290 150 310 188" class="ln ln-d" marker-end="url(#f07d3-w)" style="stroke:var(--warm);stroke-width:2"/>
+<path d="M325 100V188" class="ln ln-d" marker-end="url(#f07d3-w)" style="stroke:var(--warm);stroke-width:2"/>
+<path d="M545 100C545 150 500 160 490 188" class="ln ln-d" marker-end="url(#f07d3-w)" style="stroke:var(--warm);stroke-width:2"/>
+<path d="M765 100C765 150 560 150 540 188" class="ln ln-d" marker-end="url(#f07d3-w)" style="stroke:var(--warm);stroke-width:2"/>
+<rect x="240" y="190" width="340" height="60" rx="8" class="d-sis"/>
+<text x="410" y="226" class="t t-mono t-s" text-anchor="middle">.catch((error) =&gt; console.log(error.message))</text>
+<text x="610" y="212" class="t t-xs k-warm">UN ERROR EN CUALQUIER PASO</text>
+<text x="610" y="228" class="t t-xs k-warm">SALTA LOS .then QUE LE SIGUEN</text>
+<text x="610" y="244" class="t t-xs k-warm">Y CAE EN EL PRIMER .catch</text>
+<rect x="240" y="290" width="340" height="50" rx="8" class="caja"/>
+<text x="410" y="320" class="t t-mono t-s" text-anchor="middle">.finally(() =&gt; console.log("fin"))</text>
+<path d="M410 250V288" class="ln" marker-end="url(#f07d3-a)"/>
+<path d="M850 70H878V315H584" class="ln" marker-end="url(#f07d3-a)"/>
+<text x="20" y="190" class="t t-s t-m">Cada .then devuelve</text>
+<text x="20" y="208" class="t t-s t-m">otra promesa: por eso</text>
+<text x="20" y="226" class="t t-s t-m">se pueden alinear.</text>
+<text x="20" y="316" class="t t-s t-m">.finally corre por</text>
+<text x="20" y="334" class="t t-s t-m">cualquiera de los dos</text>
+<text x="20" y="352" class="t t-s t-m">caminos.</text>
+</svg></div><figcaption><b>Una cadena de promesas y el camino del error.</b> Arriba, el camino feliz: <code>pedirPedidos</code>, <code>.then(guardarResumen)</code>, <code>.then(enviarAviso)</code> y <code>.then(console.log)</code>, cada uno entregando su valor al siguiente. Abajo, el <code>.catch</code>. Si el primer paso se rechaza (flecha roja punteada), los <code>.then</code> intermedios se saltan y el error baja directo al <code>.catch</code>; si el error ocurre en el segundo, se salta solo lo que queda. Al final, <code>.finally</code> corre por cualquiera de los dos caminos. Una sola trampa de error cubre toda la cadena.</figcaption></figure></section>
+<section><h2><code>async</code> y <code>await</code></h2><div class="prose"><p>La cadena es mucho mejor que la escalera, pero sigue sin parecerse al código que lees todos los días: las variables de un paso no están a la vista en el siguiente y el error vive en un método aparte. <code>async</code> y <code>await</code>, que llegaron con ES2017 (la edición de 2017 del estándar), escriben lo mismo, con promesas por debajo, como código en fila:</p><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">export async function resumenConAsync({ demora = 400, falla = "ninguno" } = {}) {</span>
+<span class="ln">  const pedidos = await pedirPedidos({ demora, falla: falla === "pedir" });</span>
+<span class="ln">  const guardado = await guardarResumen({ ventas: ventasDelDia(pedidos) }, { demora, falla: falla === "guardar" });</span>
+<span class="ln">  return enviarAviso(`ventas del día ${formatear(guardado.ventas)}`, { demora });</span>
+<span class="ln">}</span>
+<span class="ln"></span>
+<span class="ln">try {</span>
+<span class="ln">  console.log(await resumenConAsync());</span>
+<span class="ln">} catch (error) {</span>
+<span class="ln">  console.log(`error: ${error.message}`);</span>
+<span class="ln">} finally {</span>
+<span class="ln">  console.log("fin");</span>
+<span class="ln">}</span></code></pre><button type="button" class="copiar copiar-todo">Copiar</button></div><p>Hay dos reglas, y con ellas se entiende todo:</p><ul><li>Una función <code>async</code> <b>siempre devuelve una promesa</b>. Lo que escribes con <code>return</code> se convierte en el valor con que se cumple; un <code>throw</code> o un error que se escapa la rechaza.</li><li><code>await</code> <b>pausa esa función</b>, no el hilo. Delante de una promesa, <code>await</code> suspende la función hasta que la promesa se asiente y devuelve su valor (o lanza su error, que el <code>try</code>/<code>catch</code> de siempre atrapa). Mientras tanto el hilo queda libre y el event loop atiende lo demás. Lo que viene después del <code>await</code> corre como una microtarea, igual que un <code>.then</code> (el mismo orden que ya viste en el capítulo 6). Dentro de módulos, <code>await</code> también se puede escribir fuera de una función; eso se llama <i>top-level await</i> y el <a href="https://aaramirez.github.io/javascript/08-modulos.html" target="_blank" rel="noopener">capítulo 8</a> lo explica.</li></ul><p>El <code>try</code>/<code>catch</code> vuelve a funcionar porque el error <b>llega por el mismo camino que el valor</b>: <code>await</code> convierte «promesa rechazada» en «excepción». Es el punto donde el código asíncrono deja de parecer un caso aparte.</p><p>Una comparación con Python, por si lo conoces: <code>async def</code> y <code>await</code> se parecen mucho a los de <code>asyncio</code>, con una diferencia que sorprende. En Python, llamar a una corrutina (<i>coroutine</i>: una función que se puede pausar y reanudar) no la ejecuta hasta que alguien la espera o la agenda; en JavaScript, una promesa <b>ya está en marcha</b> desde el momento en que se crea. Por eso en JavaScript es fácil pedir dos cosas a la vez (la sección siguiente) y fácil, también, olvidar esperar una.</p></div><div class="lab" id="07-lab-1"><div class="lab-title"><span class="tag">Laboratorio</span><h3>El mismo trabajo de cierre en los tres estilos</h3></div><p class="hint">Elige el estilo (callbacks, promesas o <code>async</code>/<code>await</code>), qué tan lento responde el servidor y dónde falla: en ninguna parte, al pedir los pedidos o al guardar el resumen. Pulsa «Ejecutar»: el laboratorio corre de verdad los tres pasos (pedir, guardar, avisar) con temporizadores reales y escribe cada mensaje con el tiempo en que ocurrió. Compara el resultado de los tres estilos: es el mismo.</p><style>
+[id="07-lab-1"] .j7l1-sel{display:grid;gap:6px}
+[id="07-lab-1"] .j7l1-rot{font:600 .74rem var(--f-display);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+[id="07-lab-1"] .j7l1-btns button{font-size:.82rem}
+[id="07-lab-1"] .j7l1-btns button:disabled{opacity:.4;cursor:not-allowed}
+[id="07-lab-1"] pre.j7l1-cod{margin:0;font:400 .8rem/1.6 var(--f-mono);background:var(--paper);border-radius:8px;padding:8px 0;overflow-x:auto;white-space:pre;font-variant-ligatures:none}
+[id="07-lab-1"] .j7l1-l{display:block;padding:0 12px;border-left:3px solid transparent}
+[id="07-lab-1"] .j7l1-l.j7l1-on{background:var(--accent-soft);border-left-color:var(--accent)}
+[id="07-lab-1"] .j7l1-l.j7l1-mal{background:var(--warm-soft);border-left-color:var(--warm)}
+[id="07-lab-1"] svg.j7l1-tl{display:block;width:100%;max-width:640px;height:auto;font-family:var(--f-display)}
+[id="07-lab-1"] pre.j7l1-log{margin:0;font:400 .78rem/1.55 var(--f-mono);background:var(--paper);border-radius:8px;padding:8px 12px;min-height:7.6em;overflow-x:auto;white-space:pre;font-variant-ligatures:none}
+[id="07-lab-1"] table.j7l1-tab{border-collapse:collapse;font-size:.82rem;width:100%}
+[id="07-lab-1"] .j7l1-tab th,[id="07-lab-1"] .j7l1-tab td{border-bottom:1px solid var(--line);padding:4px 8px;text-align:left}
+[id="07-lab-1"] .j7l1-tab td:last-child{font-family:var(--f-mono)}
+</style>
+<p class="hint">El laboratorio corre de verdad los tres pasos con temporizadores reales (los tiempos que ves se miden en tu navegador y varían unos milisegundos). El código que se muestra es el de cada estilo; las funciones del servidor simulado son las de <code>tienda.mjs</code>.</p>
+<div class="j7l1-sel">
+  <span class="j7l1-rot">1. Estilo</span>
+  <div class="btns j7l1-btns" data-g="estilo" role="group" aria-label="Estilo de código"></div>
+  <span class="j7l1-rot">2. Cuánto tarda cada paso del servidor</span>
+  <div class="btns j7l1-btns" data-g="demora" role="group" aria-label="Demora de cada paso"></div>
+  <span class="j7l1-rot">3. Dónde falla</span>
+  <div class="btns j7l1-btns" data-g="falla" role="group" aria-label="Dónde falla el servidor"></div>
+  <div class="btns j7l1-btns">
+    <button type="button" class="primary" data-a="ejecutar">Ejecutar</button>
+    <button type="button" data-a="reiniciar">Reiniciar</button>
+  </div>
+</div>
+<pre class="j7l1-cod" aria-label="Código del estilo elegido"></pre>
+<svg class="j7l1-tl" viewBox="0 0 640 170" role="img" aria-label="Línea de tiempo de los tres pasos: pedir los pedidos, guardar el resumen y avisar a Amparo"></svg>
+<pre class="j7l1-log" aria-label="Lo que imprime el programa, con su tiempo"></pre>
+<table class="j7l1-tab" aria-label="Resultado de cada estilo que ya ejecutaste">
+  <thead><tr><th>Estilo</th><th>Última ejecución</th><th>Tiempo</th></tr></thead>
+  <tbody></tbody>
+</table>
+<div class="readout texto" aria-live="polite"><span></span></div></div></section>
+<section><h2>En paralelo: <code>Promise.all</code>, <code>allSettled</code>, <code>race</code> y <code>any</code></h2><div class="prose"><p>Los tres pasos de arriba dependen unos de otros, así que esperan en fila. Pero a veces lo que se pide es independiente: Amparo quiere cargar, al abrir el tablero de la mañana, los pedidos, los productos y la lista de repartidores. Esperar uno tras otro suma los tiempos; pedirlos juntos solo espera al más lento. Con <code>await</code>, el error típico es escribirlo en fila por costumbre:</p><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">const a = await traer(400);   // espera 400 ms...</span>
+<span class="ln">const b = await traer(700);   // ...y recién entonces empieza este (700 ms más)</span>
+<span class="ln">const c = await traer(300);   // ...y recién entonces este (300 ms más): 1,4 s en total</span></code></pre><button type="button" class="copiar copiar-todo">Copiar</button></div><p>La solución es <b>arrancar las tres promesas antes de esperar ninguna</b>. Las promesas ya están en marcha desde que se crean; lo que hay que hacer es esperar al grupo. Para eso hay cuatro <b>combinadores</b> (<i>combinators</i>: funciones que combinan varias promesas en una sola), que reciben una lista de promesas y devuelven otra. La última columna dice en qué edición del estándar llegó cada uno (ES2015 (2015), ES2020 (2020) y ES2021 (2021) son ediciones anuales del estándar):</p><div class="tbl"><table><thead><tr><th>Combinador</th><th>Se cumple cuando…</th><th>Se rechaza cuando…</th><th>Llegó con</th></tr></thead><tbody><tr><td><code>Promise.all</code></td><td>todas se cumplen (con la lista de valores, en orden)</td><td>una se rechaza (al primer rechazo)</td><td>ES2015</td></tr><tr><td><code>Promise.allSettled</code></td><td>todas se asientan, bien o mal (con una lista de <code>{ status, value }</code> o <code>{ status, reason }</code>)</td><td>nunca</td><td>ES2020</td></tr><tr><td><code>Promise.race</code></td><td>la primera que se asienta se cumple</td><td>la primera que se asienta se rechaza</td><td>ES2015</td></tr><tr><td><code>Promise.any</code></td><td>la primera que se <b>cumple</b></td><td>todas se rechazan (con un <code>AggregateError</code>)</td><td>ES2021</td></tr></tbody></table></div><p>La elección depende de qué quieres hacer con un fallo. <code>all</code> es «todo o nada»: el tablero de Amparo no sirve sin los pedidos, así que si uno falla, falla todo. <code>allSettled</code> es «dime cómo le fue a cada uno»: sirve cuando cada parte se puede mostrar o no por separado (si falla la lista de repartidores, el tablero igual se abre sin ella). <code>race</code> sirve, sobre todo, para poner un límite de tiempo (una promesa contra un temporizador). <code>any</code> es «el primero que funcione»: pedir lo mismo a dos servidores y quedarse con el que conteste bien.</p><p>Un detalle que sorprende: <b>ninguno cancela a los demás</b>. Cuando <code>Promise.all</code> se rechaza al primer error, las otras peticiones siguen su camino y terminan igual; solo que su resultado se descarta. Para cancelar de verdad hay que usar <code>AbortController</code> (última sección).</p><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">const traer = (demora, falla = false) =&gt; pedirPedidos({ demora, falla }).then(() =&gt; demora);</span>
+<span class="ln"></span>
+<span class="ln">await Promise.all([traer(400), traer(700), traer(300)]);              // [400, 700, 300] en ≈ 0,7 s</span>
+<span class="ln">await Promise.allSettled([traer(400), traer(700), traer(300, true)]); // fulfilled, fulfilled, rejected en ≈ 0,7 s</span></code></pre><button type="button" class="copiar copiar-todo">Copiar</button></div></div><figure class="fig fig-flujo" id="07-diagrama-4"><div class="lienzo"><svg viewBox="0 0 900 400" style="min-width:760px" role="img" aria-label="Una línea de tiempo en segundos con tres pedidos al servidor simulado, de 400, 700 y 300 milisegundos. Arriba, uno tras otro con await en fila: el segundo empieza cuando termina el primero y el tercero cuando termina el segundo, y el total es la suma, 1,4 segundos. Abajo, juntos con Promise.all: las tres barras empiezan en el segundo cero y el total es el de la más larga, 0,7 segundos.">
+<path d="M150 46V372" class="vida"/>
+<text x="150" y="392" class="t t-xs t-m" text-anchor="middle">0,0 s</text>
+<path d="M250 46V372" class="vida"/>
+<text x="250" y="392" class="t t-xs t-m" text-anchor="middle">0,2 s</text>
+<path d="M350 46V372" class="vida"/>
+<text x="350" y="392" class="t t-xs t-m" text-anchor="middle">0,4 s</text>
+<path d="M450 46V372" class="vida"/>
+<text x="450" y="392" class="t t-xs t-m" text-anchor="middle">0,6 s</text>
+<path d="M550 46V372" class="vida"/>
+<text x="550" y="392" class="t t-xs t-m" text-anchor="middle">0,8 s</text>
+<path d="M650 46V372" class="vida"/>
+<text x="650" y="392" class="t t-xs t-m" text-anchor="middle">1,0 s</text>
+<path d="M750 46V372" class="vida"/>
+<text x="750" y="392" class="t t-xs t-m" text-anchor="middle">1,2 s</text>
+<path d="M850 46V372" class="vida"/>
+<text x="850" y="392" class="t t-xs t-m" text-anchor="middle">1,4 s</text>
+<path d="M150 372H860" class="ln"/>
+<text x="20" y="34" class="t t-b">Uno tras otro: await en fila</text>
+<rect x="150" y="60" width="200" height="30" rx="6" class="c-red"/>
+<text x="158" y="80" class="t t-s">pedido 1 · 400 ms</text>
+<rect x="350" y="98" width="350" height="30" rx="6" class="c-tra"/>
+<text x="358" y="118" class="t t-s">pedido 2 · 700 ms</text>
+<rect x="700" y="136" width="150" height="30" rx="6" class="c-enl"/>
+<text x="708" y="156" class="t t-s">pedido 3 · 300 ms</text>
+<path d="M850 50V190" class="ln ln-d" style="stroke:var(--warm);stroke-width:2"/>
+<text x="844" y="214" class="t t-b k-warm" text-anchor="end">total 1,4 s</text>
+<text x="20" y="246" class="t t-b">Juntos: Promise.all</text>
+<rect x="150" y="260" width="200" height="30" rx="6" class="c-red"/>
+<text x="158" y="280" class="t t-s">pedido 1 · 400 ms</text>
+<rect x="150" y="298" width="350" height="30" rx="6" class="c-tra"/>
+<text x="158" y="318" class="t t-s">pedido 2 · 700 ms</text>
+<rect x="150" y="336" width="150" height="30" rx="6" class="c-enl"/>
+<text x="158" y="356" class="t t-s">pedido 3 · 300 ms</text>
+<path d="M500 250V370" class="ln ln-d" style="stroke:var(--good);stroke-width:2"/>
+<text x="510" y="330" class="t t-b" style="fill:var(--good)">total 0,7 s:</text>
+<text x="510" y="348" class="t t-s t-m">lo que tarda el más lento</text>
+</svg></div><figcaption><b>Uno tras otro frente a juntos.</b> Una línea de tiempo en segundos con los tres pedidos de 400, 700 y 300 ms. Arriba, con <code>await</code> en fila, cada barra empieza cuando termina la anterior: el total es la suma, 1,4 s. Abajo, con <code>Promise.all</code>, las tres barras empiezan en el segundo 0 y el total es el de la más larga, 0,7 s. La marca vertical muestra cuándo termina cada estrategia: el ahorro es el tiempo que las barras más cortas dejaban de esperar.</figcaption></figure><figure class="fig fig-comparacion" id="07-diagrama-5"><div class="lienzo"><svg viewBox="0 0 900 372" style="min-width:760px" role="img" aria-label="Los cuatro combinadores de promesas con el mismo caso: tres pedidos, de 400, 700 y 300 milisegundos, y el de 300 milisegundos falla. Promise.all espera a todas y se rechaza al primer error, a los 0,3 segundos. Promise.allSettled espera a todas, bien o mal, y devuelve cumplida, cumplida y rechazada, a los 0,7 segundos. Promise.race se asienta con la primera que se asienta, que es la rechazada, a los 0,3 segundos. Promise.any espera la primera que se cumple, que es la de 400 milisegundos, y termina a los 0,4 segundos. Ninguno cancela a los demás pedidos.">
+<text x="28" y="24" class="t t-xs t-m">COMBINADOR</text>
+<text x="198" y="24" class="t t-xs t-m">ESPERA A…</text>
+<text x="538" y="24" class="t t-xs t-m">RESULTADO</text>
+<text x="778" y="24" class="t t-xs t-m">TERMINA</text>
+<rect x="20" y="38" width="860" height="58" rx="10" class="caja"/>
+<text x="32" y="72" class="t t-mono t-s t-b">Promise.all</text>
+<text x="198" y="72" class="t t-s">todas; se rechaza al primer error</text>
+<rect x="530" y="50" width="232" height="34" rx="17" class="d-sis"/>
+<text x="646" y="72" class="t t-mono t-s" text-anchor="middle">rechazada: 503</text>
+<text x="780" y="72" class="t t-b">0,3 s</text>
+<rect x="20" y="108" width="860" height="58" rx="10" class="caja"/>
+<text x="32" y="142" class="t t-mono t-s t-b">Promise.allSettled</text>
+<text x="198" y="142" class="t t-s">todas, bien o mal; no se rechaza nunca</text>
+<rect x="530" y="120" width="232" height="34" rx="17" class="caja"/>
+<text x="646" y="142" class="t t-mono t-s" text-anchor="middle">[cumplida, cumplida, rechazada]</text>
+<text x="780" y="142" class="t t-b">0,7 s</text>
+<rect x="20" y="178" width="860" height="58" rx="10" class="caja"/>
+<text x="32" y="212" class="t t-mono t-s t-b">Promise.race</text>
+<text x="198" y="212" class="t t-s">la primera que se asienta, como sea</text>
+<rect x="530" y="190" width="232" height="34" rx="17" class="d-sis"/>
+<text x="646" y="212" class="t t-mono t-s" text-anchor="middle">rechazada: 503 (la de 300 ms)</text>
+<text x="780" y="212" class="t t-b">0,3 s</text>
+<rect x="20" y="248" width="860" height="58" rx="10" class="caja"/>
+<text x="32" y="282" class="t t-mono t-s t-b">Promise.any</text>
+<text x="198" y="282" class="t t-s">la primera que se cumple</text>
+<rect x="530" y="260" width="232" height="34" rx="17" class="c-enl"/>
+<text x="646" y="282" class="t t-mono t-s" text-anchor="middle">cumplida: 400</text>
+<text x="780" y="282" class="t t-b">0,4 s</text>
+<text x="20" y="338" class="t t-s t-m">Caso: tres pedidos, de 400 ms, de 700 ms y de 300 ms; el de 300 ms falla.</text>
+<text x="20" y="358" class="t t-s t-m">Ninguno cancela a los demás: los pedidos que quedan siguen su camino y su resultado se descarta.</text>
+</svg></div><figcaption><b>Los cuatro combinadores con el mismo caso.</b> Tres pedidos: uno de 400 ms, uno de 700 ms y uno de 300 ms que falla. Cada fila muestra qué hace el combinador y a qué segundo termina: <code>all</code> se rechaza a los 0,3 s con el error del que falló; <code>allSettled</code> espera a los tres y devuelve cumplida, cumplida, rechazada a los 0,7 s; <code>race</code> se rechaza a los 0,3 s, porque el primero en asentarse fue el que falló; <code>any</code> ignora el fallo y se cumple a los 0,4 s con el primero que funcionó.</figcaption></figure><div class="lab" id="07-lab-2"><div class="lab-title"><span class="tag">Laboratorio</span><h3>Secuencial frente a paralelo, y qué hace cada combinador</h3></div><p class="hint">Tres pedidos al servidor simulado: 400, 700 y 300 ms. Elige cómo se piden (uno tras otro, <code>Promise.all</code>, <code>allSettled</code>, <code>race</code> o <code>any</code>) y si el de 300 ms falla. Pulsa «Ejecutar»: el laboratorio los pide de verdad y dibuja una barra por pedido en una línea de tiempo real, con el resultado de cada combinador.</p><style>
+[id="07-lab-2"] .j7l2-sel{display:grid;gap:6px}
+[id="07-lab-2"] .j7l2-rot{font:600 .74rem var(--f-display);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+[id="07-lab-2"] .j7l2-btns button{font-family:var(--f-mono);font-size:.8rem}
+[id="07-lab-2"] .j7l2-btns button:disabled{opacity:.4;cursor:not-allowed}
+[id="07-lab-2"] .j7l2-chk{display:flex;gap:8px;align-items:center;font-size:.9rem}
+[id="07-lab-2"] pre.j7l2-cod{margin:0;font:400 .8rem/1.6 var(--f-mono);background:var(--paper);border-radius:8px;padding:8px 12px;overflow-x:auto;white-space:pre;font-variant-ligatures:none}
+[id="07-lab-2"] svg.j7l2-tl{display:block;width:100%;max-width:640px;height:auto;font-family:var(--f-display)}
+[id="07-lab-2"] pre.j7l2-res{margin:0;font:400 .82rem/1.5 var(--f-mono);background:var(--paper);border-radius:8px;padding:8px 12px;overflow-x:auto;white-space:pre-wrap;overflow-wrap:anywhere;font-variant-ligatures:none}
+</style>
+<p class="hint">Los tres pedidos se hacen de verdad al servidor simulado (<code>pedirPedidos</code> de <code>tienda.mjs</code>) con temporizadores reales: las barras y los tiempos se miden en tu navegador y varían unos milisegundos.</p>
+<div class="j7l2-sel">
+  <span class="j7l2-rot">1. Cómo se piden los tres pedidos (400, 700 y 300 ms)</span>
+  <div class="btns j7l2-btns" data-g="modo" role="group" aria-label="Cómo se piden los pedidos"></div>
+  <span class="j7l2-rot">2. ¿Falla alguno?</span>
+  <label class="j7l2-chk"><input type="checkbox" data-c="falla"> El pedido de 300 ms falla con <code>503: servidor no disponible</code></label>
+  <div class="btns j7l2-btns">
+    <button type="button" class="primary" data-a="ejecutar">Ejecutar</button>
+    <button type="button" data-a="reiniciar">Reiniciar</button>
+  </div>
+</div>
+<pre class="j7l2-cod" aria-label="Código del modo elegido"></pre>
+<svg class="j7l2-tl" viewBox="0 0 640 196" role="img" aria-label="Línea de tiempo de los tres pedidos y del momento en que el combinador se asienta"></svg>
+<pre class="j7l2-res" aria-label="Resultado del combinador"></pre>
+<div class="readout texto" aria-live="polite"><span></span></div></div><div class="practica"><div class="practica-title"><span class="tag">En la terminal</span><h3>Corre los tres estilos y compara los tiempos</h3></div><p>Vas a correr el cierre de día de Amparo en los tres estilos y a medir cuánto ahorra el paralelismo. Necesitas Node 22 o más nuevo y el proyecto <code>tienda-js</code> (se descarga de <a href="https://aaramirez.github.io/javascript/tienda-js.zip" target="_blank" rel="noopener">tienda-js.zip</a>; no hace falta <code>npm install</code>). Desde la carpeta <code>tienda-js</code>:</p><div class="cmds"><div class="cmd-panel" data-so="win mac linux"><div class="cmd-l"><code>node cap07-asincronia/resumen-callbacks.mjs</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>node cap07-asincronia/resumen-promesas.mjs</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>node cap07-asincronia/resumen-async.mjs</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>node cap07-asincronia/resumen-async.mjs pedir</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>node cap07-asincronia/resumen-async.mjs guardar</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>node cap07-asincronia/paralelo.mjs</code><button type="button" class="copiar">Copiar</button></div></div></div><p>Para medir el tiempo del paso 1, antepón el comando de tu sistema (aquí con <code>resumen-async.mjs</code>; haz lo mismo con los otros dos):</p><div class="cmds"><div class="cmd-tabs" role="tablist" aria-label="Sistema operativo"><button type="button" role="tab" data-so="win">Windows</button><button type="button" role="tab" data-so="mac linux">macOS y Linux</button></div><div class="cmd-panel" role="tabpanel" data-so="win"><p class="cmd-nota">Windows (PowerShell)</p><div class="cmd-l"><code>Measure-Command { node cap07-asincronia/resumen-async.mjs }</code><button type="button" class="copiar">Copiar</button></div></div><div class="cmd-panel" role="tabpanel" data-so="mac linux"><div class="cmd-l"><code>time node cap07-asincronia/resumen-async.mjs</code><button type="button" class="copiar">Copiar</button></div></div></div><ol class="steps"><li><span>Corre los tres estilos: deben imprimir lo mismo. Mide cuánto tarda cada uno (son tres pasos de 400 ms): en PowerShell mira la línea <code>TotalSeconds</code>; en macOS y Linux, la línea <code>real</code>.</span></li><li><span>Corre <code>resumen-async.mjs</code> con <code>pedir</code> y con <code>guardar</code>, y compara el mensaje de error.</span></li><li><span>Corre <code>paralelo.mjs</code> y lee las dos tablas.</span></li><li><span>Abre <code>cap07-asincronia/paralelo.mjs</code> y, en <code>conFalla</code>, mueve el fallo al pedido más lento: cambia <code>traer(700)</code> por <code>traer(700, true)</code> y <code>traer(300, true)</code> por <code>traer(300)</code>. Corre el archivo otra vez. Al terminar, deshaz el cambio.</span></li></ol><p><b>Qué observar:</b> los tres estilos imprimen <code>aviso enviado: ventas del día 60.89 USD</code> y <code>fin</code> después de unos 1,2 segundos. Con <code>pedir</code> falla <code>503: servidor no disponible</code> y con <code>guardar</code> falla <code>500: no se pudo guardar el resumen</code>: el mismo <code>catch</code> recibe errores de pasos distintos, y el mensaje dice cuál. En <code>paralelo.mjs</code>, uno tras otro tarda ≈ 1,4 s y <code>Promise.all</code>, ≈ 0,7 s. Con el pedido de 300 ms caído, <code>all</code> y <code>race</code> se rechazan a ≈ 0,3 s; <code>allSettled</code> espera a ≈ 0,7 s y cuenta un rechazo; <code>any</code> se cumple a ≈ 0,4 s con el pedido de 400 ms. En el paso 4, el que falla es el más lento: <code>all</code> se rechaza a ≈ 0,7 s, <code>allSettled</code> cuenta cumplida, rechazada, cumplida a ≈ 0,7 s, y <code>race</code> y <code>any</code> se cumplen a ≈ 0,3 s con el pedido de 300 ms. Los tiempos varían unas décimas de una máquina a otra.</p></div></section>
+<section><h2>Errores asíncronos que nadie atrapa</h2><div class="prose"><p>Una promesa rechazada sin ningún manejador es un error que nadie atrapó. JavaScript no lo sabe en el momento del rechazo (a lo mejor alguien le engancha un <code>.catch</code> un instante después), así que espera a que termine el turno actual del event loop y, si sigue sin manejador, lo declara un <b>rechazo no manejado</b> (<i>unhandled rejection</i>). Lo que pasa entonces depende del entorno:</p><ul><li><b>Node</b> detiene el programa: desde Node 15 el modo por omisión es <code>throw</code>, que imprime el error con su traza y termina con código de salida 1. Antes (Node 14 y anteriores) solo avisaba, y el programa seguía como si nada.</li><li><b>El navegador</b> no se detiene: escribe <code>Uncaught (in promise)</code> en la consola, dispara el evento <code>unhandledrejection</code> de la ventana y la página sigue funcionando, posiblemente en un estado a medias.</li></ul><p>Hay cuatro formas de que un error asíncrono se pierda, y las primeras son las más frecuentes porque no se ven:</p><ol class="steps"><li><span><b>Olvidar el <code>.catch</code></b>, o dejar una promesa suelta: <code>pedirPedidos({ falla: true })</code> sin enganchar nada. Es el «dispara y olvida» (<i>fire and forget</i>).</span></li><li><span><b>Olvidar el <code>await</code> dentro de un <code>try</code></b>. El <code>try</code>/<code>catch</code> solo atrapa lo que ocurre mientras el código está dentro del bloque; una promesa sin <code>await</code> falla después de que el bloque terminó, y el <code>catch</code> ya no está.</span></li><li><span><b>Un <code>async</code> dentro de <code>forEach</code></b>: <code>pedidos.forEach(async (p) =&gt; { await guardar(p); })</code>. <code>forEach</code> ignora la promesa que devuelve cada callback; ni espera a que terminen ni atrapa sus errores. Para esperar a todos, se usa <code>Promise.all(pedidos.map(guardar))</code>, o un <code>for…of</code> con <code>await</code> si deben ir en fila.</span></li><li><span><b>Un rechazo en una rama que ya no se espera</b>: las promesas que <code>Promise.all</code> o <code>race</code> dejaron atrás siguen corriendo y, si fallan después, no tienen quién las atrape (los combinadores les enganchan un manejador interno, así que no llegan a ser «no manejadas», pero su error se pierde sin avisar).</span></li></ol><p>Como red de seguridad, Node ofrece <code>process.on("unhandledRejection", …)</code> y el navegador <code>window.addEventListener("unhandledrejection", …)</code>. Sirven para <b>registrar</b> el error (mandarlo a una herramienta de monitoreo, por ejemplo), no para arreglarlo: el código que falló ya perdió su oportunidad de reaccionar. El arreglo está en el sitio donde se hace la llamada: <code>await</code> dentro del <code>try</code>, o un <code>.catch</code> al final de la cadena.</p><p>Los cuatro modos de <code>cap07-asincronia/sin-atrapar.mjs</code> provocan los dos primeros casos, instalan la red de seguridad y muestran el arreglo con <code>await</code>; la práctica de la sección siguiente los corre.</p></div></section>
+<section><h2><code>fetch</code> y cancelar con <code>AbortController</code></h2><div class="prose"><p><code>fetch</code> es la función que pide recursos a un servidor desde JavaScript, y devuelve una promesa. Existe en todos los navegadores y Node la trae como función global desde la versión 18 (estable desde la 21). Con ella, el servidor simulado del capítulo se vuelve un pedido de verdad: pide <code>datos/pedidos.json</code> y recibe la lista en <b>JSON</b> (<i>JavaScript Object Notation</i>, un formato de texto para datos que JavaScript lee con <code>respuesta.json()</code>). Hay tres detalles que confunden a casi todos los que empiezan:</p><ol class="steps"><li><span><b><code>fetch</code> solo rechaza ante un error de red.</b> Un servidor que responde con un código de estado HTTP de error, como <code>404</code> (no encontrado) o <code>500</code> (falla del servidor), es una respuesta recibida: la promesa <b>se cumple</b>, con un <code>Response</code> cuyo <code>ok</code> es <code>false</code>. Hay que revisar <code>respuesta.ok</code> (o <code>respuesta.status</code>) a mano. Se rechaza con un <code>TypeError</code> cuando no hubo respuesta: servidor apagado, sin Internet, un bloqueo de CORS (<i>Cross-Origin Resource Sharing</i>, intercambio de recursos entre orígenes).</span></li><li><span><b>El cuerpo es otra promesa.</b> <code>respuesta.json()</code> (o <code>.text()</code>) lee el cuerpo y devuelve otra promesa, de modo que se necesitan dos <code>await</code>.</span></li><li><span><b>El error del servidor viene en el cuerpo.</b> Muchos servicios devuelven los datos envueltos como <code>{ "data": [...] }</code> y los errores con un cuerpo parecido a <code>{ "error": { "codigo": "servidor-no-disponible", "mensaje": "…" }, "traceId": "…" }</code>, un patrón que aparece en algunos lineamientos de referencia para las API (<i>Application Programming Interface</i>, interfaz de programación de aplicaciones). Un buen cliente lee ese cuerpo y lanza un <code>Error</code> con su mensaje.</span></li></ol><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">async function pedirJSON(url, { signal } = {}) {</span>
+<span class="ln">  const respuesta = await fetch(url, { signal });</span>
+<span class="ln">  if (!respuesta.ok) throw new Error(`${respuesta.status} en ${url}`);</span>
+<span class="ln">  return respuesta.json();</span>
+<span class="ln">}</span></code></pre><button type="button" class="copiar copiar-todo">Copiar</button></div><p>Para <b>cancelar</b> un pedido que ya no hace falta (el usuario cerró la pantalla, o escribió otra letra en el buscador y la búsqueda anterior sobra), el estándar usa dos piezas. Un <b><code>AbortController</code></b> (<i>controlador de aborto</i>) crea una señal, <code>controlador.signal</code>, que se le pasa a <code>fetch</code> como <code>{ signal }</code>. Llamar a <code>controlador.abort()</code> rechaza la promesa de <code>fetch</code> con un error de nombre <code>AbortError</code>. Para el caso más común, el límite de tiempo, <code>AbortSignal.timeout(ms)</code> crea una señal que se aborta sola y cuyo error se llama <code>TimeoutError</code>. Cancelar solo corta la espera del cliente: el servidor puede haber terminado el trabajo igual, así que cancelar un <code>POST</code> (la petición HTTP que envía datos para crear algo) no lo deshace.</p></div><figure class="fig fig-esquema" id="07-diagrama-6"><div class="lienzo"><svg viewBox="0 0 900 380" style="min-width:760px" role="img" aria-label="Qué pasa con la promesa de fetch. La llamada fetch con una señal devuelve una promesa. Se cumple, con un Response, cuando el servidor contesta: un 200 con ok verdadero, o un 404 o 500 con ok falso, y en ese segundo caso hay que revisar ok a mano porque la promesa no se rechaza. Se rechaza, y el await lanza un error, cuando la red falla (TypeError: fetch failed), cuando se llama a abort en el controlador (AbortError) o cuando vence AbortSignal.timeout (TimeoutError).">
+<defs>
+<marker id="f07d6-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="fl-muted"/></marker>
+</defs>
+<text x="20" y="28" class="t t-xs k-enl">LA PROMESA SE CUMPLE (llegó un Response)</text>
+<text x="630" y="28" class="t t-xs k-warm">LA PROMESA SE RECHAZA (el await lanza un error)</text>
+<rect x="20" y="44" width="262" height="84" rx="8" class="c-enl"/>
+<text x="151" y="74" class="t t-b k-enl" text-anchor="middle">200 OK</text>
+<text x="151" y="96" class="t t-mono t-s" text-anchor="middle">respuesta.ok = true</text>
+<text x="151" y="114" class="t t-s t-m" text-anchor="middle">el camino que se espera</text>
+<rect x="20" y="152" width="262" height="98" rx="8" class="c-enl"/>
+<text x="151" y="182" class="t t-b k-enl" text-anchor="middle">404, 500…</text>
+<text x="151" y="204" class="t t-mono t-s" text-anchor="middle">respuesta.ok = false</text>
+<text x="151" y="224" class="t t-s t-b k-warm" text-anchor="middle">¡la promesa SE CUMPLIÓ!</text>
+<text x="151" y="240" class="t t-s t-m" text-anchor="middle">hay que mirar ok a mano</text>
+<rect x="334" y="130" width="232" height="60" rx="8" class="caja"/>
+<text x="450" y="156" class="t t-mono t-s t-b" text-anchor="middle">fetch(url, { signal })</text>
+<text x="450" y="176" class="t t-s t-m" text-anchor="middle">devuelve una promesa</text>
+<rect x="618" y="44" width="262" height="74" rx="8" class="d-sis"/>
+<text x="749" y="74" class="t t-mono t-s t-b k-sis" text-anchor="middle">TypeError: fetch failed</text>
+<text x="749" y="96" class="t t-s" text-anchor="middle">la red falla: sin respuesta</text>
+<rect x="618" y="136" width="262" height="74" rx="8" class="d-sis"/>
+<text x="749" y="166" class="t t-mono t-s t-b k-sis" text-anchor="middle">AbortError</text>
+<text x="749" y="188" class="t t-s" text-anchor="middle">controlador.abort()</text>
+<rect x="618" y="228" width="262" height="74" rx="8" class="d-sis"/>
+<text x="749" y="258" class="t t-mono t-s t-b k-sis" text-anchor="middle">TimeoutError</text>
+<text x="749" y="280" class="t t-s" text-anchor="middle">AbortSignal.timeout(ms)</text>
+<path d="M334 160C310 160 300 86 284 86" class="ln" marker-end="url(#f07d6-a)"/>
+<path d="M334 160C310 160 300 202 284 202" class="ln" marker-end="url(#f07d6-a)"/>
+<path d="M566 160C590 160 600 81 616 81" class="ln" marker-end="url(#f07d6-a)"/>
+<path d="M566 160C590 160 600 173 616 173" class="ln" marker-end="url(#f07d6-a)"/>
+<path d="M566 160C590 160 600 265 616 265" class="ln" marker-end="url(#f07d6-a)"/>
+<path d="M20 316H880" class="ln ln-d"/>
+<text x="20" y="342" class="t t-s t-b">Para tratar el 404 como un error: </text>
+<text x="224" y="342" class="t t-mono t-s">if (!respuesta.ok) throw new Error(`${respuesta.status} en ${url}`);</text>
+<text x="20" y="364" class="t t-s t-m">Cancelar solo corta la espera del cliente: el servidor puede haber terminado el trabajo igual.</text>
+</svg></div><figcaption><b>¿Qué pasa con la promesa de <code>fetch</code>?</b> El centro es la llamada <code>fetch(url, { signal })</code>. A la izquierda, lo que <b>cumple</b> la promesa: el servidor responde <code>200</code> (con <code>ok: true</code>) o responde <code>404</code> o <code>500</code> (con <code>ok: false</code>: llegó una respuesta, aunque sea mala). A la derecha, lo que la <b>rechaza</b>: la red falla (<code>TypeError: fetch failed</code>), se llama a <code>abort()</code> (<code>AbortError</code>) o vence <code>AbortSignal.timeout</code> (<code>TimeoutError</code>). Por eso <code>try</code>/<code>catch</code> no basta: hay que mirar <code>ok</code> también.</figcaption></figure><div class="practica"><div class="practica-title"><span class="tag">En la terminal</span><h3>Deja un error sin atrapar y cancela un pedido</h3></div><p>Vas a provocar a propósito un error sin atrapar, a probar la red de seguridad y el arreglo, y a ver los cinco desenlaces de <code>fetch</code> de la figura, sin salir de tu computadora: <code>cancelar.mjs</code> levanta un servidor en <code>127.0.0.1</code> y le hace los pedidos. Desde la carpeta <code>tienda-js</code>:</p><div class="cmds"><div class="cmd-panel" data-so="win mac linux"><div class="cmd-l"><code>node cap07-asincronia/sin-atrapar.mjs olvidado</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>node cap07-asincronia/sin-atrapar.mjs sin-await</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>node cap07-asincronia/sin-atrapar.mjs vigilar</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>node cap07-asincronia/sin-atrapar.mjs con-await</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>node cap07-asincronia/cancelar.mjs</code><button type="button" class="copiar">Copiar</button></div></div></div><p>Para el código de salida del paso 2, escribe esto justo después de cada comando de <code>sin-atrapar.mjs</code>:</p><div class="cmds"><div class="cmd-tabs" role="tablist" aria-label="Sistema operativo"><button type="button" role="tab" data-so="win">Windows</button><button type="button" role="tab" data-so="mac linux">macOS y Linux</button></div><div class="cmd-panel" role="tabpanel" data-so="win"><p class="cmd-nota">Windows (PowerShell)</p><div class="cmd-l"><code>echo $LASTEXITCODE</code><button type="button" class="copiar">Copiar</button></div></div><div class="cmd-panel" role="tabpanel" data-so="mac linux"><div class="cmd-l"><code>echo $?</code><button type="button" class="copiar">Copiar</button></div></div></div><ol class="steps"><li><span>Corre los cuatro modos de <code>sin-atrapar.mjs</code>: mira qué imprime primero, dónde aparece la traza del error y si entra el <code>catch</code> de <code>sin-await</code>.</span></li><li><span>Averigua el código de salida de cada uno con el comando de arriba.</span></li><li><span>Corre <code>cancelar.mjs</code>, lee las cinco líneas que imprime y busca, en el código, cuál es el <code>fetch</code> de cada una.</span></li><li><span>Abre <code>cap07-asincronia/cancelar.mjs</code>, cambia el <code>500</code> de <code>AbortSignal.timeout(500)</code> por <code>3000</code> y vuelve a correrlo. Al terminar, deshaz el cambio.</span></li></ol><p><b>Qué observar:</b> en <code>olvidado</code> y en <code>sin-await</code> sale <code>fin del script</code> primero, y la traza de <code>Error: 503: servidor no disponible</code> aparece cien milisegundos después, cuando la promesa se rechaza; el programa termina con código 1, y en <code>sin-await</code> el mensaje <code>atrapado:</code> nunca sale. Con <code>vigilar</code>, el manejador global escribe <code>sin atrapar: 503: servidor no disponible</code> (y el código es 1 porque el programa lo fija con <code>process.exitCode</code>). Con <code>con-await</code>, el <code>catch</code> imprime <code>atrapado: 503: servidor no disponible</code> y el código es 0; ahí <code>atrapado:</code> sale antes que <code>fin del script</code> porque el <code>await</code> de nivel superior detiene el script hasta que la promesa se asienta, así que el resto del archivo corre después. En <code>cancelar.mjs</code>, la línea 1 imprime <code>200, 6 pedidos, ventas 60.89 USD</code>: el <code>fetch</code> y el cálculo de ventas con los mismos datos del capítulo. La línea 2 muestra un <code>404</code> con la promesa <b>cumplida</b> y <code>ok = false</code>. Las líneas 3 y 4 son los dos nombres de un pedido cancelado, <code>AbortError</code> (a mano) y <code>TimeoutError</code> (por tiempo). La línea 5 es el único rechazo por la red: <code>TypeError: fetch failed</code>. Con <code>3000</code>, el <code>/lento</code> responde a los 2 segundos, antes del límite, y la línea 4 desaparece.</p></div><div class="caso"><b>Un caso real</b><p>Un tablero de ventas de una cadena de tiendas de la región pide, al abrirse, cuatro cosas distintas: los pedidos del día, el inventario, las metas y las alertas. Con <code>await</code> en fila, el tablero tardaba la suma de las cuatro respuestas. Cuando lo pasaron a <code>Promise.allSettled</code>, la carga bajó a lo que tarda la más lenta, y como cada tarjeta se dibuja con el resultado que le tocó, una API caída ya no tumbaba todo el tablero: la tarjeta afectada mostraba «no disponible» con un botón de reintento, y las otras tres funcionaban. El buscador de productos hace algo parecido: cada letra lanza un <code>fetch</code>, y cuando el usuario escribe la siguiente se aborta la petición anterior con su <code>AbortController</code>, para que una respuesta lenta de «ar» no pise la respuesta de «arroz». Los dos casos son los de este capítulo: decidir qué esperar junto y qué cancelar.</p></div></section>
+<section><h2>Lo que te llevas</h2><div class="prose"><p><b>Escribir código asíncrono que se lee como síncrono, sin olvidar el error.</b> El problema era esperar un resultado que tarda sin congelar el hilo. El callback lo resolvió con un número de teléfono: una función que otro llama cuando termina, con el costo de la escalera, el error repetido en cada nivel y el control en manos ajenas. La promesa lo convirtió en un valor (pendiente, cumplida o rechazada, y ya no cambia) que se encadena con <code>.then</code> y se atrapa con <code>.catch</code>. <code>async</code>/<code>await</code> lo escribió en fila, con el <code>try</code>/<code>catch</code> de siempre, sabiendo que <code>await</code> pausa la función y no el hilo. Los pasos independientes se piden juntos con <code>all</code>, <code>allSettled</code>, <code>race</code> o <code>any</code>, según qué se quiera hacer con un fallo. Y el error que nadie atrapa (una promesa suelta, un <code>await</code> olvidado, un <code>forEach</code> con <code>async</code>) detiene a Node o se pierde en la consola del navegador, así que el <code>await</code> y el <code>catch</code> van en el sitio de la llamada. En el <a href="https://aaramirez.github.io/javascript/08-modulos.html" target="_blank" rel="noopener">capítulo 8</a>, el código se parte en archivos, y el <code>await</code> de nivel superior y <code>import()</code> dinámico usan lo que aprendiste aquí.</p></div></section>
+<section><h2>Pruébate</h2><div class="quiz"><h3>Pruébate</h3><details><summary>¿En qué estados puede estar una promesa y desde cuáles puede cambiar?</summary><p>Pendiente, cumplida y rechazada. Solo la pendiente cambia, una vez, a cumplida o a rechazada; una promesa asentada no vuelve atrás ni cambia de valor.</p></details><details><summary>¿Por qué el código de un <code>.then</code> nunca corre en el mismo instante en que se engancha, aunque la promesa ya esté cumplida?</summary><p>Porque se encola como microtarea y espera a que termine el código síncrono actual. Así el orden es siempre el mismo: primero el código síncrono, luego las microtareas.</p></details><details><summary>¿Qué devuelve una función <code>async</code> y qué hace <code>await</code> con el hilo?</summary><p>Siempre devuelve una promesa. <code>await</code> pausa solo esa función; el hilo queda libre para el event loop, y lo que sigue al <code>await</code> corre después como una microtarea.</p></details><details><summary>Dos pedidos independientes de 400 y 700 ms: ¿cuánto tarda cada forma de esperarlos?</summary><p>Uno tras otro con <code>await</code>, 1,1 segundos (400 más 700); juntos con <code>Promise.all</code>, 0,7 segundos, lo que tarda el más lento.</p></details><details><summary>¿Qué combinador usarías para mostrar un tablero con tarjetas que se cargan por separado, aunque alguna falle?</summary><p><code>Promise.allSettled</code>: espera a todas y devuelve el resultado de cada una, cumplida o rechazada, sin rechazarse nunca.</p></details><details><summary>¿Por qué un <code>try</code>/<code>catch</code> alrededor de <code>pedirPedidos({ falla: true })</code> sin <code>await</code> no atrapa el error?</summary><p>Porque la promesa se rechaza después de que el bloque terminó. Sin <code>await</code>, la función no espera a la promesa y el <code>catch</code> ya no está activo cuando llega el rechazo.</p></details><details><summary>¿Qué devuelve <code>fetch</code> cuando el servidor responde 404?</summary><p>Una promesa que se cumple con un <code>Response</code> cuyo <code>ok</code> es <code>false</code> y cuyo <code>status</code> es 404. <code>fetch</code> solo se rechaza ante un error de red o una cancelación.</p></details></div></section>
+<section><h2>Para investigar</h2><div class="investiga"><h3>Para investigar</h3><p class="hint">Estas preguntas no se responden en el capítulo: búscalas por tu cuenta.</p><ol><li>¿Qué hace <code>for await…of</code> y con qué tipo de objetos sirve?<small>Pista: busca «JavaScript for await of async iterator».</small></li><li>¿Qué problema resuelve <code>Promise.withResolvers()</code> frente a crear la promesa con <code>new Promise(…)</code>?<small>Pista: busca «Promise.withResolvers».</small></li><li>¿Qué es un <i>thenable</i> y por qué <code>await</code> y <code>Promise.resolve</code> lo aceptan?<small>Pista: busca «thenable Promises/A+».</small></li><li>¿Qué es el <i>debounce</i> (esperar a que el usuario deje de escribir antes de pedir) y en qué se diferencia de abortar la petición anterior? ¿Se pueden usar juntos?<small>Pista: busca «debounce vs abort fetch search input».</small></li><li>¿Qué es el reintento con retroceso exponencial (<i>exponential backoff</i>) y cuándo conviene al pedir datos a un servidor?<small>Pista: busca «exponential backoff retry».</small></li></ol></div></section>
+<section><h2>Para saber más</h2><div class="vids"><span>Para saber más</span><a class="vid" href="https://developer.mozilla.org/es/docs/Web/JavaScript/Guide/Using_promises" target="_blank" rel="noopener">Usar promesas <small>la guía de MDN (<i>Mozilla Developer Network</i>, la documentación abierta de Mozilla) sobre promesas, encadenado y manejo de errores, en español</small></a><a class="vid" href="https://developer.mozilla.org/es/docs/Web/JavaScript/Reference/Global_Objects/Promise" target="_blank" rel="noopener">Promise <small>la referencia de MDN con <code>all</code>, <code>allSettled</code>, <code>race</code> y <code>any</code>, en español</small></a><a class="vid" href="https://developer.mozilla.org/es/docs/Web/JavaScript/Reference/Statements/async_function" target="_blank" rel="noopener">async function <small>la referencia de MDN para <code>async</code> y <code>await</code>, en español</small></a><a class="vid" href="https://developer.mozilla.org/en-US/docs/Web/API/AbortController" target="_blank" rel="noopener">AbortController <small>cómo cancelar un <code>fetch</code>, con ejemplos, en inglés</small></a><a class="vid" href="https://developer.mozilla.org/en-US/docs/Web/API/Window/fetch" target="_blank" rel="noopener">fetch() <small>la referencia de <code>fetch</code>: cuándo se rechaza y cuándo no, en inglés</small></a><a class="vid" href="https://promisesaplus.com/" target="_blank" rel="noopener">Promises/A+ <small>la especificación de 2012 que ordenó las promesas antes de que entraran al lenguaje, en inglés</small></a><a class="vid" href="https://nodejs.org/api/process.html" target="_blank" rel="noopener">Event: unhandledRejection <small>la documentación de Node sobre los rechazos no manejados y sus modos, en inglés</small></a><a class="vid" href="https://aaramirez.github.io/backend/03-concurrencia.html" target="_blank" rel="noopener">Concurrencia en Backend y APIs <small>los modelos de concurrencia comparados: hilos, event loop, goroutines y actores</small></a></div></section>
+<label class="got"><input type="checkbox" id="got"> Lo tengo claro</label>
+<nav class="pager" id="pager" aria-label="Capítulo anterior y siguiente"></nav>
+</main>
+</div>
+<footer><span>Generado, editado y curado por <a href="https://www.linkedin.com/in/alexander-ramirez-morales/" target="_blank" rel="noopener">Alexander A. Ramírez M.</a></span><span>El contenido se comparte bajo la licencia <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.es" target="_blank" rel="noopener">CC BY-SA 4.0, Atribución/Reconocimiento-CompartirIgual 4.0 Internacional</a>.</span><span>© 2002–<span data-anio>2026</span> Alexander A. Ramírez M. · <a href="https://www.linkedin.com/in/alexander-ramirez-morales/" target="_blank" rel="noopener">LinkedIn</a> · <a href="https://github.com/aaramirez" target="_blank" rel="noopener">GitHub</a></span><script>document.querySelectorAll('[data-anio]').forEach(function (e) { e.textContent = new Date().getFullYear(); });</script></footer>
+</div>
+<script src="assets/lab.js"></script>
+<script>
+(function(){
+  const raiz=document.querySelector('[id="07-lab-1"]');
+  const $=s=>raiz.querySelector(s);
+  /* ---- núcleo copiado de tienda.mjs ---- */
+  const PRODUCTOS=[
+    {codigo:"P01",nombre:"Pan",precio:0.25,existencias:120},{codigo:"P02",nombre:"Leche",precio:1.10,existencias:30},
+    {codigo:"P03",nombre:"Huevos (docena)",precio:2.40,existencias:15},{codigo:"P04",nombre:"Arroz (kilo)",precio:1.35,existencias:40},
+    {codigo:"P05",nombre:"Café (250 g)",precio:3.80,existencias:12},{codigo:"P06",nombre:"Azúcar (kilo)",precio:1.20,existencias:25},
+    {codigo:"P07",nombre:"Jabón",precio:0.90,existencias:20},{codigo:"P08",nombre:"Gaseosa (2 litros)",precio:1.75,existencias:18}];
+  const PEDIDOS=[
+    {id:101,hora:"08:15",lineas:[{codigo:"P01",cantidad:10},{codigo:"P02",cantidad:2}],pago:"efectivo",estado:"entregado"},
+    {id:102,hora:"09:05",lineas:[{codigo:"P03",cantidad:1},{codigo:"P05",cantidad:2},{codigo:"P06",cantidad:1}],pago:"transferencia",estado:"entregado"},
+    {id:103,hora:"10:40",lineas:[{codigo:"P04",cantidad:5},{codigo:"P05",cantidad:3},{codigo:"P08",cantidad:2}],pago:"transferencia",estado:"entregado"},
+    {id:104,hora:"11:20",lineas:[{codigo:"P02",cantidad:3},{codigo:"P07",cantidad:2}],pago:"efectivo",estado:"cancelado"},
+    {id:105,hora:"12:10",lineas:[{codigo:"P08",cantidad:6},{codigo:"P01",cantidad:20},{codigo:"P06",cantidad:2}],pago:"efectivo",estado:"entregado"},
+    {id:106,hora:"16:30",lineas:[{codigo:"P03",cantidad:2},{codigo:"P02",cantidad:4}],pago:"transferencia",estado:"pendiente"}];
+  const IMPUESTO=0.12,DESCUENTO=0.05,UMBRAL_DESCUENTO=20;
+  const buscarProducto=codigo=>PRODUCTOS.find(p=>p.codigo===codigo);
+  const aCentavos=usd=>Math.round(usd*100);
+  function subtotalPedido(pedido){
+    const centavos=pedido.lineas.reduce((suma,l)=>suma+aCentavos(buscarProducto(l.codigo).precio)*l.cantidad,0);
+    return centavos/100;
+  }
+  function totalPedido(pedido){
+    const sub=aCentavos(subtotalPedido(pedido));
+    const conDescuento=sub>=UMBRAL_DESCUENTO*100?sub*(1-DESCUENTO):sub;
+    return Math.round(conDescuento*(1+IMPUESTO))/100;
+  }
+  const formatear=usd=>`${usd.toFixed(2)} USD`;
+  const ventasDelDia=pedidos=>pedidos.filter(p=>p.estado==="entregado").map(totalPedido)
+    .reduce((a,b)=>Math.round((a+b)*100)/100,0);
+  function pedirPedidos({demora=800,falla=false}={}){
+    return new Promise((resolver,rechazar)=>{
+      setTimeout(()=>(falla?rechazar(new Error("503: servidor no disponible")):resolver(structuredClone(PEDIDOS))),demora);
+    });
+  }
+  function guardarResumen(resumen,{demora=300,falla=false}={}){
+    return new Promise((resolver,rechazar)=>{
+      setTimeout(()=>(falla?rechazar(new Error("500: no se pudo guardar el resumen")):resolver({guardado:true,...resumen})),demora);
+    });
+  }
+  function enviarAviso(texto,{demora=200}={}){
+    return new Promise(resolver=>setTimeout(()=>resolver(`aviso enviado: ${texto}`),demora));
+  }
+  /* ---- fin del núcleo ---- */
+
+  const CODIGO={
+    callbacks:[
+      'pedirPedidosCb(opc, (error, pedidos) => {',
+      '  if (error) return listo(error);',
+      '  guardarResumenCb({ ventas }, opc, (error, guardado) => {',
+      '    if (error) return listo(error);',
+      '    enviarAvisoCb(texto, opc, (error, aviso) => {',
+      '      if (error) return listo(error);',
+      '      listo(null, aviso);',
+      '    });',
+      '  });',
+      '});'],
+    promesas:[
+      'pedirPedidos(opc)',
+      '  .then((pedidos) => guardarResumen({ ventas: ventasDelDia(pedidos) }, opc))',
+      '  .then((guardado) => enviarAviso(textoDe(guardado), opc))',
+      '  .then((aviso) => console.log(aviso))',
+      '  .catch((error) => console.log("error:", error.message))',
+      '  .finally(() => console.log("fin"));'],
+    asyncawait:[
+      'try {',
+      '  const pedidos = await pedirPedidos(opc);',
+      '  const guardado = await guardarResumen({ ventas }, opc);',
+      '  const aviso = await enviarAviso(texto, opc);',
+      '  console.log(aviso);',
+      '} catch (error) {',
+      '  console.log("error:", error.message);',
+      '} finally {',
+      '  console.log("fin");',
+      '}']
+  };
+  // Línea que se resalta: esperando cada paso, éxito final, error de cada paso y fin.
+  const LINEAS={
+    callbacks:{espera:[0,2,4],listo:6,error:[1,3,5],fin:-1},
+    promesas:{espera:[0,1,2],listo:3,error:[4,4,4],fin:5},
+    asyncawait:{espera:[1,2,3],listo:4,error:[6,6,6],fin:8}
+  };
+  const NOMBRES={callbacks:'callbacks',promesas:'promesas',asyncawait:'async/await'};
+  const PASOS=['pedirPedidos','guardarResumen','enviarAviso'];
+  const DONDE={callbacks:'se revisó en cada nivel, con un if (error) por paso',promesas:'se atrapó en un solo lugar, el catch del final',asyncawait:'se atrapó en un solo lugar, el try/catch'};
+  const ESTILOS=[['callbacks','callbacks'],['promesas','promesas'],['asyncawait','async/await']];
+  const DEMORAS=[[200,'200 ms'],[400,'400 ms'],[700,'700 ms']];
+  const FALLAS=[['ninguno','en ninguna parte'],['pedir','al pedir los pedidos'],['guardar','al guardar el resumen']];
+  let estilo='callbacks',demora=400,falla='ninguno',corriendo=false,t0=0,escala=1400,raf=0;
+  let pasos,log,ultimo={};
+  const reset=()=>{pasos=[0,1,2].map(()=>({ini:null,fin:null,ok:null}));log=[];};
+  reset();
+
+  function botones(cont,items,actual,alElegir){
+    cont.textContent='';
+    items.forEach(([k,txt])=>{
+      const b=document.createElement('button');b.type='button';b.textContent=txt;
+      b.setAttribute('aria-pressed',String(k===actual));b.disabled=corriendo;
+      b.addEventListener('click',()=>alElegir(k));cont.appendChild(b);
+    });
+  }
+  function pintarControles(){
+    botones($('[data-g="estilo"]'),ESTILOS,estilo,k=>{estilo=k;limpiar();});
+    botones($('[data-g="demora"]'),DEMORAS,demora,k=>{demora=k;limpiar();});
+    botones($('[data-g="falla"]'),FALLAS,falla,k=>{falla=k;limpiar();});
+    raiz.querySelector('[data-a="ejecutar"]').disabled=corriendo;
+    raiz.querySelector('[data-a="reiniciar"]').disabled=corriendo;
+  }
+  function pintarCodigo(activa,mala){
+    const pre=$('pre.j7l1-cod');pre.textContent='';
+    CODIGO[estilo].forEach((txt,i)=>{
+      const s=document.createElement('span');s.className='j7l1-l'+(i===activa?(mala?' j7l1-mal':' j7l1-on'):'');
+      s.textContent=txt||' ';pre.appendChild(s);
+    });
+  }
+  const NS='http://www.w3.org/2000/svg';
+  function el(tag,attrs,texto){
+    const e=document.createElementNS(NS,tag);
+    for(const k in attrs)e.setAttribute(k,attrs[k]);
+    if(texto!==undefined)e.textContent=texto;return e;
+  }
+  function dibujar(ahora){
+    const svg=$('svg.j7l1-tl');svg.textContent='';
+    const X0=130,W=490,esc=escala;
+    for(let t=0;t<=esc;t+=Math.max(200,Math.round(esc/7/100)*100)){
+      const x=X0+W*t/esc;
+      svg.appendChild(el('line',{x1:x,y1:14,x2:x,y2:128,style:'stroke:var(--line);stroke-dasharray:3 5'}));
+      svg.appendChild(el('text',{x:x,y:148,'text-anchor':'middle',style:'fill:var(--muted);font-size:10px'},t+' ms'));
+    }
+    pasos.forEach((p,i)=>{
+      const y=22+i*36;
+      svg.appendChild(el('text',{x:8,y:y+19,style:'fill:var(--ink);font-size:12px;font-family:var(--f-mono)'},PASOS[i]));
+      svg.appendChild(el('rect',{x:X0,y:y,width:W,height:26,rx:5,style:'fill:var(--paper);stroke:var(--line)'}));
+      if(p.ini!==null){
+        const fin=p.fin!==null?p.fin:ahora;
+        const w=Math.max(2,W*Math.min(fin-p.ini,esc)/esc);
+        const color=p.ok===false?'var(--warm)':(p.ok===true?'var(--good)':'var(--accent)');
+        svg.appendChild(el('rect',{x:X0+W*p.ini/esc,y:y,width:w,height:26,rx:5,style:'fill:'+color+';opacity:.85'}));
+        if(p.fin!==null)svg.appendChild(el('text',{x:Math.min(X0+W*p.ini/esc+w+4,X0+W-30),y:y+17,style:'fill:var(--ink);font-size:11px'},p.ok?'✔':'✖'));
+      }else if(!corriendo&&log.length){
+        svg.appendChild(el('text',{x:X0+8,y:y+17,style:'fill:var(--muted);font-size:11px'},'no se ejecutó'));
+      }
+    });
+  }
+  function pintarLog(){
+    $('pre.j7l1-log').textContent=log.map(l=>'+'+String(Math.round(l.t)).padStart(5,' ')+' ms  '+l.txt).join('\n')||'Pulsa «Ejecutar».';
+  }
+  function limpiar(){
+    cancelAnimationFrame(raf);corriendo=false;reset();escala=3*demora+100;
+    pintarControles();pintarCodigo(-1);dibujar(0);pintarLog();
+    $('.readout span').textContent='Elige un estilo, la demora y dónde falla, y pulsa «Ejecutar»: el mismo trabajo da el mismo resultado en los tres estilos.';
+  }
+
+  /* ---- los tres estilos, con los pasos instrumentados ---- */
+  const ahora=()=>performance.now()-t0;
+  const coma=s=>s.replace(/(\d)\.(\d)/g,'$1,$2');
+  const ctx={
+    ini(i){pasos[i].ini=ahora();},
+    fin(i,ok){pasos[i].fin=ahora();pasos[i].ok=ok;},
+    salida(txt){log.push({t:ahora(),txt:coma(txt)});pintarLog();},
+    linea(n,mala){pintarCodigo(n,mala);}
+  };
+  const L=()=>LINEAS[estilo];
+  const opc=i=>({demora,falla:(falla==='pedir'&&i===0)||(falla==='guardar'&&i===1)});
+  // pasos con callback (error-first)
+  function pedirCb(o,cb){ctx.ini(0);ctx.linea(L().espera[0]);
+    setTimeout(()=>{if(o.falla){ctx.fin(0,false);cb(new Error("503: servidor no disponible"));}else{ctx.fin(0,true);cb(null,structuredClone(PEDIDOS));}},o.demora);}
+  function guardarCb(r,o,cb){ctx.ini(1);ctx.linea(L().espera[1]);
+    setTimeout(()=>{if(o.falla){ctx.fin(1,false);cb(new Error("500: no se pudo guardar el resumen"));}else{ctx.fin(1,true);cb(null,{guardado:true,...r});}},o.demora);}
+  function avisarCb(t,o,cb){ctx.ini(2);ctx.linea(L().espera[2]);
+    setTimeout(()=>{ctx.fin(2,true);cb(null,`aviso enviado: ${t}`);},o.demora);}
+  // pasos con promesa (los de tienda.mjs, medidos)
+  const medir=(i,p)=>{ctx.ini(i);ctx.linea(L().espera[i]);return p.then(v=>{ctx.fin(i,true);return v;},e=>{ctx.fin(i,false);throw e;});};
+  const pedir=o=>medir(0,pedirPedidos(o));
+  const guardar=(r,o)=>medir(1,guardarResumen(r,o));
+  const avisar=(t,o)=>medir(2,enviarAviso(t,o));
+
+  function conCallbacks(termina){
+    const listo=(error,aviso)=>{
+      if(error){ctx.salida('error: '+error.message);}else{ctx.salida(aviso);}
+      ctx.salida('fin');termina(error?error.message:aviso);
+    };
+    pedirCb(opc(0),(error,pedidos)=>{
+      if(error){ctx.linea(L().error[0],true);return listo(error);}
+      ctx.linea(L().espera[1]);
+      const ventas=ventasDelDia(pedidos);
+      guardarCb({ventas},opc(1),(error,guardado)=>{
+        if(error){ctx.linea(L().error[1],true);return listo(error);}
+        avisarCb(`ventas del día ${formatear(guardado.ventas)}`,opc(2),(error,aviso)=>{
+          if(error){ctx.linea(L().error[2],true);return listo(error);}
+          ctx.linea(L().listo);listo(null,aviso);
+        });
+      });
+    });
+  }
+  function conPromesas(termina){
+    let msg='';
+    pedir(opc(0))
+      .then(pedidos=>guardar({ventas:ventasDelDia(pedidos)},opc(1)))
+      .then(guardado=>avisar(`ventas del día ${formatear(guardado.ventas)}`,opc(2)))
+      .then(aviso=>{ctx.linea(L().listo);ctx.salida(aviso);msg=aviso;})
+      .catch(error=>{ctx.linea(L().error[0],true);ctx.salida('error: '+error.message);msg=error.message;})
+      .finally(()=>{ctx.salida('fin');termina(msg);});
+  }
+  async function conAsync(termina){
+    let msg='';
+    try{
+      const pedidos=await pedir(opc(0));
+      const guardado=await guardar({ventas:ventasDelDia(pedidos)},opc(1));
+      const aviso=await avisar(`ventas del día ${formatear(guardado.ventas)}`,opc(2));
+      ctx.linea(L().listo);ctx.salida(aviso);msg=aviso;
+    }catch(error){
+      ctx.linea(L().error[0],true);ctx.salida('error: '+error.message);msg=error.message;
+    }finally{
+      ctx.salida('fin');termina(msg);
+    }
+  }
+  const IMPL={callbacks:conCallbacks,promesas:conPromesas,asyncawait:conAsync};
+
+  function cuadro(){
+    dibujar(ahora());
+    if(corriendo)raf=requestAnimationFrame(cuadro);
+  }
+  function ejecutar(){
+    if(corriendo)return;
+    reset();escala=3*demora+100;corriendo=true;t0=performance.now();
+    pintarControles();pintarLog();
+    ctx.salida('pidiendo los pedidos…');
+    raf=requestAnimationFrame(cuadro);
+    IMPL[estilo](msg=>{
+      const total=Math.round(ahora());
+      corriendo=false;cancelAnimationFrame(raf);dibujar(ahora());pintarControles();
+      ultimo[estilo]={msg:coma(msg),total};
+      pintarTabla();
+      const omitidos=pasos.filter(p=>p.ini===null).length;
+      $('.readout span').textContent=
+        (falla==='ninguno'
+          ?'Con '+NOMBRES[estilo]+' los tres pasos corrieron en fila y terminaron a los '+total+' ms (tres pasos de '+demora+' ms): '+coma(msg)+'.'
+          :'Con '+NOMBRES[estilo]+' el error ('+coma(msg)+') llegó a los '+total+' ms y '+DONDE[estilo]+'; '+(omitidos?omitidos+(omitidos===1?' paso no se ejecutó.':' pasos no se ejecutaron.'):'ningún paso quedó sin ejecutar.'));
+    });
+  }
+  function pintarTabla(){
+    const tb=$('.j7l1-tab tbody');tb.textContent='';
+    ESTILOS.forEach(([k,n])=>{
+      const tr=document.createElement('tr');
+      const u=ultimo[k];
+      [n,u?u.msg:'—',u?u.total+' ms':'—'].forEach(t=>{const td=document.createElement('td');td.textContent=t;tr.appendChild(td);});
+      tb.appendChild(tr);
+    });
+  }
+  raiz.querySelector('[data-a="ejecutar"]').addEventListener('click',ejecutar);
+  raiz.querySelector('[data-a="reiniciar"]').addEventListener('click',()=>{ultimo={};pintarTabla();limpiar();});
+  pintarTabla();limpiar();
+})();
+</script>
+<script>
+(function(){
+  const raiz=document.querySelector('[id="07-lab-2"]');
+  const $=s=>raiz.querySelector(s);
+  /* ---- núcleo copiado de tienda.mjs (solo lo que usa este laboratorio) ---- */
+  const PEDIDOS=[
+    {id:101,hora:"08:15",lineas:[{codigo:"P01",cantidad:10},{codigo:"P02",cantidad:2}],pago:"efectivo",estado:"entregado"},
+    {id:102,hora:"09:05",lineas:[{codigo:"P03",cantidad:1},{codigo:"P05",cantidad:2},{codigo:"P06",cantidad:1}],pago:"transferencia",estado:"entregado"},
+    {id:103,hora:"10:40",lineas:[{codigo:"P04",cantidad:5},{codigo:"P05",cantidad:3},{codigo:"P08",cantidad:2}],pago:"transferencia",estado:"entregado"},
+    {id:104,hora:"11:20",lineas:[{codigo:"P02",cantidad:3},{codigo:"P07",cantidad:2}],pago:"efectivo",estado:"cancelado"},
+    {id:105,hora:"12:10",lineas:[{codigo:"P08",cantidad:6},{codigo:"P01",cantidad:20},{codigo:"P06",cantidad:2}],pago:"efectivo",estado:"entregado"},
+    {id:106,hora:"16:30",lineas:[{codigo:"P03",cantidad:2},{codigo:"P02",cantidad:4}],pago:"transferencia",estado:"pendiente"}];
+  function pedirPedidos({demora=800,falla=false}={}){
+    return new Promise((resolver,rechazar)=>{
+      setTimeout(()=>(falla?rechazar(new Error("503: servidor no disponible")):resolver(structuredClone(PEDIDOS))),demora);
+    });
+  }
+  /* ---- fin del núcleo ---- */
+
+  const DEM=[400,700,300];
+  const MODOS=[['sec','uno tras otro'],['all','Promise.all'],['settled','allSettled'],['race','race'],['any','any']];
+  const CODIGO={
+    sec:'const a = await traer(400);\nconst b = await traer(700);\nconst c = await traer(300);\nreturn [a, b, c];',
+    all:'await Promise.all([traer(400), traer(700), traer(300)]);',
+    settled:'const r = await Promise.allSettled([traer(400), traer(700), traer(300)]);\nreturn r.map((x) => x.status);',
+    race:'await Promise.race([traer(400), traer(700), traer(300)]);',
+    any:'await Promise.any([traer(400), traer(700), traer(300)]);'
+  };
+  const MAX=1500;
+  let modo='all',falla=false,corriendo=false,t0=0,raf=0,reg,comb,pend,fin;
+  const ahora=()=>performance.now()-t0;
+  const reset=()=>{reg=DEM.map(()=>({ini:null,fin:null,ok:null}));comb=null;pend=0;fin=false;};
+  reset();
+
+  function botones(){
+    const cont=$('[data-g="modo"]');cont.textContent='';
+    MODOS.forEach(([k,txt])=>{
+      const b=document.createElement('button');b.type='button';b.textContent=txt;
+      b.setAttribute('aria-pressed',String(k===modo));b.disabled=corriendo;
+      b.addEventListener('click',()=>{modo=k;limpiar();});cont.appendChild(b);
+    });
+    $('[data-c="falla"]').disabled=corriendo;
+    $('[data-a="ejecutar"]').disabled=corriendo;
+    $('[data-a="reiniciar"]').disabled=corriendo;
+  }
+  const NS='http://www.w3.org/2000/svg';
+  function el(tag,attrs,texto){
+    const e=document.createElementNS(NS,tag);
+    for(const k in attrs)e.setAttribute(k,attrs[k]);
+    if(texto!==undefined)e.textContent=texto;return e;
+  }
+  function dibujar(t){
+    const svg=$('svg.j7l2-tl');svg.textContent='';
+    const X0=120,W=500;
+    for(let ms=0;ms<=MAX;ms+=250){
+      const x=X0+W*ms/MAX;
+      svg.appendChild(el('line',{x1:x,y1:8,x2:x,y2:150,style:'stroke:var(--line);stroke-dasharray:3 5'}));
+      svg.appendChild(el('text',{x:x,y:170,'text-anchor':'middle',style:'fill:var(--muted);font-size:10px'},ms+' ms'));
+    }
+    reg.forEach((r,i)=>{
+      const y=16+i*40;
+      svg.appendChild(el('text',{x:8,y:y+20,style:'fill:var(--ink);font-size:12px;font-family:var(--f-mono)'},'pedido '+DEM[i]+' ms'));
+      svg.appendChild(el('rect',{x:X0,y:y,width:W,height:28,rx:5,style:'fill:var(--paper);stroke:var(--line)'}));
+      if(r.ini===null)return;
+      const f=r.fin!==null?r.fin:t;
+      const xi=X0+W*r.ini/MAX,xf=X0+W*Math.min(f,MAX)/MAX;
+      const color=r.ok===false?'var(--warm)':(r.ok===true?'var(--good)':'var(--accent)');
+      const corte=comb!==null?Math.min(Math.max(comb,r.ini),f):f;
+      // lo que ocurre antes de que el combinador se asiente, y lo que sigue corriendo después
+      svg.appendChild(el('rect',{x:xi,y:y,width:Math.max(2,X0+W*Math.min(corte,MAX)/MAX-xi),height:28,rx:5,style:'fill:'+color+';opacity:.9'}));
+      if(comb!==null&&f>comb){
+        svg.appendChild(el('rect',{x:X0+W*comb/MAX,y:y,width:Math.max(0,xf-(X0+W*comb/MAX)),height:28,rx:5,style:'fill:var(--muted);opacity:.35'}));
+      }
+      if(r.fin!==null)svg.appendChild(el('text',{x:Math.min(xf+5,X0+W-12),y:y+19,style:'fill:var(--ink);font-size:11px'},r.ok?'✔':'✖'));
+    });
+    if(comb!==null){
+      const x=X0+W*comb/MAX;
+      svg.appendChild(el('line',{x1:x,y1:4,x2:x,y2:150,style:'stroke:var(--accent);stroke-width:2'}));
+      const izq=x>X0+W*0.7;
+      svg.appendChild(el('text',{x:x+(izq?-6:6),y:146,'text-anchor':izq?'end':'start',style:'fill:var(--accent);font-size:11px;font-weight:700'},'se asienta a los '+Math.round(comb)+' ms'));
+    }
+  }
+  function traer(i){
+    const r=reg[i];r.ini=ahora();pend++;
+    return pedirPedidos({demora:DEM[i],falla:falla&&i===2}).then(
+      ()=>{r.fin=ahora();r.ok=true;pend--;revisar();return DEM[i];},
+      e=>{r.fin=ahora();r.ok=false;pend--;revisar();throw e;});
+  }
+  const redondea=n=>Math.round(n);
+  function mensaje(){
+    const t=redondea(comb),tmax=redondea(Math.max(...reg.map(r=>r.fin)));
+    const fallo=falla;
+    switch(modo){
+      case 'sec':
+        return fallo?'Uno tras otro, el tercer pedido arrancó recién a los 1100 ms (400 + 700), falló 300 ms después, a los '+t+' ms, y ahí el await lanzó el error: el fallo llega al final porque cada pedido esperó al anterior.'
+                    :'Uno tras otro, cada pedido esperó al anterior: el total fue de '+t+' ms (400 + 700 + 300 = 1400). Es la suma.';
+      case 'all':
+        return fallo?'Promise.all se rechazó a los '+t+' ms, apenas falló el pedido de 300 ms. Los otros dos no se cancelaron: siguieron hasta los '+tmax+' ms (barras grises) y su resultado se descartó.'
+                    :'Promise.all se cumplió a los '+t+' ms: lo que tarda el más lento (700 ms), no la suma de 1400 ms.';
+      case 'settled':
+        return 'Promise.allSettled esperó a los tres, aunque '+(fallo?'uno falló':'ninguno fallara')+', y se cumplió a los '+t+' ms con el estado de cada uno. Nunca se rechaza.';
+      case 'race':
+        return fallo?'Promise.race se rechazó a los '+t+' ms: el primero en asentarse fue el pedido que falló. Los otros dos siguieron hasta los '+tmax+' ms (barras grises).'
+                    :'Promise.race se cumplió a los '+t+' ms con el primero que terminó, el de 300 ms. Los otros dos no se cancelaron: siguieron hasta los '+tmax+' ms (barras grises).';
+      case 'any':
+        return fallo?'Promise.any ignoró el fallo del pedido de 300 ms y se cumplió a los '+t+' ms con el primero que sí funcionó, el de 400 ms. Los otros siguieron hasta los '+tmax+' ms.'
+                    :'Promise.any se cumplió a los '+t+' ms con el primero que se cumplió, el de 300 ms. Los otros dos siguieron hasta los '+tmax+' ms (barras grises).';
+    }
+  }
+  function asentar(ok,texto){
+    if(comb===null){comb=ahora();$('pre.j7l2-res').textContent='Resultado: '+(ok?'cumplida con ':'rechazada con ')+texto;}
+    revisar();
+  }
+  function revisar(){
+    if(fin||comb===null||pend>0||reg.some(r=>r.ini===null&&modo!=='sec'))return;
+    fin=true;corriendo=false;cancelAnimationFrame(raf);
+    botones();dibujar(ahora());
+    $('.readout span').textContent=mensaje();
+  }
+  const ok=(v)=>asentar(true,JSON.stringify(v)),mal=(e)=>asentar(false,e instanceof AggregateError?'AggregateError':e.message);
+  async function secuencial(){return [await traer(0),await traer(1),await traer(2)];}
+  function lanzar(){
+    const todos=()=>[traer(0),traer(1),traer(2)];
+    if(modo==='sec')return secuencial().then(ok,mal);
+    if(modo==='all')return Promise.all(todos()).then(ok,mal);
+    if(modo==='settled')return Promise.allSettled(todos()).then(rs=>ok(rs.map(r=>r.status)),mal);
+    if(modo==='race')return Promise.race(todos()).then(ok,mal);
+    return Promise.any(todos()).then(ok,mal);
+  }
+  function cuadro(){dibujar(ahora());if(corriendo)raf=requestAnimationFrame(cuadro);}
+  function limpiar(){
+    cancelAnimationFrame(raf);corriendo=false;reset();botones();
+    $('pre.j7l2-cod').textContent=CODIGO[modo];
+    $('pre.j7l2-res').textContent='Resultado: todavía no se ejecutó.';
+    dibujar(0);
+    $('.readout span').textContent='Elige cómo se piden los tres pedidos y pulsa «Ejecutar». Después marca la casilla y vuelve a ejecutar: mira qué hace cada combinador con el pedido que falla.';
+  }
+  function ejecutar(){
+    if(corriendo)return;
+    falla=$('[data-c="falla"]').checked;
+    reset();corriendo=true;t0=performance.now();botones();
+    $('pre.j7l2-res').textContent='Resultado: esperando…';
+    raf=requestAnimationFrame(cuadro);
+    lanzar();
+  }
+  $('[data-a="ejecutar"]').addEventListener('click',ejecutar);
+  $('[data-a="reiniciar"]').addEventListener('click',limpiar);
+  $('[data-c="falla"]').addEventListener('change',()=>{falla=$('[data-c="falla"]').checked;});
+  limpiar();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,829 @@
+<!doctype html>
+<html lang="es">
+<head>
+<!-- Google Tag Manager -->
+<script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
+new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
+j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
+'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
+})(window,document,'script','dataLayer','GTM-KX76XF8R');</script>
+<!-- End Google Tag Manager -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Módulos · JavaScript · JavaScript</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="El lenguaje JavaScript por dentro: su historia, tipos y coerción, closures y this, prototipos, el estilo funcional, el event loop, la asincronía, los módulos, npm y Node, con código que corre en la página.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400;1,8..60,600&display=swap">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<!-- Google Tag Manager (noscript) -->
+<noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-KX76XF8R"
+height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
+<!-- End Google Tag Manager (noscript) -->
+<div class="wrap" data-page="modulos">
+<header class="topbar"><a class="brand" href="index.html">Java<b>Script</b></a><span class="eyebrow">Curso visual e interactivo · Desarrollo de software</span><a class="al-sitio" href="https://aaramirez.github.io/">← Todos los cursos</a></header>
+<div class="layout">
+<nav class="toc" id="toc" aria-label="Ruta de aprendizaje"></nav>
+<main>
+<header class="page-head"><span class="num">CAPÍTULO 08 DE 10</span><h1>Módulos: `import`, `export` y los dos sistemas de Node</h1><p class="lede">El programa de Tienda Amparo ya no cabe en un solo archivo: la caja, el dinero y el resumen del día piden cada uno el suyo. Este capítulo muestra cómo funciona hoy un módulo de JavaScript: qué esconde y qué muestra, cómo se escribe con `import` y `export` (ES Modules) y con `require` (CommonJS), por qué un valor exportado puede verse «vivo» o copiado según el sistema, y cómo conviven los dos dentro de Node.</p></header>
+<section><div class="prose"><p>Hasta aquí, los programas del curso traían los datos de la tienda con una línea que no explicamos: <code>import { PEDIDOS, totalPedido } from "../tienda.mjs"</code>. Esa línea es el tema de este capítulo. Cuando Tienda Amparo empezó con las cuentas, un archivo bastaba; con los pedidos a domicilio hay un archivo de datos, otro con las reglas de la caja, uno para el dinero en centavos, otro para el resumen del día. Partir el código en archivos es fácil. Lo difícil es decidir qué ve cada archivo de los demás, y eso es lo que resuelve un <b>módulo</b>.</p></div></section>
+<section><h2>Qué es un módulo</h2><div class="analogia"><b>Imagínalo así</b><p>Piensa en la cocina de un restaurante con su ventanilla de pase. Dentro hay cuchillos, ollas, recetas y un desorden que solo entienden los cocineros. Afuera, los meseros no ven nada de eso: ven la ventanilla, donde salen los platos que están en la carta. La cocina puede cambiar de proveedor, de receta o de sartén sin que los meseros se enteren, mientras la ventanilla siga entregando lo mismo. Un módulo es esa cocina: tiene su <b>espacio propio</b> adentro y una <b>ventanilla</b> (su interfaz pública) hacia los demás.</p></div><div class="prose"><p>Un <b>módulo</b> (<i>module</i>) es un archivo de código con dos propiedades. La primera es el <b>alcance propio</b> (<i>module scope</i>): lo que declaras en él (variables, funciones, constantes) no se mezcla con lo de los demás archivos. Es el alcance de módulo del capítulo 3, un nivel más arriba que el de función. La segunda es la <b>interfaz pública</b>: el módulo decide qué nombres ofrece a los demás (<i>exporta</i>) y los demás deciden qué nombres traen (<i>importan</i>). Todo lo que no exporta queda escondido.</p><p>Es lo contrario de cómo empezó la web. En un <code>&lt;script&gt;</code> clásico, las funciones y las variables <code>var</code> que se declaran a nivel superior se pegan al objeto global (<code>let</code> y <code>const</code> no, pero comparten el mismo alcance y repetir su nombre es un error), así que dos archivos que definen una función <code>total</code> se pisan sin avisar, y para que un archivo use algo de otro hay que confiar en el orden de las etiquetas. Cómo se salió de ese problema (etiquetas ordenadas, funciones que se ejecutan al instante, AMD, un formato de módulos pensado para el navegador) es la historia que cuenta <a href="https://aaramirez.github.io/aplicaciones-web/09-modulos-y-carga-diferida.html" target="_blank" rel="noopener">Aplicaciones web, capítulo 9</a>. Este capítulo parte de la respuesta que quedó: los módulos del estándar y los de Node.</p><p>Si vienes de Python, la idea es la misma: cada archivo <code>.py</code> es un módulo y <code>import</code> trae nombres de otro. La diferencia importante es que en Python cualquier nombre de un módulo se puede importar; en JavaScript solo se puede importar lo que el módulo <b>exportó</b> a propósito. El guion bajo (<code>_privado</code>) sigue siendo solo una convención entre personas; lo que impone el lenguaje es que lo que un módulo no exporta no se puede importar.</p></div><figure class="fig fig-esquema" id="08-diagrama-1"><div class="lienzo"><svg viewBox="0 0 900 362" style="min-width:760px" role="img" aria-label="Un módulo tiene alcance propio y una interfaz pública. A la izquierda, los scripts clásicos: tres archivos, a.js, b.js y c.js, comparten el mismo alcance global (las funciones y las var se pegan al objeto global; let y const no, pero chocan igual), de modo que la función total de b.js pisa a la de a.js y c.js no sabe cuál usa. A la derecha, tres módulos: dinero.mjs, resumen.mjs y principal.mjs. Cada uno tiene un recuadro privado, con FACTOR en dinero.mjs, y una ventanilla con lo que exporta: aCentavos y sumar en dinero.mjs, resumirVentas en resumen.mjs. principal.mjs no exporta nada. Las flechas de import van de un módulo a la ventanilla de otro; una flecha punteada hacia el recuadro privado FACTOR está tachada porque no se puede importar lo que no se exportó.">
+<defs>
+<marker id="f08d1-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="fl-muted"/></marker>
+<marker id="f08d1-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker>
+</defs>
+<rect x="14" y="6" width="420" height="350" rx="12" class="caja"/>
+<rect x="446" y="6" width="440" height="350" rx="12" class="caja"/>
+<text x="30" y="30" class="t t-b">Scripts clásicos: un solo alcance global</text>
+<rect x="30" y="46" width="388" height="200" rx="10" class="d-inet"/>
+<text x="224" y="66" class="t t-xs k-inet" text-anchor="middle">alcance global (window)</text>
+<rect x="46" y="80" width="356" height="44" rx="8" class="caja"/>
+<text x="58" y="98" class="t t-s t-b">a.js</text>
+<text x="58" y="114" class="t t-mono t-s">function total() { … }</text>
+<rect x="46" y="134" width="356" height="44" rx="8" class="d-sis"/>
+<text x="58" y="152" class="t t-s t-b">b.js</text>
+<text x="58" y="168" class="t t-mono t-s">function total() { … }   ✖ pisa a la de a.js</text>
+<rect x="46" y="188" width="356" height="44" rx="8" class="caja"/>
+<text x="58" y="206" class="t t-s t-b">c.js</text>
+<text x="58" y="222" class="t t-mono t-s">total()   ¿cuál de las dos?</text>
+<text x="30" y="276" class="t t-s">Las funciones y las var del nivel superior se pegan</text>
+<text x="30" y="294" class="t t-s">al objeto global; let y const no, pero chocan igual.</text>
+<text x="30" y="316" class="t t-s t-m">Para que un archivo use algo de otro hay que</text>
+<text x="30" y="334" class="t t-s t-m">confiar en el orden de las etiquetas &lt;script&gt;.</text>
+<text x="462" y="30" class="t t-b">Módulos: alcance propio y una ventanilla</text>
+<rect x="458" y="46" width="120" height="200" rx="10" class="c-red"/>
+<text x="518" y="66" class="t t-mono t-s t-b k-red" text-anchor="middle">dinero.mjs</text>
+<rect x="466" y="78" width="104" height="62" rx="8" class="caja"/>
+<text x="518" y="100" class="t t-mono t-s" text-anchor="middle">FACTOR</text>
+<text x="518" y="118" class="t t-xs t-m" text-anchor="middle">PRIVADO</text>
+<rect x="466" y="156" width="104" height="76" rx="8" class="c-enl"/>
+<text x="518" y="174" class="t t-xs k-enl" text-anchor="middle">VENTANILLA</text>
+<text x="518" y="194" class="t t-mono t-s" text-anchor="middle">aCentavos</text>
+<text x="518" y="212" class="t t-mono t-s" text-anchor="middle">sumar</text>
+<rect x="618" y="46" width="120" height="200" rx="10" class="c-red"/>
+<text x="678" y="66" class="t t-mono t-s t-b k-red" text-anchor="middle">resumen.mjs</text>
+<rect x="626" y="78" width="104" height="62" rx="8" class="caja"/>
+<text x="678" y="100" class="t t-mono t-s" text-anchor="middle">totales</text>
+<text x="678" y="118" class="t t-xs t-m" text-anchor="middle">PRIVADO</text>
+<rect x="626" y="156" width="104" height="76" rx="8" class="c-enl"/>
+<text x="678" y="174" class="t t-xs k-enl" text-anchor="middle">VENTANILLA</text>
+<text x="678" y="194" class="t t-mono t-s" text-anchor="middle">resumirVentas</text>
+<rect x="778" y="46" width="100" height="200" rx="10" class="c-red"/>
+<text x="828" y="66" class="t t-mono t-s t-b k-red" text-anchor="middle">principal.mjs</text>
+<rect x="786" y="78" width="84" height="62" rx="8" class="caja"/>
+<text x="828" y="100" class="t t-mono t-s" text-anchor="middle">totales</text>
+<text x="828" y="118" class="t t-xs t-m" text-anchor="middle">PRIVADO</text>
+<text x="828" y="190" class="t t-s t-m" text-anchor="middle">programa:</text>
+<text x="828" y="206" class="t t-s t-m" text-anchor="middle">no exporta</text>
+<text x="828" y="222" class="t t-s t-m" text-anchor="middle">nada</text>
+<path d="M616 190H582" class="ln" marker-end="url(#f08d1-a)" style="stroke-width:2"/>
+<path d="M776 190H742" class="ln" marker-end="url(#f08d1-a)" style="stroke-width:2"/>
+<path d="M616 110C600 104 590 106 582 109" class="ln ln-d" marker-end="url(#f08d1-w)" style="stroke:var(--warm);stroke-width:2"/>
+<text x="596" y="100" class="t t-b k-warm" text-anchor="middle">✖</text>
+<text x="458" y="268" class="t t-s">resumen importa de la ventanilla de dinero:</text>
+<text x="458" y="286" class="t t-mono t-s">import sumar, { formatear } from "./dinero.mjs"</text>
+<text x="458" y="308" class="t t-s">Intentar importar FACTOR (línea punteada) da un error:</text>
+<text x="458" y="326" class="t t-s t-m">no está exportado, así que no existe para los demás.</text>
+</svg></div><figcaption><b>Un módulo: alcance propio y una ventanilla.</b> A la izquierda, los scripts clásicos: tres archivos que comparten el mismo alcance global, donde <code>total</code> de uno pisa a <code>total</code> del otro (las funciones y las <code>var</code> se pegan al objeto global; <code>let</code> y <code>const</code> no, pero chocan igual). A la derecha, tres módulos: cada uno tiene su recuadro con lo que declara (<code>FACTOR</code>, <code>aCentavos</code>, <code>sumar</code>), y una ventanilla con solo lo que exporta (<code>aCentavos</code>, <code>sumar</code>). <code>FACTOR</code> se queda adentro y quien intente importarlo recibe un error. Las flechas de <code>import</code> van de un módulo a la ventanilla de otro, nunca a su interior.</figcaption></figure></section>
+<section><h2>ES Modules: <code>import</code> y <code>export</code>, con nombre y por defecto</h2><div class="prose"><p>Los <b>módulos de ECMAScript</b> (<i>ES Modules</i>, ESM) son el sistema que entró al estándar en ES2015 (capítulo 1). Se escriben con dos palabras. <code>export</code> pone un nombre en la ventanilla; <code>import</code> trae nombres de la ventanilla de otro módulo. Así se escribe la pequeña biblioteca de dinero de Tienda Amparo, <code>dinero.mjs</code>: trabaja en centavos enteros para no arrastrar errores de coma flotante (capítulo 2).</p><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">// dinero.mjs</span>
+<span class="ln">const FACTOR = 100; // privado: no se exporta</span>
+<span class="ln"></span>
+<span class="ln">export const aCentavos = (usd) =&gt; Math.round(usd * FACTOR);</span>
+<span class="ln">export const deCentavos = (centavos) =&gt; centavos / FACTOR;</span>
+<span class="ln">export const formatear = (usd) =&gt; `${usd.toFixed(2)} USD`;</span>
+<span class="ln">export default function sumar(...montos) {</span>
+<span class="ln">  return deCentavos(montos.reduce((total, m) =&gt; total + aCentavos(m), 0));</span>
+<span class="ln">}</span></code></pre><button type="button" class="copiar copiar-todo">Copiar</button></div><p>Hay dos clases de exportación. La <b>exportación con nombre</b> (<i>named export</i>), <code>export const aCentavos</code>, puede haber varias por módulo, y quien importa elige cuáles trae con llaves. La <b>exportación por defecto</b> (<i>default export</i>), <code>export default</code>, es una sola por módulo, la «pieza principal», y quien importa la recibe sin llaves y con el nombre que quiera. El archivo que la usa se escribe así:</p><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">// resumen.mjs</span>
+<span class="ln">import sumar, { formatear } from "./dinero.mjs";  // por defecto, y una con nombre</span>
+<span class="ln"></span>
+<span class="ln">export function resumirVentas(totales) {</span>
+<span class="ln">  const ventas = sumar(...totales);</span>
+<span class="ln">  return { pedidos: totales.length, ventas, texto: `${totales.length} pedidos entregados, ${formatear(ventas)}` };</span>
+<span class="ln">}</span></code></pre><button type="button" class="copiar copiar-todo">Copiar</button></div><p>Cinco variantes que se ven todos los días:</p><ul><li><b>Cambiar el nombre:</b> <code>import { formatear as darFormato } from "./dinero.mjs"</code>, para evitar un choque de nombres.</li><li><b>Traer todo en un objeto:</b> <code>import * as dinero from "./dinero.mjs"</code> y después <code>dinero.aCentavos(1.1)</code>. Ese objeto, el <b>espacio de nombres del módulo</b> (<i>module namespace object</i>), tiene un nombre por cada exportación (y <code>default</code> para la de por defecto).</li><li><b>Solo ejecutar:</b> <code>import "./orden-c.mjs"</code> no trae nada; sirve para que el archivo corra por su efecto.</li><li><b>Re-exportar:</b> <code>export { aCentavos, formatear } from "./dinero.mjs"</code> pone en tu ventanilla nombres de otro módulo, y se usa para armar un archivo de entrada (un <code>index.mjs</code>) que reúne varios.</li><li><b>Exportar al final:</b> <code>export { a, b }</code> al final del archivo es equivalente a escribir <code>export</code> delante de cada declaración, y deja a la vista, en un solo lugar, la ventanilla completa.</li></ul><p>¿Con nombre o por defecto? Las de nombre son más seguras: el editor las completa, no se pueden importar con un nombre distinto por accidente, y los empaquetadores (<i>bundlers</i>, programas que juntan módulos en un solo archivo para la web) pueden descartar las que nadie usa. La de por defecto es cómoda cuando el módulo es una sola cosa (una clase, una función), pero cada importador la bautiza como quiere, y el mismo módulo puede llamarse de tres maneras en tres archivos. Muchas guías de estilo prefieren solo las de nombre.</p><p>Hay tres reglas que distinguen a un ES Module de un script:</p><ol class="steps"><li><span><b>Las importaciones son estáticas.</b> <code>import</code> va siempre en el nivel superior del archivo, con un texto literal y no una variable (<code>import x from "./" + nombre</code> es un error de sintaxis). Por eso, antes de correr una sola línea, el motor lee todos los <code>import</code> y arma el mapa completo de quién depende de quién. El <code>import()</code> dinámico (su sección más abajo) cubre el caso en que el nombre se decide mientras corre el programa.</span></li><li><span><b>Siempre en modo estricto</b> (<i>strict mode</i>): <code>this</code> en el nivel superior vale <code>undefined</code>, y asignar a una variable sin declarar es un error.</span></li><li><span><b>Quien importa solo lee.</b> Una importación no es una copia ni una variable propia: es una vista de solo lectura de lo que el módulo exportó (la sección siguiente lo muestra).</span></li></ol><p>¿Cómo sabe el motor que un archivo es un módulo? En el navegador, con <code>&lt;script type="module" src="principal.js"&gt;</code>. En Node, por la extensión <code>.mjs</code>, o por <code>"type": "module"</code> en el <code>package.json</code> (el archivo de configuración del proyecto, que ve el <a href="https://aaramirez.github.io/javascript/09-npm.html" target="_blank" rel="noopener">capítulo 9</a>); la sección «CommonJS y ES Modules juntos en Node» da todos los casos. Node los carga sin banderas desde las versiones 12.17 y 13.2; hoy es la forma normal de escribir.</p></div></section>
+<section><h2>Enlaces vivos, carga en orden y <code>await</code> en el nivel superior</h2><div class="prose"><p>Cuando importas <code>atendidos</code> de otro módulo, no recibes una copia del número que había en ese momento: recibes un <b>enlace vivo</b> (<i>live binding</i>) a la variable del módulo que la exportó. Si ese módulo la cambia después, tú ves el valor nuevo. En el proyecto, <code>contador.mjs</code> exporta una variable y una función que la sube:</p><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">// contador.mjs</span>
+<span class="ln">export let atendidos = 0;</span>
+<span class="ln">export function atender() {</span>
+<span class="ln">  atendidos++;</span>
+<span class="ln">}</span></code></pre><button type="button" class="copiar copiar-todo">Copiar</button></div><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">// vivo.mjs (extracto: el archivo del proyecto envuelve la última asignación en un try/catch para imprimir el error)</span>
+<span class="ln">import { atendidos, atender } from "./contador.mjs";</span>
+<span class="ln"></span>
+<span class="ln">console.log("al empezar:", atendidos);                       // 0</span>
+<span class="ln">atender();</span>
+<span class="ln">atender();</span>
+<span class="ln">console.log("después de atender 2 pedidos:", atendidos);     // 2: el enlace es vivo</span>
+<span class="ln">atendidos = 10;                                              // TypeError: solo el módulo dueño puede cambiarla</span></code></pre><button type="button" class="copiar copiar-todo">Copiar</button></div><p>La pizarra de la oficina sirve de imagen: el módulo dueño escribe en la pizarra y todos los que importaron la miran, siempre actualizada; pero ninguno puede borrar y escribir encima, solo leer.</p></div><figure class="fig fig-comparacion" id="08-diagrama-4"><div class="lienzo"><svg viewBox="0 0 900 392" style="min-width:760px" role="img" aria-label="Enlace vivo frente a copia. A la izquierda, ES Modules: la variable atendidos vive en contador.mjs y vale 2 después de llamar dos veces a atender. El módulo que importa, vivo.mjs, tiene un enlace que apunta a esa misma casilla, así que lee 2. A la derecha, CommonJS: contador.cjs tiene la variable atendidos con valor 2, pero module.exports se armó con una copia del valor de ese momento, atendidos 0, y las funciones atender y leer. vivo.cjs lee la copia y ve 0; solo contador.leer, que mira la variable interna, da 2.">
+<defs>
+<marker id="f08d4-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="fl-muted"/></marker>
+<marker id="f08d4-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker>
+</defs>
+<rect x="14" y="6" width="426" height="372" rx="12" class="caja"/>
+<rect x="452" y="6" width="434" height="372" rx="12" class="caja"/>
+<text x="30" y="30" class="t t-b">ES Modules: un enlace vivo</text>
+<text x="468" y="30" class="t t-b">CommonJS: una copia</text>
+<rect x="30" y="46" width="394" height="124" rx="8" class="c-red"/>
+<text x="42" y="66" class="t t-mono t-s t-b k-red">contador.mjs</text>
+<rect x="54" y="84" width="130" height="66" rx="8" class="caja"/>
+<text x="119" y="104" class="t t-mono t-s" text-anchor="middle">atendidos</text>
+<text x="119" y="136" class="t t-b" text-anchor="middle" style="font-size:22px">2</text>
+<text x="210" y="108" class="t t-mono t-s">atender() {</text>
+<text x="222" y="126" class="t t-mono t-s">atendidos++</text>
+<text x="210" y="144" class="t t-mono t-s">}</text>
+<rect x="30" y="238" width="394" height="98" rx="8" class="c-tra"/>
+<text x="42" y="258" class="t t-mono t-s t-b k-tra">vivo.mjs</text>
+<text x="42" y="282" class="t t-mono t-s">import { atendidos, atender }</text>
+<text x="42" y="300" class="t t-mono t-s">atender(); atender();</text>
+<text x="42" y="322" class="t t-b" style="fill:var(--good)">lee: 2</text>
+<path d="M119 238V154" class="ln" marker-end="url(#f08d4-a)" style="stroke-width:2.5;stroke:var(--good)"/>
+<text x="130" y="204" class="t t-s">el enlace apunta a la casilla</text>
+<text x="130" y="220" class="t t-s t-m">misma casilla, mismo valor</text>
+<text x="30" y="360" class="t t-s t-m">Lo importado es una vista de solo lectura de la variable del dueño.</text>
+<rect x="468" y="46" width="404" height="124" rx="8" class="c-red"/>
+<text x="480" y="66" class="t t-mono t-s t-b k-red">contador.cjs</text>
+<rect x="488" y="84" width="120" height="66" rx="8" class="caja"/>
+<text x="548" y="104" class="t t-mono t-s" text-anchor="middle">atendidos</text>
+<text x="548" y="136" class="t t-b" text-anchor="middle" style="font-size:22px">2</text>
+<rect x="646" y="78" width="214" height="80" rx="8" class="c-enl"/>
+<text x="753" y="96" class="t t-xs k-enl" text-anchor="middle">module.exports</text>
+<text x="660" y="116" class="t t-mono t-s">atendidos: 0   ← copia</text>
+<text x="660" y="134" class="t t-mono t-s">atender, leer()</text>
+<path d="M608 112H644" class="ln ln-d" marker-end="url(#f08d4-w)" style="stroke:var(--warm);stroke-width:2"/>
+<text x="626" y="100" class="t t-xs k-warm" text-anchor="middle">copia</text>
+<rect x="468" y="238" width="404" height="98" rx="8" class="c-tra"/>
+<text x="480" y="258" class="t t-mono t-s t-b k-tra">vivo.cjs</text>
+<text x="480" y="282" class="t t-mono t-s">const { atendidos, atender } = require(…)</text>
+<text x="480" y="300" class="t t-mono t-s">atender(); atender();</text>
+<text x="480" y="322" class="t t-b k-warm">lee: 0</text>
+<text x="560" y="322" class="t t-b" style="fill:var(--good)">con contador.leer(): 2</text>
+<path d="M790 238V162" class="ln" marker-end="url(#f08d4-a)" style="stroke-width:2"/>
+<text x="800" y="204" class="t t-s">lee la copia: 0</text>
+<path d="M520 238V154" class="ln" marker-end="url(#f08d4-a)" style="stroke-width:2.5;stroke:var(--good)"/>
+<text x="530" y="210" class="t t-s">leer() mira</text>
+<text x="530" y="226" class="t t-s">la variable: 2</text>
+<text x="468" y="360" class="t t-s t-m">Un valor se copia al armar module.exports; para el de hoy, una función.</text>
+</svg></div><figcaption><b>Enlace vivo y copia.</b> A la izquierda, ES Modules: la variable <code>atendidos</code> vive en <code>contador.mjs</code>; el módulo que importa tiene una flecha que apunta a esa misma casilla. Después de <code>atender()</code> dos veces, la casilla vale 2 y quien importa lee 2. A la derecha, CommonJS: <code>module.exports</code> se armó con una copia del valor de ese momento (<code>atendidos: 0</code>); la variable interna del módulo sube a 2, pero la copia sigue en 0. Para ver el valor de hoy hay que pedirlo con una función (<code>leer()</code>), que sí mira la variable interna.</figcaption></figure><div class="prose"><p><b>El orden.</b> ¿Qué pasa cuando varios módulos dependen unos de otros? El motor trabaja en tres fases. Primero <b>construye el grafo</b>: busca cada archivo, lo descarga o lo lee y lo analiza, siguiendo los <code>import</code> hasta la hoja. Después <b>enlaza</b>: reserva las casillas de las variables exportadas y conecta cada <code>import</code> con su casilla, sin ejecutar nada. Por último <b>evalúa</b>: ejecuta el código de cada módulo, empezando por las hojas, de modo que cada módulo corre después de todos aquellos de los que depende. Cada módulo se evalúa <b>una sola vez</b>, aunque lo importen varios. Eso explica el resultado de <code>orden.mjs</code>, aunque su <code>console.log</code> esté escrito antes que los <code>import</code>:</p><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">// orden.mjs</span>
+<span class="ln">console.log("orden.mjs: mi primera línea de código");</span>
+<span class="ln">import "./orden-a.mjs"; // los import se evalúan primero, aunque estén escritos después</span>
+<span class="ln">import "./orden-b.mjs";</span></code></pre><button type="button" class="copiar copiar-todo">Copiar</button></div><p>El resultado, con <code>orden-a</code> y <code>orden-b</code> importando ambos a <code>orden-c</code>, es <code>orden-c</code>, <code>orden-a</code>, <code>orden-b</code> y, por último, la primera línea de <code>orden.mjs</code>.</p></div><figure class="fig fig-flujo" id="08-diagrama-3"><div class="lienzo"><svg viewBox="0 0 900 390" style="min-width:760px" role="img" aria-label="Las tres fases con que el motor carga un grafo de módulos de ES Modules, con el ejemplo de orden.mjs. El grafo: orden.mjs importa a orden-a.mjs y a orden-b.mjs, y los dos importan a orden-c.mjs, que es la hoja. Orden de evaluación: primero orden-c, luego orden-a, luego orden-b y al final orden.mjs. orden-c corre una sola vez aunque lo importen dos módulos. Las fases: uno, construir, se buscan y analizan los archivos siguiendo los import; dos, enlazar, se conecta cada nombre importado con su casilla exportada sin correr nada; tres, evaluar, se ejecuta cada módulo de la hoja hacia arriba.">
+<defs>
+<marker id="f08d3-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="fl-muted"/></marker>
+</defs>
+<text x="20" y="24" class="t t-xs t-m">EL GRAFO DE orden.mjs</text>
+<rect x="370" y="36" width="160" height="44" rx="8" class="c-apl"/>
+<text x="450" y="63" class="t t-mono t-s t-b" text-anchor="middle">orden.mjs</text>
+<rect x="170" y="128" width="160" height="44" rx="8" class="c-tra"/>
+<text x="250" y="155" class="t t-mono t-s t-b" text-anchor="middle">orden-a.mjs</text>
+<rect x="570" y="128" width="160" height="44" rx="8" class="c-tra"/>
+<text x="650" y="155" class="t t-mono t-s t-b" text-anchor="middle">orden-b.mjs</text>
+<rect x="370" y="220" width="160" height="44" rx="8" class="c-red"/>
+<text x="450" y="247" class="t t-mono t-s t-b" text-anchor="middle">orden-c.mjs (hoja)</text>
+<path d="M410 80L300 126" class="ln" marker-end="url(#f08d3-a)" style="stroke-width:2"/>
+<path d="M490 80L600 126" class="ln" marker-end="url(#f08d3-a)" style="stroke-width:2"/>
+<path d="M300 172L410 218" class="ln" marker-end="url(#f08d3-a)" style="stroke-width:2"/>
+<path d="M600 172L490 218" class="ln" marker-end="url(#f08d3-a)" style="stroke-width:2"/>
+<circle cx="552" cy="58" r="13" class="c-enl"/>
+<text x="552" y="63" class="t t-b" text-anchor="middle">4</text>
+<circle cx="152" cy="150" r="13" class="c-enl"/>
+<text x="152" y="155" class="t t-b" text-anchor="middle">2</text>
+<circle cx="748" cy="150" r="13" class="c-enl"/>
+<text x="748" y="155" class="t t-b" text-anchor="middle">3</text>
+<circle cx="552" cy="242" r="13" class="c-enl"/>
+<text x="552" y="247" class="t t-b" text-anchor="middle">1</text>
+<text x="20" y="62" class="t t-xs t-m">LOS NÚMEROS MARCAN EL ORDEN DE EVALUACIÓN</text>
+<text x="580" y="246" class="t t-s t-m">orden-c corre una sola vez,</text>
+<text x="580" y="262" class="t t-s t-m">aunque lo importen dos.</text>
+<rect x="20" y="296" width="260" height="78" rx="8" class="caja"/>
+<text x="32" y="320" class="t t-b">1 · CONSTRUIR</text>
+<text x="32" y="342" class="t t-s">Se buscan y se analizan los archivos,</text>
+<text x="32" y="358" class="t t-s">siguiendo cada import hasta la hoja.</text>
+<rect x="320" y="296" width="260" height="78" rx="8" class="caja"/>
+<text x="332" y="320" class="t t-b">2 · ENLAZAR</text>
+<text x="332" y="342" class="t t-s">Cada nombre importado se conecta con</text>
+<text x="332" y="358" class="t t-s">la casilla exportada. No corre nada.</text>
+<rect x="620" y="296" width="260" height="78" rx="8" class="caja"/>
+<text x="632" y="320" class="t t-b">3 · EVALUAR</text>
+<text x="632" y="342" class="t t-s">Se ejecuta cada módulo, de la hoja</text>
+<text x="632" y="358" class="t t-s">hacia arriba, una sola vez.</text>
+<path d="M282 335H316" class="ln" marker-end="url(#f08d3-a)" style="stroke-width:2"/>
+<path d="M582 335H616" class="ln" marker-end="url(#f08d3-a)" style="stroke-width:2"/>
+</svg></div><figcaption><b>Las tres fases de un grafo de módulos.</b> Arriba, el grafo de <code>orden.mjs</code>: depende de <code>orden-a</code> y de <code>orden-b</code>, y los dos dependen de <code>orden-c</code>. Abajo, las fases: <b>construir</b> (se buscan y se analizan los archivos, siguiendo los <code>import</code>), <b>enlazar</b> (se conectan los nombres importados con las casillas exportadas, sin correr nada) y <b>evaluar</b> (se ejecuta cada módulo, de la hoja hacia arriba). Los números ①②③④ marcan el orden de evaluación: <code>orden-c</code>, <code>orden-a</code>, <code>orden-b</code> y <code>orden.mjs</code>. <code>orden-c</code> corre una sola vez, aunque lo importen dos módulos.</figcaption></figure><div class="prose"><p><b><code>await</code> en el nivel superior.</b> Como un ES Module ya se carga de forma asíncrona, puede usar <code>await</code> fuera de una función, algo que ES2022 (la edición de 2022 del estándar del lenguaje) permite (en inglés, <i>top-level await</i>). Sirve para esperar algo antes de que el módulo termine de cargar, por ejemplo la lectura de un archivo o una promesa del capítulo 7:</p><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">// dinamico.mjs (extracto)</span>
+<span class="ln">const modulo = await import("./resumen.mjs"); // el módulo no termina de cargar hasta que esto se cumple</span></code></pre><button type="button" class="copiar copiar-todo">Copiar</button></div><p>El costo es que los módulos que <b>dependen</b> de uno con <code>await</code> esperan a que termine, y por eso hay que usarlo con cuidado en los módulos que muchos importan. CommonJS no lo permite: es solo de ES Modules.</p></div><div class="practica"><div class="practica-title"><span class="tag">En el navegador</span><h3>Mira un enlace vivo en la consola del navegador</h3></div><p>Vas a crear un módulo en el momento, dentro de la consola, y ver que lo que importas no es una copia. Abre la consola de las herramientas de desarrollo (F12 o Ctrl+Mayús+J en Chrome y Edge, Cmd+Opción+J en macOS, Ctrl+Mayús+K en Firefox) en una pestaña cualquiera o en <code>about:blank</code>. La consola acepta <code>await</code> directamente. Pega, una por una:</p><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">const m = await import("data:text/javascript,export let atendidos = 0; export function atender() { atendidos++; }");</span></code></pre><button type="button" class="copiar copiar-todo">Copiar</button></div><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">m.atendidos</span></code></pre><button type="button" class="copiar copiar-todo">Copiar</button></div><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">m.atender(); m.atender(); m.atendidos</span></code></pre><button type="button" class="copiar copiar-todo">Copiar</button></div><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">m.atendidos = 10; m.atendidos</span></code></pre><button type="button" class="copiar copiar-todo">Copiar</button></div><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">(() =&gt; { "use strict"; m.atendidos = 10; })()</span></code></pre><button type="button" class="copiar copiar-todo">Copiar</button></div><ol class="steps"><li><span>Después de la primera línea, escribe <code>m</code> y míralo: es el espacio de nombres del módulo, con <code>atendidos</code> y <code>atender</code>.</span></li><li><span>Lee el valor de <code>m.atendidos</code> antes y después de llamar a <code>atender()</code> dos veces.</span></li><li><span>Intenta asignar a <code>m.atendidos</code> desde afuera, primero tal cual y después dentro de una función en modo estricto (las dos últimas líneas).</span></li><li><span>Copia el valor en una variable normal: <code>let copia = m.atendidos; m.atender(); [copia, m.atendidos]</code>.</span></li></ol><p><b>Qué observar:</b> <code>m.atendidos</code> vale 0 y después de dos llamadas vale 2: el espacio de nombres refleja la variable viva del módulo. La asignación <code>m.atendidos = 10</code> no hace nada y no avisa (la consola no está en modo estricto): <code>m.atendidos</code> sigue valiendo 2. La versión estricta, que es como se comporta siempre el código de un módulo, falla con un <code>TypeError</code> (el texto exacto cambia entre navegadores): desde afuera, solo se lee. En el paso 4, <code>copia</code> se queda con el valor de ese instante y <code>m.atendidos</code> sigue avanzando (<code>[2, 3]</code>): lo único «vivo» es la importación, no el número que guardaste en otra variable.</p></div><div class="practica"><div class="practica-title"><span class="tag">En la terminal</span><h3>Enlaces vivos y orden de evaluación con Node</h3></div><p>Vas a correr los mismos experimentos con ES Modules y con CommonJS y comparar. Necesitas Node 22 o más nuevo y el proyecto <code>tienda-js</code> (se descarga de <a href="https://aaramirez.github.io/javascript/tienda-js.zip" target="_blank" rel="noopener">tienda-js.zip</a>; no hace falta <code>npm install</code>). Desde la carpeta <code>tienda-js</code>:</p><div class="cmds"><div class="cmd-panel" data-so="win mac linux"><div class="cmd-l"><code>node cap08-modulos/vivo.mjs</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>node cap08-modulos/vivo.cjs</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>node cap08-modulos/orden.mjs</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>node cap08-modulos/orden.cjs</code><button type="button" class="copiar">Copiar</button></div></div></div><ol class="steps"><li><span>Compara <code>vivo.mjs</code> con <code>vivo.cjs</code>: lee las líneas «después de atender 2 pedidos».</span></li><li><span>Abre <code>cap08-modulos/contador.cjs</code> y mira por qué <code>module.exports = { atendidos, atender, leer }</code> no ve los cambios.</span></li><li><span>Compara <code>orden.mjs</code> con <code>orden.cjs</code>: ¿en qué lugar sale la primera línea del archivo principal?</span></li><li><span>En <code>orden-b.mjs</code> agrega, antes del <code>console.log</code>, la línea <code>console.log("  orden-b mira")</code> y vuelve a correr <code>orden.mjs</code>. Al terminar, deshaz el cambio.</span></li></ol><p><b>Qué observar:</b> <code>vivo.mjs</code> imprime 0 y 2 (el enlace es vivo) y <code>asignar desde afuera: TypeError</code>; <code>vivo.cjs</code> imprime 0, 0, 0 y 2: ni la desestructuración ni <code>contador.atendidos</code> se enteran, y solo <code>leer()</code>, que mira la variable interna, da 2. En <code>orden.mjs</code> salen primero <code>orden-c</code>, <code>orden-a</code> y <code>orden-b</code>, y al final la primera línea del archivo principal, aunque esté escrita arriba. En <code>orden.cjs</code> sale primero la línea del principal, y después <code>orden-c</code>, <code>orden-a</code> y <code>orden-b</code>: cada <code>require</code> corre en el momento en que el programa llega a su línea. En el paso 4, <code>orden-b mira</code> sale entre <code>evalúa orden-a.mjs</code> y <code>evalúa orden-b.mjs</code>, es decir, justo antes de la línea que sigue en el propio <code>orden-b</code>.</p></div></section>
+<section><h2>CommonJS: <code>require</code> y <code>module.exports</code></h2><div class="prose"><p>Antes de que el estándar tuviera módulos, el JavaScript de los servidores necesitaba uno ya. En enero de 2009, Kevin Dangoor, ingeniero de Mozilla, propuso en un artículo que la comunidad escribiera las interfaces comunes que le faltaban al JavaScript fuera del navegador, y creó el grupo que primero se llamó ServerJS y después <b>CommonJS</b>. Node.js, que nació ese mismo año, adoptó su sistema de módulos, y por eso los programas de Node (y casi todo el ecosistema de npm del capítulo 9) se escribieron durante más de una década así.</p><p>En <b>CommonJS</b> (CJS), un archivo pide a otro con la función <code>require</code> y publica lo suyo asignando a <code>module.exports</code>. La misma biblioteca de dinero, <code>dinero.cjs</code>:</p><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">// dinero.cjs</span>
+<span class="ln">const FACTOR = 100;</span>
+<span class="ln">const aCentavos = (usd) =&gt; Math.round(usd * FACTOR);</span>
+<span class="ln">const deCentavos = (centavos) =&gt; centavos / FACTOR;</span>
+<span class="ln">const formatear = (usd) =&gt; `${usd.toFixed(2)} USD`;</span>
+<span class="ln">function sumar(...montos) {</span>
+<span class="ln">  return deCentavos(montos.reduce((total, m) =&gt; total + aCentavos(m), 0));</span>
+<span class="ln">}</span>
+<span class="ln"></span>
+<span class="ln">module.exports = { aCentavos, deCentavos, formatear, sumar };</span></code></pre><button type="button" class="copiar copiar-todo">Copiar</button></div><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">// resumen.cjs</span>
+<span class="ln">const { sumar, formatear } = require("./dinero.cjs");</span>
+<span class="ln"></span>
+<span class="ln">function resumirVentas(totales) {</span>
+<span class="ln">  const ventas = sumar(...totales);</span>
+<span class="ln">  return { pedidos: totales.length, ventas, texto: `${totales.length} pedidos entregados, ${formatear(ventas)}` };</span>
+<span class="ln">}</span>
+<span class="ln"></span>
+<span class="ln">module.exports = { resumirVentas };</span></code></pre><button type="button" class="copiar copiar-todo">Copiar</button></div><p>Detrás de <code>require</code> no hay sintaxis nueva: es una función. Node envuelve cada archivo CommonJS en una función que recibe <code>exports</code>, <code>require</code>, <code>module</code>, <code>__filename</code> y <code>__dirname</code>; por eso esos nombres existen en el archivo sin que los declares, y por eso lo que declaras no se escapa al global. De esa manera, y con las reglas de alcance del capítulo 3, el módulo tiene su espacio propio. Lo que cambia respecto a ES Modules es <b>cuándo y cómo</b> funciona:</p><ul><li><b><code>require</code> corre cuando el programa llega a esa línea.</b> Puede estar dentro de un <code>if</code>, de una función, o armarse con una variable. No hay un mapa previo del grafo: se descubre mientras corre el programa. Es más flexible y menos analizable (un empaquetador no siempre puede saber qué se usa).</li><li><b>Es síncrono.</b> <code>require</code> espera a que el archivo se lea, se ejecute y devuelva. Por eso no hay <code>await</code> de nivel superior en CommonJS, y por eso no sirve para la web, donde un módulo hay que descargarlo.</li><li><b>Se evalúa una sola vez y se guarda en caché</b> (una memoria donde queda lo ya cargado, para no repetir el trabajo). El segundo <code>require</code> del mismo archivo devuelve el mismo <code>module.exports</code> sin ejecutarlo otra vez (el <code>orden-b.cjs</code> lo muestra).</li><li><b>Lo que se exporta es el objeto <code>module.exports</code>, y el importador recibe ese objeto</b>, con los valores que tenía cuando el módulo terminó de cargar. Si exportas un número (<code>{ atendidos }</code>), exportas una copia del número en ese momento: es lo que mostró el <code>contador.cjs</code>.</li><li><b><code>exports</code> y <code>module.exports</code></b> empiezan siendo el mismo objeto, y por eso <code>exports.sumar = sumar</code> también sirve. Pero <code>exports = { … }</code> no funciona, porque solo cambia la variable local, y lo que se entrega es siempre <code>module.exports</code>.</li></ul></div><figure class="fig fig-comparacion" id="08-diagrama-2"><div class="lienzo"><svg viewBox="0 0 900 416" style="min-width:760px" role="img" aria-label="Una tabla con las diferencias entre ES Modules y CommonJS. Sintaxis: import y export frente a require y module.exports. Cuándo se resuelve: ES Modules antes de ejecutar, con el grafo completo; CommonJS al ejecutar cada require. Qué recibe quien importa: un enlace vivo de solo lectura frente al objeto module.exports con valores copiados. Carga: asíncrona y válida en la web frente a síncrona y pensada para Node. await en el nivel superior: solo en ES Modules desde ES2022. Archivo en Node: .mjs frente a .cjs, o .js con el campo type del package.json. Modo estricto: siempre en ES Modules y opcional en CommonJS.">
+<rect x="206" y="10" width="334" height="36" rx="8" class="c-red"/>
+<text x="373" y="33" class="t t-b k-red" text-anchor="middle">ES Modules (ESM)</text>
+<rect x="552" y="10" width="334" height="36" rx="8" class="c-tra"/>
+<text x="719" y="33" class="t t-b k-tra" text-anchor="middle">CommonJS (CJS)</text>
+<rect x="14" y="58" width="872" height="38" rx="8" class="caja"/>
+<text x="24" y="82" class="t t-s t-b">Sintaxis</text>
+<text x="216" y="82" class="t t-mono t-s">import { x } from "./m.mjs"</text>
+<text x="562" y="82" class="t t-mono t-s">const { x } = require("./m.cjs")</text>
+<rect x="14" y="102" width="872" height="38" rx="8" class="caja"/>
+<text x="216" y="126" class="t t-mono t-s">export const x = 1</text>
+<text x="562" y="126" class="t t-mono t-s">module.exports = { x }</text>
+<rect x="14" y="146" width="872" height="38" rx="8" class="caja"/>
+<text x="24" y="170" class="t t-s t-b">Cuándo se resuelve</text>
+<text x="216" y="170" class="t t-s">antes de ejecutar: el grafo completo</text>
+<text x="562" y="170" class="t t-s">al ejecutar cada require()</text>
+<rect x="14" y="190" width="872" height="38" rx="8" class="caja"/>
+<text x="24" y="214" class="t t-s t-b">Qué recibe quien importa</text>
+<text x="216" y="214" class="t t-s">un enlace vivo, de solo lectura</text>
+<text x="562" y="214" class="t t-s">el objeto module.exports (valores copiados)</text>
+<rect x="14" y="234" width="872" height="38" rx="8" class="caja"/>
+<text x="24" y="258" class="t t-s t-b">Carga</text>
+<text x="216" y="258" class="t t-s">asíncrona: sirve en la web</text>
+<text x="562" y="258" class="t t-s">síncrona: pensada para Node</text>
+<rect x="14" y="278" width="872" height="38" rx="8" class="caja"/>
+<text x="24" y="302" class="t t-s t-b">await en el nivel superior</text>
+<text x="216" y="302" class="t t-s">sí (ES2022)</text>
+<text x="562" y="302" class="t t-s">no</text>
+<rect x="14" y="322" width="872" height="38" rx="8" class="caja"/>
+<text x="24" y="346" class="t t-s t-b">Archivo en Node</text>
+<text x="216" y="346" class="t t-mono t-s">.mjs, o .js con "type": "module"</text>
+<text x="562" y="346" class="t t-mono t-s">.cjs, o .js con "type": "commonjs"</text>
+<rect x="14" y="366" width="872" height="38" rx="8" class="caja"/>
+<text x="24" y="390" class="t t-s t-b">Modo estricto</text>
+<text x="216" y="390" class="t t-s">siempre</text>
+<text x="562" y="390" class="t t-s">opcional</text>
+<path d="M542 58V404" class="ln ln-d"/>
+</svg></div><figcaption><b>Los dos sistemas, lado a lado.</b> Una tabla con las diferencias que importan. <b>Sintaxis:</b> <code>import</code> y <code>export</code> frente a <code>require</code> y <code>module.exports</code>. <b>Cuándo se resuelve:</b> ESM, antes de ejecutar, con el grafo completo; CJS, mientras corre cada <code>require</code>. <b>Qué se importa:</b> ESM, un enlace vivo de solo lectura; CJS, el objeto de <code>module.exports</code>, con valores copiados. <b>Carga:</b> ESM, asíncrona y válida en la web; CJS, síncrona, pensada para Node. <b><code>await</code> de nivel superior:</b> solo ESM. <b>Extensión en Node:</b> <code>.mjs</code> frente a <code>.cjs</code>. <b>Modo estricto:</b> siempre en ESM; opcional en CJS.</figcaption></figure><div class="lab" id="08-lab-1"><div class="lab-title"><span class="tag">Laboratorio</span><h3>La misma biblioteca en cada formato, con su grafo</h3></div><p class="hint">Elige el formato (ES Modules con nombre, ES Modules con valor por defecto o CommonJS) y pulsa «Ejecutar». El laboratorio carga de verdad cuatro módulos (la tienda, el dinero, el resumen y el programa principal) con el formato que elegiste, dibuja el grafo de quién depende de quién y, con los botones Paso e Iniciar, enciende cada módulo en el orden en que realmente se evaluó. Mira el orden y el resultado: cambia el formato, no el trabajo.</p><style>
+[id="08-lab-1"] .j8l1-sel{display:grid;gap:6px}
+[id="08-lab-1"] .j8l1-rot{font:600 .74rem var(--f-display);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+[id="08-lab-1"] .j8l1-btns button{font-size:.82rem}
+[id="08-lab-1"] .j8l1-btns button:disabled{opacity:.4;cursor:not-allowed}
+[id="08-lab-1"] .j8l1-btns button.j8l1-mod{font-family:var(--f-mono);font-size:.78rem}
+[id="08-lab-1"] .j8l1-fila{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:start}
+@media (max-width:760px){[id="08-lab-1"] .j8l1-fila{grid-template-columns:minmax(0,1fr)}}
+[id="08-lab-1"] svg.j8l1-g{display:block;width:100%;max-width:640px;height:auto;font-family:var(--f-display)}
+[id="08-lab-1"] pre.j8l1-cod{margin:0;font:400 .78rem/1.55 var(--f-mono);background:var(--paper);border-radius:8px;padding:8px 12px;overflow-x:auto;white-space:pre;font-variant-ligatures:none;min-height:11em}
+[id="08-lab-1"] .j8l1-orden{font:400 .8rem/1.5 var(--f-mono);margin:0;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:6px}
+[id="08-lab-1"] .j8l1-orden li{border:1px solid var(--line);border-radius:999px;padding:2px 10px;background:var(--paper);color:var(--muted)}
+[id="08-lab-1"] .j8l1-orden li.j8l1-hecho{border-color:var(--good);color:var(--ink);background:var(--good-soft)}
+[id="08-lab-1"] .j8l1-orden li.j8l1-ahora{border-color:var(--accent);background:var(--accent-soft);color:var(--ink);font-weight:600}
+</style>
+<p class="hint">Los cuatro módulos se cargan de verdad en tu navegador: los de ES Modules como módulos reales (con direcciones <code>blob:</code>) y los de CommonJS con un <code>require</code> mínimo que ejecuta el mismo texto. Cada módulo lleva, antes de su primera línea, una línea invisible que anota cuándo empieza a evaluarse y, en la tienda, trae los datos de <code>tienda.mjs</code>.</p>
+<div class="j8l1-sel">
+  <span class="j8l1-rot">1. Formato de la biblioteca</span>
+  <div class="btns j8l1-btns" data-g="formato" role="group" aria-label="Formato de los módulos"></div>
+  <div class="btns j8l1-btns">
+    <button type="button" class="primary" data-a="ejecutar">Ejecutar</button>
+    <button type="button" data-a="paso" disabled>Paso</button>
+    <button type="button" data-a="iniciar" disabled>Iniciar</button>
+    <button type="button" data-a="reiniciar">Reiniciar</button>
+  </div>
+</div>
+<div class="j8l1-fila">
+  <svg class="j8l1-g" viewBox="0 0 460 258" role="img" aria-label="Grafo de los cuatro módulos: principal depende de resumen y de tienda, y resumen depende de dinero"></svg>
+  <div class="j8l1-sel">
+    <span class="j8l1-rot">Módulo que se muestra</span>
+    <div class="btns j8l1-btns" data-g="modulo" role="group" aria-label="Módulo cuyo código se muestra"></div>
+    <pre class="j8l1-cod" aria-label="Código del módulo"></pre>
+  </div>
+</div>
+<span class="j8l1-rot">Orden en que empezó a evaluarse cada módulo</span>
+<ol class="j8l1-orden" aria-label="Orden de evaluación"></ol>
+<div class="readout texto" aria-live="polite"><span></span></div></div><div class="lab" id="08-lab-2"><div class="lab-title"><span class="tag">Laboratorio</span><h3>Enlaces vivos: quién ve el cambio</h3></div><p class="hint">Elige cómo se exporta un contador (ES Modules o CommonJS) y cómo lo lee quien importa (por su nombre, por una propiedad o con una función), y pulsa «Atender un pedido» varias veces. El laboratorio ejecuta de verdad un módulo real en cada formato: mira qué valor ve el importador y qué valor tiene la variable dentro del módulo.</p><style>
+[id="08-lab-2"] .j8l2-sel{display:grid;gap:6px}
+[id="08-lab-2"] .j8l2-rot{font:600 .74rem var(--f-display);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+[id="08-lab-2"] .j8l2-btns button{font-size:.82rem}
+[id="08-lab-2"] .j8l2-btns button:disabled{opacity:.4;cursor:not-allowed}
+[id="08-lab-2"] .j8l2-fila{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+@media (max-width:760px){[id="08-lab-2"] .j8l2-fila{grid-template-columns:minmax(0,1fr)}}
+[id="08-lab-2"] pre.j8l2-cod{margin:0;font:400 .78rem/1.55 var(--f-mono);background:var(--paper);border-radius:8px;padding:8px 12px;overflow-x:auto;white-space:pre;font-variant-ligatures:none}
+[id="08-lab-2"] .j8l2-cap{font:600 .72rem var(--f-display);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:2px}
+[id="08-lab-2"] .j8l2-cajas{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:10px;align-items:center}
+[id="08-lab-2"] .j8l2-caja{border:2px solid var(--line);border-radius:10px;background:var(--card);padding:10px;text-align:center}
+[id="08-lab-2"] .j8l2-caja b{display:block;font:700 2rem/1.1 var(--f-mono);color:var(--ink)}
+[id="08-lab-2"] .j8l2-caja span{font-size:.78rem;color:var(--muted)}
+[id="08-lab-2"] .j8l2-caja.j8l2-ok{border-color:var(--good)}
+[id="08-lab-2"] .j8l2-caja.j8l2-mal{border-color:var(--warm)}
+[id="08-lab-2"] .j8l2-flecha{font:600 .78rem var(--f-mono);color:var(--muted);text-align:center;max-width:9em}
+[id="08-lab-2"] .j8l2-hist{font:400 .78rem/1.5 var(--f-mono);margin:0;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:6px}
+[id="08-lab-2"] .j8l2-hist li{border:1px solid var(--line);border-radius:999px;padding:2px 10px;background:var(--paper)}
+[id="08-lab-2"] .j8l2-hist li.j8l2-ok{border-color:var(--good)}
+[id="08-lab-2"] .j8l2-hist li.j8l2-mal{border-color:var(--warm)}
+</style>
+<p class="hint">El módulo del contador se carga de verdad: el de ES Modules como un módulo real (dirección <code>blob:</code>) y el de CommonJS con un <code>require</code> mínimo que ejecuta el mismo texto. El importador es un segundo módulo que lee el contador de la manera que elijas.</p>
+<div class="j8l2-sel">
+  <span class="j8l2-rot">1. Cómo exporta el módulo del contador</span>
+  <div class="btns j8l2-btns" data-g="formato" role="group" aria-label="Formato del módulo contador"></div>
+  <span class="j8l2-rot">2. Cómo lo lee quien importa</span>
+  <div class="btns j8l2-btns" data-g="lector" role="group" aria-label="Forma de leer el contador"></div>
+  <div class="btns j8l2-btns">
+    <button type="button" class="primary" data-a="atender">Atender un pedido</button>
+    <button type="button" data-a="reiniciar">Reiniciar</button>
+  </div>
+</div>
+<div class="j8l2-fila">
+  <div><div class="j8l2-cap">El módulo del contador</div><pre class="j8l2-cod" data-p="mod" aria-label="Código del contador"></pre></div>
+  <div><div class="j8l2-cap">Quien importa</div><pre class="j8l2-cod" data-p="imp" aria-label="Código del importador"></pre></div>
+</div>
+<div class="j8l2-cajas" aria-hidden="true">
+  <div class="j8l2-caja" data-c="dentro"><span>la variable dentro del módulo</span><b>0</b></div>
+  <div class="j8l2-flecha" data-c="flecha">…</div>
+  <div class="j8l2-caja" data-c="fuera"><span>lo que lee quien importa</span><b>0</b></div>
+</div>
+<ul class="j8l2-hist" aria-label="Historial de lo que pasó"></ul>
+<div class="readout texto" aria-live="polite"><span></span></div></div></section>
+<section><h2><code>import()</code> dinámico</h2><div class="prose"><p>Las importaciones estáticas tienen un límite: el nombre del archivo no puede decidirse mientras corre el programa, y siempre se cargan todas al principio. Para los casos en que eso estorba (cargar solo lo que se necesita, o elegir el módulo según una opción) existe <b><code>import()</code></b>, una expresión que se parece a una función y funciona en cualquier parte del programa. Recibe el nombre del módulo como un texto, que puede armarse con variables, y <b>devuelve una promesa</b> (capítulo 7) que se cumple con el espacio de nombres del módulo. Llegó en ES2020 (la edición de 2020 del estándar).</p><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">// dinamico.mjs (extracto: en el archivo del proyecto, `totales` se calcula antes con los pedidos entregados)</span>
+<span class="ln">const formato = process.argv[2] ?? "mjs";                 // "mjs" o "cjs"</span>
+<span class="ln">const modulo = await import(`./resumen.${formato}`);       // el nombre se arma al correr</span>
+<span class="ln">console.log(modulo.resumirVentas(totales).texto);</span></code></pre><button type="button" class="copiar copiar-todo">Copiar</button></div><p>Dos usos son los más frecuentes. El primero es la <b>carga diferida</b> (<i>lazy loading</i>): una aplicación web no descarga el código del tablero de reparto hasta que alguien abre esa pantalla, y así la primera carga es más corta (cómo se divide una aplicación en trozos está en <a href="https://aaramirez.github.io/aplicaciones-web/09-modulos-y-carga-diferida.html" target="_blank" rel="noopener">Aplicaciones web, capítulo 9</a>). El segundo es <b>elegir según el entorno</b>: cargar una implementación u otra según el sistema, o una biblioteca opcional que solo se necesita si el usuario pide cierta función.</p><p><code>import()</code> tiene otra virtud: funciona igual en ES Modules <b>y en CommonJS</b>, y es la forma de cargar un ES Module desde un archivo CommonJS en cualquier versión de Node. Como devuelve una promesa, en CommonJS (sin <code>await</code> de nivel superior) se usa con <code>.then()</code> o dentro de una función <code>async</code>, como hace <code>principal.cjs</code>.</p></div></section>
+<section><h2>CommonJS y ES Modules juntos en Node</h2><div class="prose"><p>Hoy conviven los dos sistemas en el mismo proyecto de Node, y la pregunta es qué hace Node con cada archivo y cómo se llaman entre sí. Primero, <b>cómo decide cuál es cuál</b>. Node tiene reglas, en este orden:</p><ol class="steps"><li><span>La extensión <b><code>.mjs</code></b> es siempre ES Module y <b><code>.cjs</code></b>, siempre CommonJS.</span></li><li><span>Para un archivo <b><code>.js</code></b>, mira el <code>package.json</code> más cercano: <code>"type": "module"</code> lo vuelve ES Module y <code>"type": "commonjs"</code>, CommonJS. Si no hay campo <code>type</code>, no hay marca explícita y se pasa a la regla 3. El proyecto <code>tienda-js</code> tiene <code>"type": "module"</code>, y por eso sus <code>.mjs</code> podrían llamarse también <code>.js</code>.</span></li><li><span>Sin <code>type</code>, Node mira la sintaxis: si el código usa algo que solo existe en ES Modules (<code>import</code>, <code>export</code>, <code>import.meta</code> o <code>await</code> de nivel superior), las versiones recientes de Node (a partir de la 22.7) lo tratan como ES Module; si no, como CommonJS. A esto se le llama <b>detección de sintaxis</b> (<i>syntax detection</i>).</span></li></ol></div><figure class="fig fig-flujo" id="08-diagrama-5"><div class="lienzo"><svg viewBox="0 0 900 532" style="min-width:760px" role="img" aria-label="Cómo decide Node si un archivo es ES Module o CommonJS y quién puede cargar a quién. El árbol de decisión: un archivo .mjs es siempre ES Module; un .cjs es siempre CommonJS; un .js se decide por el package.json más cercano: type module es ES Module, type commonjs es CommonJS, y sin type, si el código tiene import, export, import.meta o await de nivel superior, las versiones recientes lo tratan como ES Module. Abajo, quién carga a quién: ES Module a ES Module con import; ES Module a CommonJS con import, donde el valor por defecto es module.exports; CommonJS a CommonJS con require; CommonJS a ES Module con import dinámico, o con require desde Node 22.12 si el módulo no tiene await de nivel superior.">
+<defs>
+<marker id="f08d5-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="fl-muted"/></marker>
+</defs>
+<text x="20" y="24" class="t t-xs t-m">¿ES MODULE O COMMONJS? CÓMO DECIDE NODE</text>
+<rect x="20" y="100" width="150" height="54" rx="8" class="caja"/>
+<text x="95" y="124" class="t t-s" text-anchor="middle">archivo que Node</text>
+<text x="95" y="142" class="t t-s" text-anchor="middle">va a cargar</text>
+<rect x="230" y="46" width="110" height="40" rx="8" class="caja"/>
+<text x="285" y="72" class="t t-mono t-s t-b" text-anchor="middle">.mjs</text>
+<path d="M340 66H420" class="ln" marker-end="url(#f08d5-a)" style="stroke-width:2"/>
+<rect x="424" y="46" width="190" height="40" rx="8" class="c-red"/>
+<text x="519" y="72" class="t t-s t-b k-red" text-anchor="middle">ES Module siempre</text>
+<path d="M170 127C200 127 200 66 226 66" class="ln" marker-end="url(#f08d5-a)" style="stroke-width:2"/>
+<rect x="230" y="116" width="110" height="40" rx="8" class="caja"/>
+<text x="285" y="142" class="t t-mono t-s t-b" text-anchor="middle">.cjs</text>
+<path d="M340 136H420" class="ln" marker-end="url(#f08d5-a)" style="stroke-width:2"/>
+<rect x="424" y="116" width="190" height="40" rx="8" class="c-tra"/>
+<text x="519" y="142" class="t t-s t-b k-tra" text-anchor="middle">CommonJS siempre</text>
+<path d="M170 127C200 127 200 136 226 136" class="ln" marker-end="url(#f08d5-a)" style="stroke-width:2"/>
+<rect x="230" y="186" width="110" height="40" rx="8" class="caja"/>
+<text x="285" y="212" class="t t-mono t-s t-b" text-anchor="middle">.js</text>
+<path d="M170 127C200 127 200 206 226 206" class="ln" marker-end="url(#f08d5-a)" style="stroke-width:2"/>
+<path d="M340 206H420" class="ln" marker-end="url(#f08d5-a)" style="stroke-width:2"/>
+<rect x="424" y="178" width="190" height="56" rx="8" class="caja"/>
+<text x="519" y="202" class="t t-s" text-anchor="middle">mira el package.json</text>
+<text x="519" y="220" class="t t-s" text-anchor="middle">más cercano</text>
+<rect x="650" y="150" width="236" height="40" rx="8" class="c-red"/>
+<text x="660" y="175" class="t t-mono t-s t-b k-red">"type": "module"  →  ES Module</text>
+<rect x="650" y="198" width="236" height="40" rx="8" class="c-tra"/>
+<text x="660" y="223" class="t t-mono t-s t-b k-tra">"type": "commonjs"  →  CommonJS</text>
+<rect x="650" y="246" width="236" height="50" rx="8" class="caja"/>
+<text x="660" y="266" class="t t-s">sin type: ¿hay import, export,</text>
+<text x="660" y="282" class="t t-s">import.meta o await alto? sí: ESM</text>
+<path d="M614 206C632 206 632 170 646 170" class="ln" marker-end="url(#f08d5-a)"/>
+<path d="M614 206C632 206 632 218 646 218" class="ln" marker-end="url(#f08d5-a)"/>
+<path d="M614 206C632 206 632 271 646 271" class="ln" marker-end="url(#f08d5-a)"/>
+<path d="M20 330H880" class="ln ln-d"/>
+<text x="20" y="354" class="t t-xs t-m">¿QUIÉN PUEDE CARGAR A QUIÉN?</text>
+<rect x="20" y="366" width="860" height="34" rx="8" class="caja"/>
+<text x="32" y="388" class="t t-s t-b">ES Module</text>
+<text x="130" y="388" class="t t-b" text-anchor="middle">→</text>
+<text x="150" y="388" class="t t-s t-b">ES Module</text>
+<rect x="250" y="371" width="170" height="24" rx="12" class="c-enl"/>
+<text x="335" y="388" class="t t-mono t-s" text-anchor="middle">import</text>
+<text x="436" y="388" class="t t-s t-m">siempre</text>
+<rect x="20" y="406" width="860" height="34" rx="8" class="caja"/>
+<text x="32" y="428" class="t t-s t-b">ES Module</text>
+<text x="130" y="428" class="t t-b" text-anchor="middle">→</text>
+<text x="150" y="428" class="t t-s t-b">CommonJS</text>
+<rect x="250" y="411" width="170" height="24" rx="12" class="c-enl"/>
+<text x="335" y="428" class="t t-mono t-s" text-anchor="middle">import</text>
+<text x="436" y="428" class="t t-s t-m">el valor por defecto es module.exports</text>
+<rect x="20" y="446" width="860" height="34" rx="8" class="caja"/>
+<text x="32" y="468" class="t t-s t-b">CommonJS</text>
+<text x="130" y="468" class="t t-b" text-anchor="middle">→</text>
+<text x="150" y="468" class="t t-s t-b">CommonJS</text>
+<rect x="250" y="451" width="170" height="24" rx="12" class="c-enl"/>
+<text x="335" y="468" class="t t-mono t-s" text-anchor="middle">require</text>
+<text x="436" y="468" class="t t-s t-m">siempre</text>
+<rect x="20" y="486" width="860" height="34" rx="8" class="caja"/>
+<text x="32" y="508" class="t t-s t-b">CommonJS</text>
+<text x="130" y="508" class="t t-b" text-anchor="middle">→</text>
+<text x="150" y="508" class="t t-s t-b">ES Module</text>
+<rect x="250" y="491" width="170" height="24" rx="12" class="c-enl"/>
+<text x="335" y="508" class="t t-mono t-s" text-anchor="middle">import()  o  require()</text>
+<text x="436" y="508" class="t t-s t-m">require() desde Node 22.12, si no hay await de nivel superior</text>
+</svg></div><figcaption><b>¿ES Module o CommonJS? Cómo decide Node y quién puede cargar a quién.</b> Arriba, el árbol de decisión: <code>.mjs</code> es ESM; <code>.cjs</code> es CJS; para <code>.js</code> se mira <code>"type"</code> en el <code>package.json</code> más cercano (<code>"module"</code> es ESM; <code>"commonjs"</code> es CJS) y, si no hay <code>type</code>, la detección de sintaxis. Abajo, la tabla de quién carga a quién: ESM a ESM con <code>import</code>; ESM a CJS con <code>import</code> (el valor por defecto es <code>module.exports</code>); CJS a CJS con <code>require</code>; CJS a ESM con <code>import()</code> (siempre) o con <code>require()</code> desde Node 22.12 si el módulo no usa <code>await</code> de nivel superior.</figcaption></figure><div class="prose"><p>Ahora, <b>cómo se llaman</b>. Las dos direcciones no son simétricas:</p><ul><li><b>ES Module que importa CommonJS: funciona siempre.</b> El valor por defecto es todo <code>module.exports</code>: <code>import resumen from "./resumen.cjs"</code>. Node además intenta detectar los nombres que asigna <code>module.exports</code> y los deja importar con llaves (<code>import { resumirVentas } from "./resumen.cjs"</code>), pero esa detección es un análisis del texto y no siempre acierta; el valor por defecto es el camino seguro. <code>interop.mjs</code> prueba los tres.</li><li><b>CommonJS que carga un ES Module: es lo difícil.</b> Un <code>require</code> es síncrono y un ES Module puede tener <code>await</code> de nivel superior, así que durante años <code>require("./tienda.mjs")</code> terminó con el error <code>ERR_REQUIRE_ESM</code>, y lo único posible era <code>import()</code>, que es asíncrono. Desde <b>Node 22.12 y 20.19</b>, <code>require()</code> ya puede cargar un ES Module, siempre que no use <code>await</code> de nivel superior (ni él ni los módulos que importa); si lo usa, falla con <code>ERR_REQUIRE_ASYNC_MODULE</code> y queda <code>import()</code>. Lo que devuelve <code>require()</code> es el espacio de nombres del módulo, con <code>default</code> si lo exportó. <code>interop.cjs</code> lo muestra.</li><li><b>Lo que un ES Module no tiene:</b> <code>require</code>, <code>module</code>, <code>exports</code>, <code>__filename</code> ni <code>__dirname</code> (son parte del envoltorio de CommonJS). Para la ruta del archivo hay <code>import.meta.filename</code> y <code>import.meta.dirname</code> (Node 20.11 en adelante) o <code>import.meta.url</code>, y para usar <code>require</code> desde un ES Module existe <code>createRequire</code> en <code>node:module</code>.</li></ul><p>Esto tiene consecuencias para quien publica una biblioteca: si la escribe en ES Modules, los proyectos CommonJS no podían cargarla con <code>require</code> hasta hace poco; si la escribe en CommonJS, los ES Modules la importan sin problema. De ahí que muchos paquetes se publiquen en los dos formatos (<i>dual packages</i>) con el campo <code>exports</code> del <code>package.json</code>, que el <a href="https://aaramirez.github.io/javascript/09-npm.html" target="_blank" rel="noopener">capítulo 9</a> explica.</p></div><div class="practica"><div class="practica-title"><span class="tag">En la terminal</span><h3>Un sistema cargando al otro</h3></div><p>Vas a hacer que cada sistema cargue al otro y a elegir un módulo con <code>import()</code>. Desde la carpeta <code>tienda-js</code>:</p><div class="cmds"><div class="cmd-panel" data-so="win mac linux"><div class="cmd-l"><code>node cap08-modulos/principal.mjs</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>node cap08-modulos/principal.cjs</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>node cap08-modulos/dinamico.mjs</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>node cap08-modulos/dinamico.mjs cjs</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>node cap08-modulos/interop.mjs</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>node cap08-modulos/interop.cjs</code><button type="button" class="copiar">Copiar</button></div></div></div><ol class="steps"><li><span>Corre los dos <code>principal</code>: deben imprimir lo mismo. Abre <code>principal.cjs</code> y busca por qué trae la tienda con <code>import()</code> y no con <code>require</code>.</span></li><li><span>Corre <code>dinamico.mjs</code> con <code>mjs</code> y con <code>cjs</code>: el programa carga un módulo distinto, y la salida es la misma.</span></li><li><span>Corre <code>interop.mjs</code> y mira las tres formas de importar el mismo CommonJS.</span></li><li><span>Corre <code>interop.cjs</code>, que carga la tienda (un ES Module) con <code>require</code> y con <code>import()</code>. Averigua tu versión de Node con <code>node --version</code>. En la 22.12 puede salir antes un aviso <code>ExperimentalWarning</code> sobre <code>require(esm)</code>; desde la 22.13 ya no.</span></li><li><span>Prueba en una carpeta aparte: crea <code>a.mjs</code> con <code>console.log(typeof require)</code> y <code>b.cjs</code> con lo mismo, y corre los dos.</span></li></ol><p><b>Qué observar:</b> los dos <code>principal</code> imprimen <code>4 pedidos entregados, 60.89 USD</code>: el resultado es el mismo con cualquier sistema. <code>dinamico.mjs</code> imprime primero <code>cargando resumen.mjs con import()...</code> (o <code>.cjs</code>) y después la misma línea de resumen. En <code>interop.mjs</code>, <code>default es module.exports: [ 'resumirVentas' ]</code> muestra que lo importado por defecto es el objeto entero; <code>el nombre importado es la misma función: true</code> confirma que el nombre con llaves y la propiedad son lo mismo, y <code>3.3 3.3</code> muestra que <code>sumar(1.1, 2.2)</code> da 3,3 limpio gracias a los centavos. En <code>interop.cjs</code>, con Node 22.12 o más nuevo, <code>require(esm)</code> funciona (<code>function 6 pedidos</code>) y <code>import()</code> entrega el mismo módulo, no otra copia (<code>true</code>); con una versión más vieja, el <code>require</code> falla con <code>ERR_REQUIRE_ESM</code>. En el paso 5, <code>a.mjs</code> imprime <code>undefined</code> y <code>b.cjs</code>, <code>function</code>: un ES Module no trae <code>require</code>.</p></div><div class="caso"><b>Un caso real</b><p>Una de las bibliotecas de Node más conocidas para poner colores en la terminal, <code>chalk</code>, publicó en noviembre de 2021 su versión 5, que pasó a ser solo ES Modules (<code>"type": "module"</code> en su <code>package.json</code>). Hasta la versión 4, un programa en CommonJS la traía con <code>require("chalk")</code>; con la 5, ese <code>require</code> empezó a fallar con <code>ERR_REQUIRE_ESM</code>, y quien no quería cambiar a ES Modules ni pasar a <code>import()</code> tuvo que quedarse en la versión 4. Fue una de las muestras más visibles de la mudanza lenta de CommonJS a ES Modules en el ecosistema, y una razón por la que Node terminó dejando que <code>require()</code> cargue ES Modules sin <code>await</code> de nivel superior. La lección para quien escribe una biblioteca es la de este capítulo: elegir el formato es parte de la interfaz pública, porque decide quién puede usarla sin cambiar su código.</p></div></section>
+<section><h2>Lo que te llevas</h2><div class="prose"><p><b>Cada módulo exporta poco y esconde el resto.</b> El problema era partir el programa de Tienda Amparo en archivos sin que los nombres se pisaran ni todo dependiera de todo. Un módulo lo resuelve con un alcance propio y una ventanilla: lo que no se exporta no existe para los demás, y por eso se puede cambiar por dentro sin romper a nadie. ES Modules, el sistema del estándar, resuelve el grafo antes de correr (por eso <code>import</code> es estático), da enlaces vivos de solo lectura y permite <code>await</code> de nivel superior. CommonJS, el de Node desde 2009, resuelve cada <code>require</code> al llegar a su línea, es síncrono y entrega una copia de los valores de <code>module.exports</code>. <code>import()</code> carga un módulo cuando haga falta, devuelve una promesa y sirve en los dos. Node decide el sistema por la extensión, el <code>package.json</code> o la sintaxis; ES Modules importan CommonJS sin problema, y CommonJS carga ES Modules con <code>import()</code> (o con <code>require()</code> desde Node 22.12, si no hay <code>await</code> de nivel superior). En el <a href="https://aaramirez.github.io/javascript/09-npm.html" target="_blank" rel="noopener">capítulo 9</a>, esos módulos se empaquetan, se publican y se instalan con npm.</p></div></section>
+<section><h2>Pruébate</h2><div class="quiz"><h3>Pruébate</h3><details><summary>¿Qué dos cosas tiene un módulo que no tiene un <code>&lt;script&gt;</code> clásico?</summary><p>Un alcance propio (lo que declara no se pega al global ni se mezcla con otros archivos) y una interfaz pública: solo se puede importar lo que el módulo exportó.</p></details><details><summary>¿Por qué <code>import x from "./" + nombre</code> es un error de sintaxis en ES Modules y qué se usa en su lugar?</summary><p>Porque las importaciones son estáticas: el motor lee todos los <code>import</code> antes de ejecutar para armar el grafo, y eso exige un texto literal. Para decidir el nombre mientras corre el programa se usa <code>import()</code>, que devuelve una promesa.</p></details><details><summary>En <code>orden.mjs</code>, el <code>console.log</code> está escrito antes que los <code>import</code>. ¿Por qué sale al final?</summary><p>Porque el motor primero construye el grafo, luego enlaza y después evalúa cada módulo de la hoja hacia arriba: <code>orden-c</code>, <code>orden-a</code>, <code>orden-b</code> y, al final, el código del archivo principal.</p></details><details><summary>¿Qué valor ve el importador de <code>atendidos</code> después de llamar dos veces a <code>atender()</code>, en ES Modules y en CommonJS con <code>module.exports = { atendidos, atender }</code>?</summary><p>En ES Modules ve 2, porque el enlace es vivo. En CommonJS ve 0, porque <code>module.exports</code> guardó una copia del valor cuando se armó; para ver el valor de hoy hay que pedirlo con una función.</p></details><details><summary>¿Por qué CommonJS no puede tener <code>await</code> de nivel superior?</summary><p>Porque <code>require</code> es síncrono: espera a que el módulo termine de ejecutarse y devuelve su resultado en el momento. Un <code>await</code> obligaría a esperar una promesa, y un módulo CommonJS no tiene un modo de entregar su resultado más tarde.</p></details><details><summary>¿Cómo carga un archivo CommonJS un ES Module en una versión de Node anterior a la 22.12?</summary><p>Con <code>import()</code>, que devuelve una promesa que se cumple con el espacio de nombres del módulo. El <code>require()</code> de un ES Module fallaba con <code>ERR_REQUIRE_ESM</code>.</p></details><details><summary>¿Cómo decide Node si un archivo <code>.js</code> es ES Module o CommonJS?</summary><p>Mira el campo <code>"type"</code> del <code>package.json</code> más cercano: <code>"module"</code> es ES Module y <code>"commonjs"</code> es CommonJS. Si no hay campo y el código usa sintaxis solo de ES Modules (<code>import</code>, <code>export</code>), las versiones recientes lo tratan como ES Module.</p></details></div></section>
+<section><h2>Para investigar</h2><div class="investiga"><h3>Para investigar</h3><p class="hint">Estas preguntas no se responden en el capítulo: búscalas por tu cuenta.</p><ol><li>¿Cómo marcan los empaquetadores el código sin efectos secundarios para poder descartarlo, y qué hace el campo <code>sideEffects</code> del <code>package.json</code>?<small>Pista: busca «sideEffects package.json webpack».</small></li><li>¿Qué es un <i>import map</i> y qué problema resuelve en el navegador?<small>Pista: busca «import maps MDN».</small></li><li>¿Qué pasa cuando dos módulos se importan entre sí (una dependencia circular) y por qué puede dar <code>undefined</code> o un error de zona muerta?<small>Pista: busca «ES modules circular dependency temporal dead zone».</small></li><li>¿Qué hace la sintaxis <code>import datos from "./pedidos.json" with { type: "json" }</code> y para qué sirven los atributos de importación?<small>Pista: busca «import attributes JSON modules».</small></li><li>¿Qué es el riesgo de los paquetes duales (<i>dual package hazard</i>) y cómo lo evitan los autores de bibliotecas?<small>Pista: busca «dual package hazard Node.js».</small></li></ol></div></section>
+<section><h2>Para saber más</h2><div class="vids"><span>Para saber más</span><a class="vid" href="https://developer.mozilla.org/es/docs/Web/JavaScript/Guide/Modules" target="_blank" rel="noopener">Módulos de JavaScript <small>la guía de MDN con <code>import</code>, <code>export</code>, valores por defecto y módulos en el navegador, en español</small></a><a class="vid" href="https://developer.mozilla.org/es/docs/Web/JavaScript/Reference/Statements/import" target="_blank" rel="noopener">import <small>la referencia de MDN de la sentencia <code>import</code>, en español</small></a><a class="vid" href="https://developer.mozilla.org/es/docs/Web/JavaScript/Reference/Statements/export" target="_blank" rel="noopener">export <small>la referencia de MDN de la sentencia <code>export</code>, en español</small></a><a class="vid" href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/import" target="_blank" rel="noopener">import() <small>la referencia de MDN de <code>import()</code> dinámico, en inglés</small></a><a class="vid" href="https://nodejs.org/api/esm.html" target="_blank" rel="noopener">Modules: ECMAScript modules <small>la documentación de Node sobre ES Modules, la interoperabilidad y los enlaces, en inglés</small></a><a class="vid" href="https://nodejs.org/api/modules.html" target="_blank" rel="noopener">Modules: CommonJS modules <small>la documentación de Node sobre <code>require</code>, <code>module.exports</code>, la caché y <code>require()</code> de ES Modules, en inglés</small></a><a class="vid" href="https://nodejs.org/api/packages.html" target="_blank" rel="noopener">Modules: packages <small>cómo decide Node qué sistema usa cada archivo: <code>type</code>, <code>exports</code> y la detección de sintaxis, en inglés</small></a><a class="vid" href="https://www.blueskyonmars.com/2009/01/29/what-server-side-javascript-needs/" target="_blank" rel="noopener">What Server Side JavaScript needs <small>el artículo de Kevin Dangoor de enero de 2009 que dio origen a ServerJS y CommonJS, en inglés</small></a><a class="vid" href="https://gist.github.com/sindresorhus/a39789f98801d908bbc7ff3ecc99d99c" target="_blank" rel="noopener">Pure ESM package <small>la guía del autor de <code>chalk</code> sobre pasar un paquete solo a ES Modules, con lo que implica para quienes usan <code>require</code>, en inglés</small></a><a class="vid" href="https://aaramirez.github.io/aplicaciones-web/09-modulos-y-carga-diferida.html" target="_blank" rel="noopener">La historia de los módulos en Aplicaciones web <small>de las etiquetas <code>&lt;script&gt;</code> a AMD y la carga diferida</small></a></div></section>
+<label class="got"><input type="checkbox" id="got"> Lo tengo claro</label>
+<nav class="pager" id="pager" aria-label="Capítulo anterior y siguiente"></nav>
+</main>
+</div>
+<footer><span>Generado, editado y curado por <a href="https://www.linkedin.com/in/alexander-ramirez-morales/" target="_blank" rel="noopener">Alexander A. Ramírez M.</a></span><span>El contenido se comparte bajo la licencia <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.es" target="_blank" rel="noopener">CC BY-SA 4.0, Atribución/Reconocimiento-CompartirIgual 4.0 Internacional</a>.</span><span>© 2002–<span data-anio>2026</span> Alexander A. Ramírez M. · <a href="https://www.linkedin.com/in/alexander-ramirez-morales/" target="_blank" rel="noopener">LinkedIn</a> · <a href="https://github.com/aaramirez" target="_blank" rel="noopener">GitHub</a></span><script>document.querySelectorAll('[data-anio]').forEach(function (e) { e.textContent = new Date().getFullYear(); });</script></footer>
+</div>
+<script src="assets/lab.js"></script>
+<script>
+(function(){
+  const raiz=document.querySelector('[id="08-lab-1"]');
+  const $=s=>raiz.querySelector(s);
+  /* ---- núcleo copiado de tienda.mjs ---- */
+  const PRODUCTOS=[
+    {codigo:"P01",nombre:"Pan",precio:0.25,existencias:120},{codigo:"P02",nombre:"Leche",precio:1.10,existencias:30},
+    {codigo:"P03",nombre:"Huevos (docena)",precio:2.40,existencias:15},{codigo:"P04",nombre:"Arroz (kilo)",precio:1.35,existencias:40},
+    {codigo:"P05",nombre:"Café (250 g)",precio:3.80,existencias:12},{codigo:"P06",nombre:"Azúcar (kilo)",precio:1.20,existencias:25},
+    {codigo:"P07",nombre:"Jabón",precio:0.90,existencias:20},{codigo:"P08",nombre:"Gaseosa (2 litros)",precio:1.75,existencias:18}];
+  const PEDIDOS=[
+    {id:101,hora:"08:15",lineas:[{codigo:"P01",cantidad:10},{codigo:"P02",cantidad:2}],pago:"efectivo",estado:"entregado"},
+    {id:102,hora:"09:05",lineas:[{codigo:"P03",cantidad:1},{codigo:"P05",cantidad:2},{codigo:"P06",cantidad:1}],pago:"transferencia",estado:"entregado"},
+    {id:103,hora:"10:40",lineas:[{codigo:"P04",cantidad:5},{codigo:"P05",cantidad:3},{codigo:"P08",cantidad:2}],pago:"transferencia",estado:"entregado"},
+    {id:104,hora:"11:20",lineas:[{codigo:"P02",cantidad:3},{codigo:"P07",cantidad:2}],pago:"efectivo",estado:"cancelado"},
+    {id:105,hora:"12:10",lineas:[{codigo:"P08",cantidad:6},{codigo:"P01",cantidad:20},{codigo:"P06",cantidad:2}],pago:"efectivo",estado:"entregado"},
+    {id:106,hora:"16:30",lineas:[{codigo:"P03",cantidad:2},{codigo:"P02",cantidad:4}],pago:"transferencia",estado:"pendiente"}];
+  const IMPUESTO=0.12,DESCUENTO=0.05,UMBRAL_DESCUENTO=20;
+  const buscarProducto=codigo=>PRODUCTOS.find(p=>p.codigo===codigo);
+  const aCentavos=usd=>Math.round(usd*100);
+  function subtotalPedido(pedido){
+    const centavos=pedido.lineas.reduce((suma,l)=>suma+aCentavos(buscarProducto(l.codigo).precio)*l.cantidad,0);
+    return centavos/100;
+  }
+  function totalPedido(pedido){
+    const sub=aCentavos(subtotalPedido(pedido));
+    const conDescuento=sub>=UMBRAL_DESCUENTO*100?sub*(1-DESCUENTO):sub;
+    return Math.round(conDescuento*(1+IMPUESTO))/100;
+  }
+  /* ---- fin del núcleo ---- */
+
+  const NOMBRES=['principal','resumen','tienda','dinero'];
+  const DEPS={principal:['resumen','tienda'],resumen:['dinero'],tienda:[],dinero:[]};
+  // Cada formato: la extensión y el texto de cada módulo.
+  const FORMATOS={
+    esmNombre:{etq:'ES Modules, con nombre',ext:'mjs',esm:true,src:{
+      tienda:[
+        '// PEDIDOS y totalPedido: los de tienda.mjs',
+        'export const totalesEntregados = () =>',
+        '  PEDIDOS.filter((p) => p.estado === "entregado").map(totalPedido);'],
+      dinero:[
+        'const FACTOR = 100; // privado',
+        'export const aCentavos = (usd) => Math.round(usd * FACTOR);',
+        'export const deCentavos = (centavos) => centavos / FACTOR;',
+        'export const formatear = (usd) => `${usd.toFixed(2)} USD`;',
+        'export function sumar(...montos) {',
+        '  return deCentavos(montos.reduce((total, m) => total + aCentavos(m), 0));',
+        '}'],
+      resumen:[
+        'import { sumar, formatear } from "./dinero.mjs";',
+        '',
+        'export function resumirVentas(totales) {',
+        '  const ventas = sumar(...totales);',
+        '  return { pedidos: totales.length, ventas, texto: `${totales.length} pedidos entregados, ${formatear(ventas)}` };',
+        '}'],
+      principal:[
+        'import { totalesEntregados } from "./tienda.mjs";',
+        'import { resumirVentas } from "./resumen.mjs";',
+        '',
+        'export const resultado = resumirVentas(totalesEntregados()).texto;']},
+      salida:ns=>ns.resultado},
+    esmDefecto:{etq:'ES Modules, por defecto',ext:'mjs',esm:true,src:{
+      tienda:[
+        '// PEDIDOS y totalPedido: los de tienda.mjs',
+        'const totalesEntregados = () =>',
+        '  PEDIDOS.filter((p) => p.estado === "entregado").map(totalPedido);',
+        'export default { totalesEntregados };'],
+      dinero:[
+        'const FACTOR = 100; // privado',
+        'const aCentavos = (usd) => Math.round(usd * FACTOR);',
+        'const deCentavos = (centavos) => centavos / FACTOR;',
+        'const formatear = (usd) => `${usd.toFixed(2)} USD`;',
+        'function sumar(...montos) {',
+        '  return deCentavos(montos.reduce((total, m) => total + aCentavos(m), 0));',
+        '}',
+        'export default { aCentavos, deCentavos, formatear, sumar };'],
+      resumen:[
+        'import dinero from "./dinero.mjs";',
+        '',
+        'function resumirVentas(totales) {',
+        '  const ventas = dinero.sumar(...totales);',
+        '  return { pedidos: totales.length, ventas, texto: `${totales.length} pedidos entregados, ${dinero.formatear(ventas)}` };',
+        '}',
+        'export default { resumirVentas };'],
+      principal:[
+        'import tienda from "./tienda.mjs";',
+        'import resumen from "./resumen.mjs";',
+        '',
+        'export default resumen.resumirVentas(tienda.totalesEntregados()).texto;']},
+      salida:ns=>ns.default},
+    cjs:{etq:'CommonJS',ext:'cjs',esm:false,src:{
+      tienda:[
+        '// PEDIDOS y totalPedido: los de tienda.mjs',
+        'const totalesEntregados = () =>',
+        '  PEDIDOS.filter((p) => p.estado === "entregado").map(totalPedido);',
+        'module.exports = { totalesEntregados };'],
+      dinero:[
+        'const FACTOR = 100; // privado',
+        'const aCentavos = (usd) => Math.round(usd * FACTOR);',
+        'const deCentavos = (centavos) => centavos / FACTOR;',
+        'const formatear = (usd) => `${usd.toFixed(2)} USD`;',
+        'function sumar(...montos) {',
+        '  return deCentavos(montos.reduce((total, m) => total + aCentavos(m), 0));',
+        '}',
+        'module.exports = { aCentavos, deCentavos, formatear, sumar };'],
+      resumen:[
+        'const { sumar, formatear } = require("./dinero.cjs");',
+        '',
+        'function resumirVentas(totales) {',
+        '  const ventas = sumar(...totales);',
+        '  return { pedidos: totales.length, ventas, texto: `${totales.length} pedidos entregados, ${formatear(ventas)}` };',
+        '}',
+        'module.exports = { resumirVentas };'],
+      principal:[
+        'const { resumirVentas } = require("./resumen.cjs");',
+        'const { totalesEntregados } = require("./tienda.cjs");',
+        '',
+        'module.exports = { resultado: resumirVentas(totalesEntregados()).texto };']},
+      salida:ex=>ex.resultado}
+  };
+  const ORDEN_FORMATOS=['esmNombre','esmDefecto','cjs'];
+  const PRELUDIO=n=>'globalThis.__log("'+n+'");'+(n==='tienda'?'const { PEDIDOS, totalPedido } = globalThis.__datos;':'')+'\n';
+  const coma=s=>s.replace(/(\d)\.(\d)/g,'$1,$2');
+
+  let formato='esmNombre',mostrado='principal',eventos=[],resultado=null,visto=0,auto=false,raf=0,tUlt=0,cargando=false;
+
+  function botones(cont,items,actual,alElegir,clase){
+    cont.textContent='';
+    items.forEach(([k,txt])=>{
+      const b=document.createElement('button');b.type='button';b.textContent=txt;if(clase)b.className=clase;
+      b.setAttribute('aria-pressed',String(k===actual));b.disabled=cargando;
+      b.addEventListener('click',()=>alElegir(k));cont.appendChild(b);
+    });
+  }
+  const NS='http://www.w3.org/2000/svg';
+  function el(tag,attrs,texto){
+    const e=document.createElementNS(NS,tag);
+    for(const k in attrs)e.setAttribute(k,attrs[k]);
+    if(texto!==undefined)e.textContent=texto;return e;
+  }
+  const POS={principal:[145,14],resumen:[10,100],tienda:[280,100],dinero:[10,186]};
+  const W=170,H=44;
+  function grafo(){
+    const svg=$('svg.j8l1-g');svg.textContent='';
+    const defs=el('defs',{});
+    const mk=el('marker',{id:'j8l1-f',viewBox:'0 0 10 10',refX:9,refY:5,markerWidth:7,markerHeight:7,orient:'auto-start-reverse'});
+    mk.appendChild(el('path',{d:'M0 0L10 5L0 10z',style:'fill:var(--muted)'}));defs.appendChild(mk);svg.appendChild(defs);
+    const aristas=[['principal','resumen'],['principal','tienda'],['resumen','dinero']];
+    aristas.forEach(([a,b])=>{
+      const [ax,ay]=POS[a],[bx,by]=POS[b];
+      let d;
+      if(bx===ax)d='M'+(ax+W/2)+' '+(ay+H)+'V'+(by-2);
+      else d='M'+(ax+W/2+(bx>ax?30:-30))+' '+(ay+H)+'L'+(bx+W/2)+' '+(by-2);
+      svg.appendChild(el('path',{d:d,style:'stroke:var(--muted);stroke-width:2;fill:none','marker-end':'url(#j8l1-f)'}));
+    });
+    const ult=visto>0?eventos[visto-1]:null;
+    NOMBRES.forEach(n=>{
+      const [x,y]=POS[n];
+      const idx=eventos.indexOf(n);
+      const hecho=idx>=0&&idx<visto,activo=n===ult;
+      const relleno=activo?'var(--accent-soft)':(hecho?'var(--good-soft)':'var(--card)');
+      const borde=activo?'var(--accent)':(hecho?'var(--good)':'var(--line)');
+      svg.appendChild(el('rect',{x:x,y:y,width:W,height:H,rx:8,style:'fill:'+relleno+';stroke:'+borde+';stroke-width:'+(activo?2.5:1.5)}));
+      svg.appendChild(el('text',{x:x+W/2,y:y+H/2+5,'text-anchor':'middle',style:'fill:var(--ink);font-size:17px;font-family:var(--f-mono)'},n+'.'+FORMATOS[formato].ext));
+      if(hecho){
+        svg.appendChild(el('circle',{cx:x+W-4,cy:y+4,r:12,style:'fill:'+(activo?'var(--accent)':'var(--good)')}));
+        svg.appendChild(el('text',{x:x+W-4,y:y+8.5,'text-anchor':'middle',style:'fill:var(--card);font-size:15px;font-weight:700'},String(idx+1)));
+      }
+    });
+    svg.appendChild(el('text',{x:230,y:250,'text-anchor':'middle',style:'fill:var(--muted);font-size:15px'},'una flecha va de quien importa a quien es importado'));
+  }
+  function codigo(){
+    const pre=$('pre.j8l1-cod');
+    pre.textContent='// '+mostrado+'.'+FORMATOS[formato].ext+'\n'+FORMATOS[formato].src[mostrado].join('\n');
+  }
+  function orden(){
+    const ol=$('ol.j8l1-orden');ol.textContent='';
+    if(!eventos.length){const li=document.createElement('li');li.textContent='todavía no se ejecutó';ol.appendChild(li);return;}
+    eventos.forEach((n,i)=>{
+      const li=document.createElement('li');li.textContent=(i+1)+'. '+n+'.'+FORMATOS[formato].ext;
+      if(i<visto)li.className=(i===visto-1)?'j8l1-ahora':'j8l1-hecho';
+      ol.appendChild(li);
+    });
+  }
+  function controles(){
+    botones($('[data-g="formato"]'),ORDEN_FORMATOS.map(k=>[k,FORMATOS[k].etq]),formato,k=>{formato=k;limpiar();});
+    botones($('[data-g="modulo"]'),NOMBRES.map(n=>[n,n+'.'+FORMATOS[formato].ext]),mostrado,k=>{mostrado=k;codigo();controles();},'j8l1-mod');
+    const hay=eventos.length>0;
+    raiz.querySelector('[data-a="ejecutar"]').disabled=cargando;
+    raiz.querySelector('[data-a="paso"]').disabled=!hay||visto>=eventos.length||auto;
+    raiz.querySelector('[data-a="iniciar"]').disabled=!hay||visto>=eventos.length&&!auto;
+    raiz.querySelector('[data-a="iniciar"]').textContent=auto?'Pausa':'Iniciar';
+  }
+  function mensaje(){
+    const f=FORMATOS[formato];
+    const cuando=f.esm
+      ?'En ES Modules el motor lee los import antes de correr nada y evalúa de la hoja hacia arriba: el principal es el último.'
+      :'En CommonJS cada require corre cuando el programa llega a su línea: el principal empieza primero y pide a los demás sobre la marcha.';
+    let t;
+    if(!eventos.length)t='Elige un formato y pulsa «Ejecutar»: los cuatro módulos se cargan de verdad. Después avanza con Paso o con Iniciar.';
+    else if(visto<eventos.length)t='Paso '+visto+' de '+eventos.length+(visto?': empieza a evaluarse '+eventos[visto-1]+'.'+f.ext+'. ':'. ')+cuando;
+    else t='Orden completo: '+eventos.map(n=>n+'.'+f.ext).join(', ')+'. Resultado de principal: '+coma(resultado)+'. '+cuando;
+    $('.readout span').textContent=t;
+  }
+  function pintar(){grafo();codigo();orden();controles();mensaje();}
+  function limpiar(){
+    cancelAnimationFrame(raf);auto=false;eventos=[];resultado=null;visto=0;mostrado='principal';pintar();
+  }
+  function avanzar(){
+    if(visto<eventos.length){visto++;mostrado=eventos[visto-1];}
+    if(visto>=eventos.length)auto=false;
+    pintar();
+  }
+  function cuadro(t){
+    if(!auto)return;
+    if(t-tUlt>900){tUlt=t;avanzar();}
+    if(auto)raf=requestAnimationFrame(cuadro);
+  }
+
+  /* ---- carga real de los módulos ---- */
+  async function ejecutarESM(f){
+    const urls={},ev=[];
+    globalThis.__log=n=>ev.push(n);globalThis.__datos={PEDIDOS,totalPedido};
+    try{
+      for(const n of ['tienda','dinero','resumen','principal']){
+        let fuente=PRELUDIO(n)+f.src[n].join('\n');
+        fuente=fuente.replace(/from "\.\/(\w+)\.mjs"/g,(m,d)=>'from "'+urls[d]+'"');
+        urls[n]=URL.createObjectURL(new Blob([fuente],{type:'text/javascript'}));
+      }
+      const ns=await import(urls.principal);
+      return {ev,res:f.salida(ns)};
+    }finally{
+      Object.values(urls).forEach(u=>URL.revokeObjectURL(u));
+      delete globalThis.__log;delete globalThis.__datos;
+    }
+  }
+  function ejecutarCJS(f){
+    const ev=[],cache={};
+    globalThis.__log=n=>ev.push(n);globalThis.__datos={PEDIDOS,totalPedido};
+    function req(ruta){
+      const n=ruta.replace('./','').replace('.cjs','');
+      if(cache[n])return cache[n].exports;
+      const m={exports:{}};cache[n]=m;
+      new Function('require','module','exports',PRELUDIO(n)+f.src[n].join('\n'))(req,m,m.exports);
+      return m.exports;
+    }
+    try{return {ev,res:f.salida(req('./principal.cjs'))};}
+    finally{delete globalThis.__log;delete globalThis.__datos;}
+  }
+  async function ejecutar(){
+    if(cargando)return;
+    cargando=true;controles();
+    const f=FORMATOS[formato];
+    try{
+      const r=f.esm?await ejecutarESM(f):ejecutarCJS(f);
+      eventos=r.ev;resultado=r.res;visto=0;auto=false;mostrado='principal';
+    }catch(e){
+      eventos=[];resultado=null;
+      $('.readout span').textContent='No se pudo cargar: '+e.message;
+    }
+    cargando=false;pintar();
+    if(eventos.length)avanzar();
+  }
+  raiz.querySelector('[data-a="ejecutar"]').addEventListener('click',ejecutar);
+  raiz.querySelector('[data-a="paso"]').addEventListener('click',avanzar);
+  raiz.querySelector('[data-a="iniciar"]').addEventListener('click',()=>{
+    if(auto){auto=false;cancelAnimationFrame(raf);controles();return;}
+    if(visto>=eventos.length)return;
+    auto=true;tUlt=performance.now();raf=requestAnimationFrame(cuadro);controles();
+  });
+  raiz.querySelector('[data-a="reiniciar"]').addEventListener('click',limpiar);
+  pintar();
+})();
+</script>
+<script>
+(function(){
+  const raiz=document.querySelector('[id="08-lab-2"]');
+  const $=s=>raiz.querySelector(s);
+  const FORMATOS=[['esm','ES Modules'],['cjs','CommonJS']];
+  const LECTORES={
+    esm:[['nombre','import { atendidos } (por su nombre)'],['espacio','import * as c y c.atendidos']],
+    cjs:[['desestructurado','const { atendidos } = require(…)'],['propiedad','c.atendidos'],['funcion','c.leer()']]
+  };
+  const MODULO={
+    esm:[
+      '// contador.mjs',
+      'export let atendidos = 0;',
+      'export function atender() {',
+      '  atendidos++;',
+      '}',
+      'export function leer() {',
+      '  return atendidos; // la variable de adentro',
+      '}'],
+    cjs:[
+      '// contador.cjs',
+      'let atendidos = 0;',
+      'function atender() {',
+      '  atendidos++;',
+      '}',
+      'const leer = () => atendidos; // la variable de adentro',
+      'module.exports = { atendidos, atender, leer };']
+  };
+  const IMPORTADOR={
+    nombre:['// importador.mjs','import { atendidos, atender } from "./contador.mjs";','','export const ver = () => atendidos;','export { atender };'],
+    espacio:['// importador.mjs','import * as c from "./contador.mjs";','','export const ver = () => c.atendidos;','export const atender = c.atender;'],
+    desestructurado:['// importador.cjs','const { atendidos, atender } = require("./contador.cjs");','','exports.ver = () => atendidos;','exports.atender = atender;'],
+    propiedad:['// importador.cjs','const c = require("./contador.cjs");','','exports.ver = () => c.atendidos;','exports.atender = c.atender;'],
+    funcion:['// importador.cjs','const c = require("./contador.cjs");','','exports.ver = () => c.leer();','exports.atender = c.atender;']
+  };
+  // Lo que se ejecuta de verdad (sin los comentarios de la primera línea).
+  const fuente=lineas=>lineas.slice(1).join('\n');
+  let formato='esm',lector='nombre',modulo=null,dentro=0,fuera=0,hist=[],ficha=0;
+
+  function botones(cont,items,actual,alElegir){
+    cont.textContent='';
+    items.forEach(([k,txt])=>{
+      const b=document.createElement('button');b.type='button';b.textContent=txt;
+      b.setAttribute('aria-pressed',String(k===actual));
+      b.addEventListener('click',()=>alElegir(k));cont.appendChild(b);
+    });
+  }
+  async function cargar(){
+    const mi=++ficha;modulo=null;dentro=0;fuera=0;hist=[];pintar();
+    try{
+      let r;
+      if(formato==='esm')r=await cargarESM();
+      else r=cargarCJS();
+      if(mi!==ficha)return;
+      modulo=r;dentro=r.dentro();fuera=r.ver();pintar();
+    }catch(e){
+      $('.readout span').textContent='No se pudo cargar el módulo: '+e.message;
+    }
+  }
+  async function cargarESM(){
+    const u1=URL.createObjectURL(new Blob([fuente(MODULO.esm)],{type:'text/javascript'}));
+    const imp=fuente(IMPORTADOR[lector]).replace('"./contador.mjs"','"'+u1+'"');
+    const u2=URL.createObjectURL(new Blob([imp],{type:'text/javascript'}));
+    try{
+      const lib=await import(u1),usr=await import(u2);
+      return {atender:()=>usr.atender(),ver:()=>usr.ver(),dentro:()=>lib.leer()};
+    }finally{URL.revokeObjectURL(u1);URL.revokeObjectURL(u2);}
+  }
+  function cargarCJS(){
+    const cache={};
+    function req(ruta){
+      if(cache[ruta])return cache[ruta].exports;
+      const m={exports:{}};cache[ruta]=m;
+      const texto=ruta==='./contador.cjs'?fuente(MODULO.cjs):fuente(IMPORTADOR[lector]);
+      new Function('require','module','exports',texto)(req,m,m.exports);
+      return m.exports;
+    }
+    const lib=req('./contador.cjs');
+    const usr=(function(){
+      const m={exports:{}};
+      new Function('require','module','exports',fuente(IMPORTADOR[lector]))(req,m,m.exports);
+      return m.exports;
+    })();
+    return {atender:()=>usr.atender(),ver:()=>usr.ver(),dentro:()=>lib.leer()};
+  }
+  function pintar(){
+    botones($('[data-g="formato"]'),FORMATOS,formato,k=>{formato=k;lector=LECTORES[k][0][0];pintarTodoYCargar();});
+    botones($('[data-g="lector"]'),LECTORES[formato],lector,k=>{lector=k;pintarTodoYCargar();});
+    $('[data-p="mod"]').textContent=MODULO[formato].join('\n');
+    $('[data-p="imp"]').textContent=IMPORTADOR[lector].join('\n');
+    const cd=$('[data-c="dentro"]'),cf=$('[data-c="fuera"]'),fl=$('[data-c="flecha"]');
+    cd.querySelector('b').textContent=String(dentro);cf.querySelector('b').textContent=String(fuera);
+    const igual=dentro===fuera;
+    cf.className='j8l2-caja '+(igual?'j8l2-ok':'j8l2-mal');
+    cd.className='j8l2-caja';
+    fl.textContent=igual?'= coinciden':'≠ no coinciden';
+    const ol=$('.j8l2-hist');ol.textContent='';
+    hist.forEach((h,i)=>{
+      const li=document.createElement('li');li.textContent='#'+(i+1)+': dentro '+h[0]+', importador '+h[1];
+      li.className=h[0]===h[1]?'j8l2-ok':'j8l2-mal';ol.appendChild(li);
+    });
+    $('[data-a="atender"]').disabled=!modulo;
+    mensaje();
+  }
+  function pintarTodoYCargar(){cargar();}
+  function mensaje(){
+    const t=$('.readout span');
+    if(!modulo){t.textContent='Cargando el módulo…';return;}
+    if(!hist.length){t.textContent='El contador vale 0 en los dos lados. Pulsa «Atender un pedido» varias veces y compara la variable de adentro con lo que lee quien importa.';return;}
+    const n=hist.length,d=dentro,f=fuera;
+    if(d===f){
+      t.textContent='Después de '+n+' pedidos atendidos, quien importa lee '+f+' y la variable de adentro vale '+d+': ve el valor de hoy'+
+        (formato==='esm'?' (el enlace es vivo).':(lector==='funcion'?', porque pide el dato con una función que mira la variable interna.':'.'));
+    }else{
+      t.textContent='Después de '+n+' pedidos atendidos, la variable de adentro vale '+d+' y quien importa sigue leyendo '+f+': module.exports guardó una copia del valor del momento en que se armó, y esa copia no se entera. Prueba leerlo con c.leer().';
+    }
+  }
+  $('[data-a="atender"]').addEventListener('click',()=>{
+    if(!modulo)return;
+    modulo.atender();dentro=modulo.dentro();fuera=modulo.ver();hist.push([dentro,fuera]);pintar();
+  });
+  $('[data-a="reiniciar"]').addEventListener('click',cargar);
+  cargar();
+})();
+</script>
+</body>
+</html>

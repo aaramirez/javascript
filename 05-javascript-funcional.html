@@ -1,0 +1,774 @@
+<!doctype html>
+<html lang="es">
+<head>
+<!-- Google Tag Manager -->
+<script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
+new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
+j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
+'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
+})(window,document,'script','dataLayer','GTM-KX76XF8R');</script>
+<!-- End Google Tag Manager -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>JavaScript funcional · JavaScript · JavaScript</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="El lenguaje JavaScript por dentro: su historia, tipos y coerción, closures y this, prototipos, el estilo funcional, el event loop, la asincronía, los módulos, npm y Node, con código que corre en la página.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400;1,8..60,600&display=swap">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<!-- Google Tag Manager (noscript) -->
+<noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-KX76XF8R"
+height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
+<!-- End Google Tag Manager (noscript) -->
+<div class="wrap" data-page="javascript-funcional">
+<header class="topbar"><a class="brand" href="index.html">Java<b>Script</b></a><span class="eyebrow">Curso visual e interactivo · Desarrollo de software</span><a class="al-sitio" href="https://aaramirez.github.io/">← Todos los cursos</a></header>
+<div class="layout">
+<nav class="toc" id="toc" aria-label="Ruta de aprendizaje"></nav>
+<main>
+<header class="page-head"><span class="num">CAPÍTULO 05 DE 10</span><h1>JavaScript funcional</h1><p class="lede">Tienda Amparo tiene seis pedidos a domicilio del sábado y una pregunta de caja: ¿cuánto se vendió de verdad? Hay que quedarse con los entregados, calcular el total de cada uno y sumarlos. Este capítulo muestra cómo JavaScript resuelve eso sin un solo bucle ni una variable que cambie: pasando funciones como si fueran datos, encadenando filter, map y reduce, y tratando cada paso como una caja que recibe algo y entrega otra cosa, sin tocar lo que recibió.</p></header>
+<section><h2>Funciones como valores: pasarlas, devolverlas y guardarlas</h2><div class="prose"><p>Tienda Amparo cerró el sábado 5 de diciembre con seis pedidos a domicilio: cuatro entregados, uno cancelado y uno que sale a las 16:30. La caja necesita el total vendido, y solo cuentan los entregados. En Python, después del curso de Fundamentos, la respuesta natural es un bucle con una variable que va sumando. En JavaScript también se puede, pero el lenguaje ofrece otra forma de escribirlo, y entenderla cambia cómo lees casi todo el código moderno.</p></div><div class="analogia"><b>Imagínalo así</b><p>Piensa en la ficha de «cómo cobrar con descuento» que Amparo tiene en el cuaderno. Es una receta escrita: puede guardarla en un cajón, entregársela al ayudante para que la aplique a cada pedido, o pedirle a un contador que le escriba una ficha nueva «para los pedidos de transferencia». La ficha es un objeto más de la tienda: se guarda, se presta y se produce. En JavaScript una función es esa ficha: un valor como cualquier otro.</p></div><div class="prose"><p>En JavaScript, una función es un valor igual que un número o un texto. Se puede guardar en una variable, pasar como argumento y devolver desde otra función. Eso se llama tener <b>funciones de primera clase</b> (<i>first-class functions</i>). Una función que recibe otras funciones, o las devuelve, es una <b>función de orden superior</b> (<i>higher-order function</i>). La idea viene del cálculo lambda de los años treinta y llegó a JavaScript porque su creador quería en el lenguaje las funciones de Scheme, un lenguaje de la familia Lisp de los años setenta hecho para programar con funciones (esa historia la cuenta <a href="https://aaramirez.github.io/aplicaciones-web/08-estilo-funcional.html" target="_blank" rel="noopener">Aplicaciones web, capítulo 8</a>).</p><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">const esEntregado = (pedido) =&gt; pedido.estado === "entregado";   // guardada en una variable</span>
+<span class="ln"></span>
+<span class="ln">console.log(esEntregado(PEDIDOS[0]));      // true: se llama como cualquier función</span>
+<span class="ln">PEDIDOS.filter(esEntregado);               // pasada como argumento: ahora filter la llama por ti</span></code></pre><button type="button" class="copiar copiar-todo">Copiar</button></div><p>Fíjate en que <code>esEntregado</code> va sin paréntesis dentro de <code>filter</code>. Con paréntesis, <code>esEntregado()</code> <i>llamaría</i> a la función y pasaría su resultado. Sin ellos, pasas la función misma. La función que se entrega a otra para que la llame después se llama <b>callback</b> (<i>callback</i>, función de retorno): el nombre dice «llámame cuando llegue tu momento». Los temporizadores, los eventos y las peticiones de red del <a href="https://aaramirez.github.io/javascript/06-event-loop.html" target="_blank" rel="noopener">capítulo 6</a> funcionan así. Si vienes de Python, es lo mismo que pasar <code>str.upper</code> a <code>map</code>, y la flecha <code>(pedido) =&gt; …</code> hace el papel de <code>lambda pedido: …</code>, con la diferencia de que el cuerpo de una flecha puede tener varias líneas entre llaves.</p><p>Una función puede además <i>devolver</i> otra. La de abajo recibe un estado y entrega una función ya armada para preguntar por ese estado:</p><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">const porEstado = (estado) =&gt; (pedido) =&gt; pedido.estado === estado;</span>
+<span class="ln"></span>
+<span class="ln">PEDIDOS.filter(porEstado("pendiente"));    // [ el pedido 106 ]</span></code></pre><button type="button" class="copiar copiar-todo">Copiar</button></div><p>La función interna recuerda el valor de <code>estado</code> aunque <code>porEstado</code> ya terminó. Esa memoria es una <b>closure</b> (<i>closure</i>, clausura): una función que conserva las variables del lugar donde nació, como se vio en <a href="https://aaramirez.github.io/javascript/03-funciones-alcance-y-closures.html" target="_blank" rel="noopener">el capítulo 3</a>. Aquí no hace falta más que reconocerla: es lo que hace posible devolver funciones «con un dato ya puesto».</p></div><figure class="fig fig-esquema" id="05-diagrama-1"><div class="lienzo"><svg viewBox="0 0 900 330" style="min-width:740px" role="img" aria-label="Una función es un valor como cualquier otro, de tres maneras. A la izquierda se guarda en una variable: la variable esEntregado apunta a la función que recibe un pedido y dice si su estado es entregado. Al centro se pasa como argumento: filter recibe esEntregado y la llama con cada pedido, por ejemplo con el 101 devuelve true y con el 104 devuelve false. A la derecha se devuelve desde otra función: porEstado recibe el texto pendiente y devuelve una función nueva que recuerda ese estado.">
+<defs>
+<marker id="f05d1-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="fl-muted"/></marker>
+</defs>
+<rect x="10" y="10" width="280" height="270" rx="12" class="caja" />
+<text x="150" y="36" class="t t-b" text-anchor="middle">Guardarla en una variable</text>
+<rect x="310" y="10" width="280" height="270" rx="12" class="caja" />
+<text x="450" y="36" class="t t-b" text-anchor="middle">Pasarla como argumento</text>
+<rect x="610" y="10" width="280" height="270" rx="12" class="caja" />
+<text x="750" y="36" class="t t-b" text-anchor="middle">Devolverla desde otra función</text>
+<text x="30" y="66" class="t t-s t-mono" text-anchor="start">const esEntregado =</text>
+<text x="30" y="82" class="t t-s t-mono" text-anchor="start">  (p) =&gt; p.estado === "entregado";</text>
+<rect x="30" y="118" width="110" height="26" rx="13" class="c-red" />
+<text x="85.0" y="135.0" class="t t-s t-mono k-red" text-anchor="middle">esEntregado</text>
+<path d="M140 131L170 131" class="ln" marker-end="url(#f05d1-a)"/>
+<rect x="172" y="112" width="96" height="38" rx="8" class="c-tra" />
+<text x="220.0" y="135.0" class="t t-s t-mono k-tra" text-anchor="middle">ƒ (p) =&gt; …</text>
+<text x="30" y="184" class="t t-s t-m" text-anchor="start">La variable guarda la función,</text>
+<text x="30" y="200" class="t t-s t-m" text-anchor="start">como guardaría un número.</text>
+<text x="30" y="236" class="t t-s t-mono" text-anchor="start">esEntregado(PEDIDOS[0])</text>
+<text x="30" y="254" class="t t-s t-mono k-enl" text-anchor="start">→ true</text>
+<text x="330" y="66" class="t t-s t-mono" text-anchor="start">PEDIDOS.filter(esEntregado)</text>
+<rect x="330" y="90" width="96" height="38" rx="8" class="c-tra" />
+<text x="378.0" y="113.0" class="t t-xs t-mono k-tra" text-anchor="middle">ƒ esEntregado</text>
+<path d="M426 109L462 109" class="ln" marker-end="url(#f05d1-a)"/>
+<rect x="464" y="90" width="96" height="38" rx="8" class="c-apl" />
+<text x="512.0" y="113.0" class="t t-s t-mono k-apl" text-anchor="middle">filter</text>
+<text x="330" y="162" class="t t-s t-m" text-anchor="start">filter llama a la función con cada pedido:</text>
+<rect x="330" y="176" width="56" height="24" rx="12" class="c-red" />
+<text x="358.0" y="192.0" class="t t-s t-mono k-red" text-anchor="middle">#101</text>
+<path d="M388 188L414 188" class="ln" marker-end="url(#f05d1-a)"/>
+<rect x="416" y="176" width="50" height="24" rx="12" class="c-enl" />
+<text x="441.0" y="192.0" class="t t-s t-mono k-enl" text-anchor="middle">true</text>
+<rect x="330" y="210" width="56" height="24" rx="12" class="c-red" />
+<text x="358.0" y="226.0" class="t t-s t-mono k-red" text-anchor="middle">#104</text>
+<path d="M388 222L414 222" class="ln" marker-end="url(#f05d1-a)"/>
+<rect x="416" y="210" width="50" height="24" rx="12" class="c-fis" />
+<text x="441.0" y="226.0" class="t t-s t-mono k-fis" text-anchor="middle">false</text>
+<text x="480" y="192" class="t t-s t-m" text-anchor="start">se queda</text>
+<text x="480" y="226" class="t t-s t-m" text-anchor="start">se descarta</text>
+<text x="630" y="66" class="t t-s t-mono" text-anchor="start">const porEstado = (estado) =&gt;</text>
+<text x="630" y="82" class="t t-s t-mono" text-anchor="start">  (p) =&gt; p.estado === estado;</text>
+<rect x="630" y="116" width="70" height="24" rx="12" class="c-fis" />
+<text x="665.0" y="132.0" class="t t-xs t-mono k-fis" text-anchor="middle">"pendiente"</text>
+<path d="M700 128L724 128" class="ln" marker-end="url(#f05d1-a)"/>
+<rect x="726" y="108" width="100" height="40" rx="8" class="c-apl" />
+<text x="776.0" y="132.0" class="t t-s t-mono k-apl" text-anchor="middle">porEstado</text>
+<path d="M776 148L776 176" class="ln" marker-end="url(#f05d1-a)"/>
+<rect x="630" y="178" width="250" height="38" rx="8" class="c-tra" />
+<text x="755.0" y="201.0" class="t t-xs t-mono k-tra" text-anchor="middle">ƒ (p) =&gt; p.estado === "pendiente"</text>
+<text x="630" y="242" class="t t-s t-m" text-anchor="start">La función nueva recuerda el estado que</text>
+<text x="630" y="258" class="t t-s t-m" text-anchor="start">recibió (una closure, capítulo 3).</text>
+<text x="450" y="308" class="t t-s t-m" text-anchor="middle">Una función es un valor más: cabe en una variable, viaja como argumento y sale como resultado.</text>
+</svg></div><figcaption><b>Una función es un valor más, de tres maneras.</b> A la izquierda, se guarda en una variable: <code>esEntregado</code> apunta a la función que dice si un pedido está entregado, y se llama como cualquier función. En el centro, se pasa como argumento: <code>filter</code> recibe <code>esEntregado</code> y la llama con cada pedido; con el 101 da <code>true</code> (se queda) y con el 104 da <code>false</code> (se descarta). A la derecha, se devuelve: <code>porEstado("pendiente")</code> entrega una función nueva que recuerda el estado que recibió.</figcaption></figure></section>
+<section><h2>Funciones de orden superior</h2><div class="prose"><p>Las funciones de orden superior son la herramienta con la que se evita escribir el mismo bucle una y otra vez. Un bucle <code>for</code> mezcla tres cosas: recorrer los elementos, decidir qué hacer con cada uno y juntar el resultado. Una función de orden superior se queda con el recorrido y te deja solo la decisión.</p><p>Compara dos formas de obtener los números de los pedidos entregados:</p><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">// Con bucle: tú escribes el recorrido, la variable auxiliar y el push.</span>
+<span class="ln">const ids = [];</span>
+<span class="ln">for (const pedido of PEDIDOS) {</span>
+<span class="ln">  if (pedido.estado === "entregado") ids.push(pedido.id);</span>
+<span class="ln">}</span>
+<span class="ln"></span>
+<span class="ln">// Con funciones de orden superior: escribes solo las dos decisiones.</span>
+<span class="ln">const ids2 = PEDIDOS.filter(esEntregado).map((pedido) =&gt; pedido.id);</span></code></pre><button type="button" class="copiar copiar-todo">Copiar</button></div><p>La segunda versión se lee de izquierda a derecha como una frase («de los pedidos, los entregados, y de cada uno su número») y no tiene variables que cambien de valor mientras el código corre. Eso último es lo importante: cada paso entrega un valor nuevo y el siguiente lo recibe, así que no hay que seguir mentalmente qué contiene <code>ids</code> en cada vuelta.</p><p>Pasar funciones también sirve para elegir comportamiento en el momento de llamar. El ordenamiento de un arreglo recibe la regla de comparación como función, y cambiar la regla cambia el orden sin tocar el algoritmo:</p><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">const porTotalDescendente = (a, b) =&gt; totalPedido(b) - totalPedido(a);</span>
+<span class="ln">PEDIDOS.toSorted(porTotalDescendente).map((p) =&gt; p.id);</span>
+<span class="ln">// [ 103, 105, 102, 106, 104, 101 ]</span></code></pre><button type="button" class="copiar copiar-todo">Copiar</button></div><p><code>toSorted</code> es una de las versiones que copian, y se verá en la sección de inmutabilidad. La comparación devuelve un número negativo, cero o positivo, y <code>toSorted</code> hace lo demás. Otro ejemplo viejo y conocido es <code>addEventListener("click", función)</code>: el navegador sabe cómo escuchar clics, y tú le dices qué hacer cuando ocurra.</p></div></section>
+<section><h2><code>map</code>, <code>filter</code>, <code>reduce</code> y sus parientes (<code>find</code>, <code>some</code>, <code>every</code>, <code>flatMap</code>)</h2><div class="prose"><p>Los tres métodos centrales llegaron a los arreglos (<i>arrays</i>, listas ordenadas de valores) con ES5 (la quinta edición del estándar de JavaScript), en diciembre de 2009, junto con <code>forEach</code>, <code>some</code> y <code>every</code>. Sirven para tres preguntas distintas:</p><div class="tbl"><table><thead><tr><th>Método</th><th>Pregunta</th><th>Qué devuelve</th><th>Largo del resultado</th></tr></thead><tbody><tr><td><code>filter(predicado)</code></td><td>¿cuáles cumplen una condición?</td><td>un arreglo con los elementos que dan <code>true</code></td><td>menor o igual</td></tr><tr><td><code>map(transformación)</code></td><td>¿qué sale de cada uno?</td><td>un arreglo con el resultado de cada llamada</td><td>igual</td></tr><tr><td><code>reduce(combinación, inicial)</code></td><td>¿cómo los junto en un solo valor?</td><td>un valor: número, texto, objeto, lo que quieras</td><td>no es un arreglo</td></tr></tbody></table></div><p>Un <b>predicado</b> (<i>predicate</i>) es una función que contesta sí o no, es decir, devuelve <code>true</code> o <code>false</code>; <code>esEntregado</code> es uno. Con los tres, la pregunta de la caja queda así, una <b>tubería</b> (<i>pipeline</i>: datos que pasan por pasos encadenados), y es lo que corre <code>cap05-javascript-funcional/tuberia.mjs</code> en el proyecto:</p><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">const entregados = PEDIDOS.filter(esEntregado);   // los pedidos 101, 102, 103 y 105</span>
+<span class="ln">const totales = entregados.map(totalDe);          // [ 5.26, 12.54, 23.04, 20.05 ]</span>
+<span class="ln">const ventas = totales.reduce(sumar, 0);          // 60.89</span></code></pre><button type="button" class="copiar copiar-todo">Copiar</button></div><p>Dos piezas vienen de <code>funciones.mjs</code>: <code>totalDe</code> es <code>totalPedido</code> de la tienda con nombre de pieza, y <code>sumar</code> suma dos números y redondea al centavo (<code>Math.round((a + b) * 100) / 100</code>).</p><p><code>reduce</code> es el que más cuesta. Recibe una función de dos argumentos: el <b>acumulador</b> (<i>accumulator</i>), lo que va llevando hasta ahora, y el elemento actual. En cada vuelta devuelve el acumulador nuevo, y el último es el resultado. El segundo argumento de <code>reduce</code>, <code>0</code>, es el acumulador de la primera vuelta.</p></div><figure class="fig fig-flujo" id="05-diagrama-2"><div class="lienzo"><svg viewBox="0 0 900 400" style="min-width:740px" role="img" aria-label="La tubería filter, map y reduce sobre los seis pedidos del sábado 5 de diciembre. Arriba, la lista de seis pedidos, del 101 al 106. filter con p.estado igual a entregado deja cuatro: 101, 102, 103 y 105; descarta el 104, cancelado, y el 106, pendiente. map con totalPedido convierte cada pedido en su total: 5,26; 12,54; 23,04 y 20,05 USD. reduce con sumar y valor inicial cero los combina en un solo número: 60,89 USD, las ventas del día. La lista original no cambia en ningún paso.">
+<defs>
+<marker id="f05d2-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="fl-muted"/></marker>
+</defs>
+<text x="20" y="56" class="t t-xs t-b t-m" text-anchor="start">PEDIDOS</text>
+<text x="20" y="72" class="t t-xs t-m" text-anchor="start">6 pedidos</text>
+<rect x="170" y="40" width="60" height="30" rx="8" class="c-red" />
+<text x="200.0" y="59.0" class="t t-s t-mono k-red" text-anchor="middle">#101</text>
+<rect x="240" y="40" width="60" height="30" rx="8" class="c-red" />
+<text x="270.0" y="59.0" class="t t-s t-mono k-red" text-anchor="middle">#102</text>
+<rect x="310" y="40" width="60" height="30" rx="8" class="c-red" />
+<text x="340.0" y="59.0" class="t t-s t-mono k-red" text-anchor="middle">#103</text>
+<rect x="380" y="40" width="60" height="30" rx="8" class="c-red" />
+<text x="410.0" y="59.0" class="t t-s t-mono k-red" text-anchor="middle">#104</text>
+<rect x="450" y="40" width="60" height="30" rx="8" class="c-red" />
+<text x="480.0" y="59.0" class="t t-s t-mono k-red" text-anchor="middle">#105</text>
+<rect x="520" y="40" width="60" height="30" rx="8" class="c-red" />
+<text x="550.0" y="59.0" class="t t-s t-mono k-red" text-anchor="middle">#106</text>
+<rect x="610" y="34" width="280" height="46" rx="10" class="caja" />
+<text x="620" y="52" class="t t-xs t-mono" text-anchor="start">.filter((p) =&gt; p.estado === "entregado")</text>
+<text x="620" y="68" class="t t-xs t-m" text-anchor="start">se queda con lo que da true</text>
+<text x="20" y="146" class="t t-xs t-b t-m" text-anchor="start">después de filter</text>
+<text x="20" y="162" class="t t-xs t-m" text-anchor="start">4 pedidos</text>
+<path d="M200 70C200 95 200 105 200 130" class="ln" marker-end="url(#f05d2-a)"/>
+<rect x="170" y="132" width="60" height="30" rx="8" class="c-apl" />
+<text x="200.0" y="151.0" class="t t-s t-mono k-apl" text-anchor="middle">#101</text>
+<path d="M270 70C270 95 270 105 270 130" class="ln" marker-end="url(#f05d2-a)"/>
+<rect x="240" y="132" width="60" height="30" rx="8" class="c-apl" />
+<text x="270.0" y="151.0" class="t t-s t-mono k-apl" text-anchor="middle">#102</text>
+<path d="M340 70C340 95 340 105 340 130" class="ln" marker-end="url(#f05d2-a)"/>
+<rect x="310" y="132" width="60" height="30" rx="8" class="c-apl" />
+<text x="340.0" y="151.0" class="t t-s t-mono k-apl" text-anchor="middle">#103</text>
+<path d="M480 70C480 95 410 105 410 130" class="ln" marker-end="url(#f05d2-a)"/>
+<rect x="380" y="132" width="60" height="30" rx="8" class="c-apl" />
+<text x="410.0" y="151.0" class="t t-s t-mono k-apl" text-anchor="middle">#105</text>
+<rect x="450" y="132" width="60" height="30" rx="8" class="caja" />
+<text x="480.0" y="151.0" class="t t-s t-mono t-m" text-anchor="middle">#104</text>
+<rect x="520" y="132" width="60" height="30" rx="8" class="caja" />
+<text x="550.0" y="151.0" class="t t-s t-mono t-m" text-anchor="middle">#106</text>
+<text x="515" y="182" class="t t-xs t-m" text-anchor="middle">cancelado y pendiente: fuera</text>
+<rect x="610" y="126" width="280" height="46" rx="10" class="caja" />
+<text x="620" y="144" class="t t-xs t-mono" text-anchor="start">.map(totalPedido)</text>
+<text x="620" y="160" class="t t-xs t-m" text-anchor="start">un valor por cada elemento</text>
+<text x="20" y="238" class="t t-xs t-b t-m" text-anchor="start">después de map</text>
+<text x="20" y="254" class="t t-xs t-m" text-anchor="start">4 totales (USD)</text>
+<path d="M200 162L200 222" class="ln" marker-end="url(#f05d2-a)"/>
+<rect x="170" y="224" width="60" height="30" rx="8" class="c-tra" />
+<text x="200.0" y="243.0" class="t t-s t-mono k-tra" text-anchor="middle">5,26</text>
+<path d="M270 162L270 222" class="ln" marker-end="url(#f05d2-a)"/>
+<rect x="240" y="224" width="60" height="30" rx="8" class="c-tra" />
+<text x="270.0" y="243.0" class="t t-s t-mono k-tra" text-anchor="middle">12,54</text>
+<path d="M340 162L340 222" class="ln" marker-end="url(#f05d2-a)"/>
+<rect x="310" y="224" width="60" height="30" rx="8" class="c-tra" />
+<text x="340.0" y="243.0" class="t t-s t-mono k-tra" text-anchor="middle">23,04</text>
+<path d="M410 162L410 222" class="ln" marker-end="url(#f05d2-a)"/>
+<rect x="380" y="224" width="60" height="30" rx="8" class="c-tra" />
+<text x="410.0" y="243.0" class="t t-s t-mono k-tra" text-anchor="middle">20,05</text>
+<rect x="610" y="218" width="280" height="46" rx="10" class="caja" />
+<text x="620" y="236" class="t t-xs t-mono" text-anchor="start">.reduce(sumar, 0)</text>
+<text x="620" y="252" class="t t-xs t-m" text-anchor="start">los combina en un solo valor</text>
+<text x="20" y="330" class="t t-xs t-b t-m" text-anchor="start">después de reduce</text>
+<text x="20" y="346" class="t t-xs t-m" text-anchor="start">1 valor</text>
+<path d="M200 254L200 276L310 312" class="ln"/>
+<path d="M270 254L270 276L310 312" class="ln"/>
+<path d="M340 254L340 276L310 312" class="ln"/>
+<path d="M410 254L410 276L310 312" class="ln"/>
+<rect x="210" y="314" width="200" height="40" rx="8" class="c-enl" />
+<text x="310.0" y="338.0" class="t t-mono k-enl" text-anchor="middle">60,89 USD</text>
+<text x="426" y="339" class="t t-s t-m" text-anchor="start">las ventas del día</text>
+<text x="450" y="386" class="t t-s t-m" text-anchor="middle">Cada paso recibe una lista y entrega otra (o un valor); PEDIDOS sigue exactamente igual.</text>
+</svg></div><figcaption><b>La tubería sobre los seis pedidos del sábado.</b> Arriba, <code>PEDIDOS</code> con los pedidos 101 a 106. <code>filter</code> deja los cuatro entregados (101, 102, 103 y 105) y descarta el cancelado y el pendiente. <code>map</code> convierte cada uno en su total: 5,26; 12,54; 23,04 y 20,05 USD. <code>reduce</code> los combina en un solo número, 60,89 USD. Cada paso entrega una lista o un valor nuevo; la lista original no cambia.</figcaption></figure><figure class="fig fig-flujo" id="05-diagrama-3"><div class="lienzo"><svg viewBox="0 0 900 340" style="min-width:740px" role="img" aria-label="reduce paso a paso con sumar y valor inicial cero sobre los totales 5,26; 12,54; 23,04 y 20,05. Se muestran cuatro vueltas. En la primera, el acumulador es 0 y el elemento 5,26: el resultado 5,26. En la segunda, acumulador 5,26 y elemento 12,54: 17,80. En la tercera, acumulador 17,80 y elemento 23,04: 40,84. En la cuarta, acumulador 40,84 y elemento 20,05: 60,89. El resultado de cada vuelta es el acumulador de la siguiente, y el último es el resultado de reduce.">
+<defs>
+<marker id="f05d3-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="fl-muted"/></marker>
+</defs>
+<text x="450" y="28" class="t t-mono" text-anchor="middle">totales.reduce(sumar, 0)</text>
+<rect x="20" y="56" width="200" height="190" rx="12" class="caja" />
+<text x="120" y="80" class="t t-b" text-anchor="middle">vuelta 1</text>
+<text x="34" y="108" class="t t-xs t-m" text-anchor="start">acumulador</text>
+<rect x="34" y="116" width="80" height="28" rx="8" class="c-red" />
+<text x="74.0" y="134.0" class="t t-s t-mono k-red" text-anchor="middle">0</text>
+<text x="130" y="108" class="t t-xs t-m" text-anchor="start">elemento</text>
+<rect x="126" y="116" width="80" height="28" rx="8" class="c-tra" />
+<text x="166.0" y="134.0" class="t t-s t-mono k-tra" text-anchor="middle">5,26</text>
+<path d="M74 144L110 178" class="ln" marker-end="url(#f05d3-a)"/>
+<path d="M166 144L130 178" class="ln" marker-end="url(#f05d3-a)"/>
+<rect x="60" y="180" width="120" height="26" rx="13" class="c-apl" />
+<text x="120.0" y="197.0" class="t t-s t-mono k-apl" text-anchor="middle">sumar(a, b)</text>
+<path d="M120 206L120 228" class="ln" marker-end="url(#f05d3-a)"/>
+<text x="120" y="240" class="t t-b t-mono" text-anchor="middle">= 5,26</text>
+<path d="M220 150C225 150 233 150 238 150" class="ln" marker-end="url(#f05d3-a)"/>
+<rect x="238" y="56" width="200" height="190" rx="12" class="caja" />
+<text x="338" y="80" class="t t-b" text-anchor="middle">vuelta 2</text>
+<text x="252" y="108" class="t t-xs t-m" text-anchor="start">acumulador</text>
+<rect x="252" y="116" width="80" height="28" rx="8" class="c-red" />
+<text x="292.0" y="134.0" class="t t-s t-mono k-red" text-anchor="middle">5,26</text>
+<text x="348" y="108" class="t t-xs t-m" text-anchor="start">elemento</text>
+<rect x="344" y="116" width="80" height="28" rx="8" class="c-tra" />
+<text x="384.0" y="134.0" class="t t-s t-mono k-tra" text-anchor="middle">12,54</text>
+<path d="M292 144L328 178" class="ln" marker-end="url(#f05d3-a)"/>
+<path d="M384 144L348 178" class="ln" marker-end="url(#f05d3-a)"/>
+<rect x="278" y="180" width="120" height="26" rx="13" class="c-apl" />
+<text x="338.0" y="197.0" class="t t-s t-mono k-apl" text-anchor="middle">sumar(a, b)</text>
+<path d="M338 206L338 228" class="ln" marker-end="url(#f05d3-a)"/>
+<text x="338" y="240" class="t t-b t-mono" text-anchor="middle">= 17,80</text>
+<path d="M438 150C443 150 451 150 456 150" class="ln" marker-end="url(#f05d3-a)"/>
+<rect x="456" y="56" width="200" height="190" rx="12" class="caja" />
+<text x="556" y="80" class="t t-b" text-anchor="middle">vuelta 3</text>
+<text x="470" y="108" class="t t-xs t-m" text-anchor="start">acumulador</text>
+<rect x="470" y="116" width="80" height="28" rx="8" class="c-red" />
+<text x="510.0" y="134.0" class="t t-s t-mono k-red" text-anchor="middle">17,80</text>
+<text x="566" y="108" class="t t-xs t-m" text-anchor="start">elemento</text>
+<rect x="562" y="116" width="80" height="28" rx="8" class="c-tra" />
+<text x="602.0" y="134.0" class="t t-s t-mono k-tra" text-anchor="middle">23,04</text>
+<path d="M510 144L546 178" class="ln" marker-end="url(#f05d3-a)"/>
+<path d="M602 144L566 178" class="ln" marker-end="url(#f05d3-a)"/>
+<rect x="496" y="180" width="120" height="26" rx="13" class="c-apl" />
+<text x="556.0" y="197.0" class="t t-s t-mono k-apl" text-anchor="middle">sumar(a, b)</text>
+<path d="M556 206L556 228" class="ln" marker-end="url(#f05d3-a)"/>
+<text x="556" y="240" class="t t-b t-mono" text-anchor="middle">= 40,84</text>
+<path d="M656 150C661 150 669 150 674 150" class="ln" marker-end="url(#f05d3-a)"/>
+<rect x="674" y="56" width="200" height="190" rx="12" class="caja" />
+<text x="774" y="80" class="t t-b" text-anchor="middle">vuelta 4</text>
+<text x="688" y="108" class="t t-xs t-m" text-anchor="start">acumulador</text>
+<rect x="688" y="116" width="80" height="28" rx="8" class="c-red" />
+<text x="728.0" y="134.0" class="t t-s t-mono k-red" text-anchor="middle">40,84</text>
+<text x="784" y="108" class="t t-xs t-m" text-anchor="start">elemento</text>
+<rect x="780" y="116" width="80" height="28" rx="8" class="c-tra" />
+<text x="820.0" y="134.0" class="t t-s t-mono k-tra" text-anchor="middle">20,05</text>
+<path d="M728 144L764 178" class="ln" marker-end="url(#f05d3-a)"/>
+<path d="M820 144L784 178" class="ln" marker-end="url(#f05d3-a)"/>
+<rect x="714" y="180" width="120" height="26" rx="13" class="c-apl" />
+<text x="774.0" y="197.0" class="t t-s t-mono k-apl" text-anchor="middle">sumar(a, b)</text>
+<path d="M774 206L774 228" class="ln" marker-end="url(#f05d3-a)"/>
+<text x="774" y="240" class="t t-b t-mono" text-anchor="middle">= 60,89</text>
+<text x="450" y="280" class="t t-s t-m" text-anchor="middle">El resultado de cada vuelta es el acumulador de la siguiente. La última es el resultado de reduce: 60,89 USD.</text>
+<text x="450" y="304" class="t t-xs t-m" text-anchor="middle">El segundo argumento de reduce, 0, es el acumulador de la primera vuelta. Sin él, la primera vuelta empezaría con el primer elemento,</text>
+<text x="450" y="320" class="t t-xs t-m" text-anchor="middle">y con una lista vacía reduce lanzaría un TypeError.</text>
+</svg></div><figcaption><b><code>reduce</code> vuelta por vuelta.</b> Cuatro vueltas de <code>totales.reduce(sumar, 0)</code>. En cada una, el acumulador y el elemento entran a <code>sumar</code> y sale el resultado. La primera empieza en 0 y da 5,26; la segunda da 17,80; la tercera, 40,84; la cuarta, 60,89. El resultado de cada vuelta es el acumulador de la siguiente.</figcaption></figure><div class="prose"><p>Dos detalles de estos métodos sorprenden a casi todo el mundo. El primero: <code>map</code> le pasa <b>tres</b> argumentos a su función (el elemento, su posición y el arreglo completo), no uno. Si la función que le das mira el segundo argumento, el resultado cambia:</p><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">["1", "2", "3"].map(parseInt)            // [ 1, NaN, NaN ]</span>
+<span class="ln">["1", "2", "3"].map((x) =&gt; parseInt(x))  // [ 1, 2, 3 ]</span></code></pre><button type="button" class="copiar copiar-todo">Copiar</button></div><p>Con la primera forma, <code>map</code> llama a <code>parseInt("2", 1)</code>, y <code>parseInt</code> usa su segundo argumento como la base numérica: la base 1 no existe y da <code>NaN</code>. El segundo detalle: <code>reduce</code> sin valor inicial usa el primer elemento como acumulador, y con una lista vacía lanza <code>TypeError: Reduce of empty array with no initial value</code>. Escribir siempre el valor inicial evita las dos sorpresas.</p><p>Los parientes responden preguntas más específicas y casi siempre se escriben mejor que un <code>filter</code> seguido de otra cosa:</p><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">PEDIDOS.find((p) =&gt; p.estado === "pendiente");   // el primero que cumple (o undefined)</span>
+<span class="ln">PEDIDOS.some((p) =&gt; p.estado === "cancelado");   // true: ¿hay alguno?</span>
+<span class="ln">PEDIDOS.every((p) =&gt; p.pago === "efectivo");     // false: ¿todos?</span></code></pre><button type="button" class="copiar copiar-todo">Copiar</button></div><p><code>flatMap</code> hace un <code>map</code> y luego aplana un nivel. Cada pedido tiene su lista de líneas; para tener todas las líneas en una sola lista:</p><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">const lineas = PEDIDOS.filter(esEntregado).flatMap((p) =&gt; p.lineas);   // 11 líneas</span>
+<span class="ln"></span>
+<span class="ln">const unidades = lineas.reduce((acumulado, linea) =&gt; ({</span>
+<span class="ln">  ...acumulado,</span>
+<span class="ln">  [linea.codigo]: (acumulado[linea.codigo] ?? 0) + linea.cantidad,</span>
+<span class="ln">}), {});</span>
+<span class="ln">// { P01: 30, P02: 2, P03: 1, P05: 5, P06: 3, P04: 5, P08: 8 }</span></code></pre><button type="button" class="copiar copiar-todo">Copiar</button></div><p>Aquí el acumulador de <code>reduce</code> es un objeto y cada vuelta devuelve uno nuevo, armado con el <b>operador de propagación</b> <code>...</code> (<i>spread</i>), que se explica más abajo. Salen las unidades entregadas por producto: 30 de pan, 2 de leche, 1 de huevos, 5 de arroz, 5 de café, 3 de azúcar y 8 de gaseosa. Las ediciones recientes del lenguaje agregaron más herramientas del mismo estilo. <code>Object.groupBy(PEDIDOS, (p) =&gt; p.estado)</code> agrupa los pedidos por estado, función que llegó con ES2024 (la edición de 2024 del estándar), y devuelve un objeto con tres claves: <code>entregado</code> (4 pedidos), <code>cancelado</code> (1) y <code>pendiente</code> (1). Y los <b>iteradores</b> (<i>iterator helpers</i>, ES2025, la edición de 2025) permiten escribir <code>PEDIDOS.values().filter(…).map(…).toArray()</code>, la misma cadena, pero evaluada de forma perezosa: cada elemento recorre todos los pasos antes de pasar al siguiente, sin armar una lista entera entre un paso y otro.</p></div><div class="practica"><div class="practica-title"><span class="tag">En la terminal</span><h3>Corre la tubería de la tienda y cámbiale una pieza</h3></div><p>Vas a ejecutar la tubería de la caja con Node y a ver cómo cada paso entrega su resultado. Necesitas Node 22 o más nuevo (el instalador está en <a href="https://nodejs.org" target="_blank" rel="noopener">nodejs.org</a>) y el proyecto <code>tienda-js</code>, que descargas de <a href="https://aaramirez.github.io/javascript/tienda-js.zip" target="_blank" rel="noopener">tienda-js.zip</a> y descomprimes. Desde la carpeta <code>tienda-js</code>:</p><div class="cmds"><div class="cmd-panel" data-so="win mac linux"><div class="cmd-l"><code>node --version</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>node cap05-javascript-funcional/tuberia.mjs</code><button type="button" class="copiar">Copiar</button></div></div></div><ol class="steps"><li><span>Lee las tres primeras líneas de la salida: las que empiezan con <code>filter</code>, <code>map</code> y <code>reduce</code> muestran lo que entrega cada paso.</span></li><li><span>Abre <code>cap05-javascript-funcional/tuberia.mjs</code> y cambia <code>esEntregado</code> por <code>(p) =&gt; p.pago === "efectivo"</code> en la línea del <code>filter</code>. Vuelve a correr el comando.</span></li><li><span>Cambia la función de <code>map</code> de <code>totalDe</code> a <code>(p) =&gt; p.lineas.length</code> y corre otra vez. Deshaz los cambios al terminar.</span></li></ol><p><b>Qué observar:</b> con los entregados, <code>filter</code> deja 4 de 6 pedidos y la línea de <code>reduce</code> muestra 60,89 USD. Con los pagados en efectivo quedan 3 pedidos (101, 104 y 105) y el total cambia, porque ahora cuenta también el cancelado; con <code>lineas.length</code> ya no es dinero, sino un conteo de líneas: la tubería no sabe qué significan los números. En ningún caso cambió <code>PEDIDOS</code>: cada paso entrega un valor nuevo. Es lo mismo que muestra el laboratorio de abajo.</p></div><div class="lab" id="05-lab-1"><div class="lab-title"><span class="tag">Laboratorio</span><h3>Tubería de transformaciones: conecta <code>filter</code>, <code>map</code> y <code>reduce</code> sobre los pedidos de la tienda</h3></div><p class="hint">Elige qué pedidos pasan el filtro, qué valor sale de cada uno y cómo se combinan. El laboratorio ejecuta de verdad las tres funciones sobre los seis pedidos del sábado y muestra el resultado de cada paso: la lista que deja <code>filter</code>, los valores que saca <code>map</code> y el número que entrega <code>reduce</code>. Prueba «solo entregados», «su total» y «sumar» para llegar a los 60,89 USD de la caja, y luego «su número» con «sumar» para ver que la tubería calcula aunque el resultado no signifique nada.</p><style>
+[id="05-lab-1"] .j5l1-rot{font:700 .7rem var(--f-display);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);display:block;margin-bottom:6px}
+[id="05-lab-1"] .j5l1-pasos{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:12px}
+[id="05-lab-1"] .j5l1-pasos .btns{flex-direction:column;align-items:stretch}
+[id="05-lab-1"] .j5l1-pasos button{text-align:left;font-family:var(--f-mono);font-size:.76rem;font-variant-ligatures:none}
+[id="05-lab-1"] .j5l1-cod{font:500 .78rem/1.6 var(--f-mono);font-variant-ligatures:none;background:var(--paper);border-radius:8px;padding:10px 12px;margin:0;overflow-x:auto;white-space:pre}
+[id="05-lab-1"] .j5l1-cod .j5l1-m{color:var(--muted)}
+[id="05-lab-1"] .j5l1-cod .j5l1-f{color:var(--c-tra)}
+[id="05-lab-1"] .j5l1-cod .j5l1-g{color:var(--accent)}
+[id="05-lab-1"] .j5l1-cod .j5l1-h{color:var(--good)}
+[id="05-lab-1"] svg.j5l1-svg{display:block;width:100%;max-width:640px;height:auto;background:var(--card);border-radius:8px}
+[id="05-lab-1"] .j5l1-svg text{font-family:var(--f-mono);font-size:12px;fill:var(--ink);font-variant-ligatures:none}
+[id="05-lab-1"] .j5l1-svg .j5l1-m{font-size:11px;fill:var(--muted);font-family:var(--f-display)}
+[id="05-lab-1"] .j5l1-svg .j5l1-et{font-size:12px;fill:var(--muted);font-family:var(--f-display);font-weight:600;letter-spacing:.06em;text-transform:uppercase}
+[id="05-lab-1"] .j5l1-svg .j5l1-chip{fill:var(--paper);stroke:var(--line);stroke-width:1.5}
+[id="05-lab-1"] .j5l1-svg .j5l1-chip.j5l1-pasa{fill:var(--accent-soft);stroke:var(--accent)}
+[id="05-lab-1"] .j5l1-svg .j5l1-chip.j5l1-cae{opacity:.45;stroke-dasharray:4 3}
+[id="05-lab-1"] .j5l1-svg .j5l1-val{fill:var(--card);stroke:var(--c-tra);stroke-width:1.5}
+[id="05-lab-1"] .j5l1-svg .j5l1-fin{fill:var(--good-soft);stroke:var(--good);stroke-width:2}
+[id="05-lab-1"] .j5l1-svg .j5l1-hilo{stroke:var(--muted);stroke-width:1.2;fill:none}
+[id="05-lab-1"] .j5l1-svg .j5l1-x{fill:var(--warm);font-size:11px}
+[id="05-lab-1"] .j5l1-res{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:8px}
+[id="05-lab-1"] .j5l1-res div{border:1px solid var(--line);border-radius:8px;padding:6px 10px;background:var(--card);min-width:0}
+[id="05-lab-1"] .j5l1-res b{display:block;font:600 .7rem var(--f-display);color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:2px}
+[id="05-lab-1"] .j5l1-res code{font:400 .78rem/1.5 var(--f-mono);white-space:pre-wrap;overflow-wrap:anywhere;font-variant-ligatures:none}
+[id="05-lab-1"] .readout.texto{display:block;line-height:1.55}
+</style>
+
+<div class="j5l1-pasos">
+  <div><span class="j5l1-rot">1. filter: qué pedidos pasan</span>
+    <div class="btns" id="j5l1-bf" role="group" aria-label="Función de filter">
+      <button type="button" data-k="todos" aria-pressed="false">todos</button>
+      <button type="button" data-k="entregado" aria-pressed="true">solo entregados</button>
+      <button type="button" data-k="efectivo" aria-pressed="false">pagados en efectivo</button>
+      <button type="button" data-k="grande" aria-pressed="false">total desde 20 USD</button>
+    </div></div>
+  <div><span class="j5l1-rot">2. map: qué sale de cada pedido</span>
+    <div class="btns" id="j5l1-bm" role="group" aria-label="Función de map">
+      <button type="button" data-k="total" aria-pressed="true">su total (totalPedido)</button>
+      <button type="button" data-k="unidades" aria-pressed="false">sus unidades</button>
+      <button type="button" data-k="id" aria-pressed="false">su número</button>
+    </div></div>
+  <div><span class="j5l1-rot">3. reduce: cómo se combinan</span>
+    <div class="btns" id="j5l1-br" role="group" aria-label="Función de reduce">
+      <button type="button" data-k="suma" aria-pressed="true">sumar</button>
+      <button type="button" data-k="maximo" aria-pressed="false">quedarse con el mayor</button>
+      <button type="button" data-k="cuantos" aria-pressed="false">contar</button>
+    </div></div>
+</div>
+
+<pre class="j5l1-cod" id="j5l1-cod" aria-label="El código que corre la tubería"></pre>
+<svg class="j5l1-svg" id="j5l1-svg" viewBox="0 0 560 200" role="img" aria-label="La tubería sobre los seis pedidos: arriba los pedidos que pasan el filtro, en medio el valor que map saca de cada uno y abajo el resultado de reduce"></svg>
+<div class="j5l1-res">
+  <div><b>Después de filter</b><code id="j5l1-r1"></code></div>
+  <div><b>Después de map</b><code id="j5l1-r2"></code></div>
+  <div><b>Después de reduce</b><code id="j5l1-r3"></code></div>
+</div>
+<div class="readout texto" aria-live="polite"><span id="j5l1-out"></span></div></div></section>
+<section><h2>Funciones puras y efectos secundarios</h2><div class="prose"><p>Hasta aquí, todas las funciones se parecen en algo: reciben valores y entregan otro valor. Una <b>función pura</b> (<i>pure function</i>) cumple dos condiciones: con los mismos argumentos devuelve siempre el mismo resultado, y no cambia nada fuera de sí misma. <code>totalPedido(pedido)</code> es pura: depende solo del pedido que recibe y de las reglas de la caja, y lo único que produce es un número.</p><p>Todo lo que una función hace además de devolver un valor es un <b>efecto secundario</b> (<i>side effect</i>): escribir en la consola, cambiar una variable de afuera, modificar el objeto que recibió, leer la hora, pedir algo a la red o escribir un archivo. Una función que lee <code>Date.now()</code> o <code>Math.random()</code> tampoco es pura, porque dos llamadas iguales pueden dar resultados distintos.</p><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">// Pura: solo calcula.</span>
+<span class="ln">const conDescuento = (subtotal) =&gt; (subtotal &gt;= 20 ? subtotal * 0.95 : subtotal);</span>
+<span class="ln"></span>
+<span class="ln">// Con efectos: devuelve algo, pero además cambia el pedido y escribe en la consola.</span>
+<span class="ln">function marcarYAvisar(pedido) {</span>
+<span class="ln">  pedido.estado = "entregado";                 // modifica lo que recibió</span>
+<span class="ln">  console.log(`Pedido ${pedido.id} entregado`); // escribe afuera</span>
+<span class="ln">  return true;</span>
+<span class="ln">}</span></code></pre><button type="button" class="copiar copiar-todo">Copiar</button></div></div><figure class="fig fig-comparacion" id="05-diagrama-4"><div class="lienzo"><svg viewBox="0 0 900 380" style="min-width:740px" role="img" aria-label="Función pura frente a función con efectos. A la izquierda, totalPedido es pura: recibe un pedido, devuelve un número y no toca nada fuera de ella; con el mismo pedido da siempre el mismo total, así que se puede probar sin preparar nada. A la derecha, marcarYAvisar es impura: además de devolver un valor, cambia el estado del pedido recibido, y escribe en la consola, de modo que deja huellas fuera de la función y el resultado no cuenta todo lo que hizo. Abajo, ejemplos de efectos: Math.random, Date.now, console.log, push, fetch y escribir un archivo.">
+<defs>
+<marker id="f05d4-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="fl-muted"/></marker>
+</defs>
+<rect x="10" y="10" width="430" height="250" rx="12" class="caja" />
+<rect x="460" y="10" width="430" height="250" rx="12" class="caja" />
+<text x="225" y="36" class="t t-b k-enl" text-anchor="middle">Pura: totalPedido(pedido)</text>
+<text x="675" y="36" class="t t-b k-fis" text-anchor="middle">Con efectos: marcarYAvisar(pedido)</text>
+<rect x="30" y="100" width="80" height="34" rx="8" class="c-red" />
+<text x="70.0" y="121.0" class="t t-s t-mono k-red" text-anchor="middle">pedido</text>
+<path d="M110 117L150 117" class="ln" marker-end="url(#f05d4-a)"/>
+<rect x="152" y="90" width="130" height="54" rx="8" class="c-enl" />
+<text x="217.0" y="121.0" class="t t-s t-mono k-enl" text-anchor="middle">totalPedido</text>
+<path d="M282 117L322 117" class="ln" marker-end="url(#f05d4-a)"/>
+<rect x="324" y="100" width="90" height="34" rx="8" class="c-tra" />
+<text x="369.0" y="121.0" class="t t-s t-mono k-tra" text-anchor="middle">23,04</text>
+<text x="30" y="176" class="t t-s t-m" text-anchor="start">Mismo pedido, mismo total: siempre.</text>
+<text x="30" y="192" class="t t-s t-m" text-anchor="start">No cambia el pedido ni nada de afuera.</text>
+<text x="30" y="208" class="t t-s t-m" text-anchor="start">Se prueba con una sola llamada.</text>
+<text x="30" y="240" class="t t-xs t-m" text-anchor="start">Por eso se puede reutilizar, ordenar y paralelizar.</text>
+<rect x="480" y="100" width="80" height="34" rx="8" class="c-red" />
+<text x="520.0" y="121.0" class="t t-s t-mono k-red" text-anchor="middle">pedido</text>
+<path d="M560 117L600 117" class="ln" marker-end="url(#f05d4-a)"/>
+<rect x="602" y="90" width="140" height="54" rx="8" class="c-fis" />
+<text x="672.0" y="121.0" class="t t-s t-mono k-fis" text-anchor="middle">marcarYAvisar</text>
+<path d="M742 117L782 117" class="ln" marker-end="url(#f05d4-a)"/>
+<rect x="784" y="100" width="90" height="34" rx="8" class="c-tra" />
+<text x="829.0" y="121.0" class="t t-s t-mono k-tra" text-anchor="middle">true</text>
+<path d="M672 90L560 62" class="ln ln-d" marker-end="url(#f05d4-a)"/>
+<text x="480" y="54" class="t t-xs t-mono k-warm" text-anchor="start">cambia pedido.estado</text>
+<path d="M672 144L672 176" class="ln ln-d" marker-end="url(#f05d4-a)"/>
+<text x="682" y="168" class="t t-xs t-mono k-warm" text-anchor="start">console.log(…)</text>
+<text x="480" y="214" class="t t-s t-m" text-anchor="start">Deja huellas fuera de la función:</text>
+<text x="480" y="230" class="t t-s t-m" text-anchor="start">el resultado no basta para saber qué pasó.</text>
+<text x="450" y="296" class="t t-b" text-anchor="middle">Efectos secundarios más comunes</text>
+<rect x="20" y="312" width="136" height="28" rx="8" class="c-fis" />
+<text x="88.0" y="330.0" class="t t-xs t-mono k-fis" text-anchor="middle">Math.random()</text>
+<rect x="164" y="312" width="136" height="28" rx="8" class="c-fis" />
+<text x="232.0" y="330.0" class="t t-xs t-mono k-fis" text-anchor="middle">Date.now()</text>
+<rect x="308" y="312" width="136" height="28" rx="8" class="c-fis" />
+<text x="376.0" y="330.0" class="t t-xs t-mono k-fis" text-anchor="middle">console.log(…)</text>
+<rect x="452" y="312" width="136" height="28" rx="8" class="c-fis" />
+<text x="520.0" y="330.0" class="t t-xs t-mono k-fis" text-anchor="middle">lista.push(…)</text>
+<rect x="596" y="312" width="136" height="28" rx="8" class="c-fis" />
+<text x="664.0" y="330.0" class="t t-xs t-mono k-fis" text-anchor="middle">fetch(…)</text>
+<rect x="740" y="312" width="136" height="28" rx="8" class="c-fis" />
+<text x="808.0" y="330.0" class="t t-xs t-mono k-fis" text-anchor="middle">escribir un archivo</text>
+<text x="450" y="366" class="t t-xs t-m" text-anchor="middle">Un programa útil necesita efectos (imprimir, guardar, pedir); el estilo funcional los junta en los bordes y deja el centro puro.</text>
+</svg></div><figcaption><b>Pura frente a con efectos.</b> A la izquierda, <code>totalPedido</code> recibe un pedido y devuelve un número: no toca nada de afuera, así que el mismo pedido da siempre el mismo total y se prueba con una sola llamada. A la derecha, <code>marcarYAvisar</code> devuelve <code>true</code>, pero además cambia <code>pedido.estado</code>, escribe en la consola, y deja huellas fuera de la función. Abajo, los efectos más comunes: <code>Math.random()</code>, <code>Date.now()</code>, <code>console.log</code>, <code>push</code>, <code>fetch</code> y escribir un archivo.</figcaption></figure><div class="prose"><p>No se trata de que los efectos sean malos. Un programa que no imprime, no guarda y no pide nada no sirve para nada. Se trata de <b>dónde</b> viven. Las funciones puras son fáciles de probar (se llama con un pedido y se compara el número), de reutilizar y de leer, porque su significado está completo en su cuerpo. El estilo funcional las junta en el centro del programa y empuja los efectos a los bordes: arriba se leen los datos, en el medio se transforman con funciones puras y abajo se guarda o se muestra el resultado.</p><p>Este criterio tiene una consecuencia práctica con los métodos del arreglo. <code>forEach</code> existe para hacer algo con cada elemento (un efecto) y no devuelve nada. <code>map</code>, <code>filter</code> y <code>reduce</code> existen para producir valores. Usar <code>map</code> solo para imprimir, o <code>forEach</code> para armar una lista, funciona, pero confunde a quien lee: por el método, uno espera ver si el paso produce algo o hace algo.</p></div></section>
+<section><h2>Inmutabilidad: copiar en lugar de modificar, y <code>Object.freeze</code></h2><div class="prose"><p>Una función pura no puede modificar lo que recibe. Lo mismo vale para todo el programa en el estilo funcional: en lugar de cambiar un valor, se produce uno nuevo con el cambio. A eso se le llama <b>inmutabilidad</b> (<i>immutability</i>), y se ve claro con el problema de qué pantalla ve qué.</p></div><div class="analogia"><b>Imagínalo así</b><p>Imagina que Amparo y el repartidor tienen la misma hoja de pedidos pegada con un clip: una sola hoja, dos personas mirándola. Si Amparo tacha «pendiente» y escribe «entregado» sobre esa hoja, el repartidor lo ve cambiar sin que nadie se lo diga, tal vez en medio de una entrega. Si en cambio Amparo hace una fotocopia, corrige la copia y se la pasa al repartidor cuando sea oportuno, cada uno trabaja con lo suyo y nadie se sorprende. Mutar es corregir la hoja compartida; copiar es corregir la fotocopia.</p></div><div class="prose"><p>En <a href="https://aaramirez.github.io/javascript/02-valores-tipos-y-coercion.html" target="_blank" rel="noopener">el capítulo 2</a> se vio la diferencia entre valor y referencia: los objetos y los arreglos se pasan por referencia, así que dos variables pueden apuntar al mismo objeto. El programa <code>cap05-javascript-funcional/inmutabilidad.mjs</code> lo hace con el pedido 106. Primero, mutando:</p><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">const caja = pedidos[5];       // el pedido 106, como lo ve la caja</span>
+<span class="ln">const reparto = pedidos[5];    // el mismo pedido, como lo ve el repartidor</span>
+<span class="ln">caja.estado = "entregado";</span>
+<span class="ln">console.log("mutar: la caja dice", caja.estado, "| el repartidor ve", reparto.estado);</span>
+<span class="ln">// mutar: la caja dice entregado | el repartidor ve entregado</span></code></pre><button type="button" class="copiar copiar-todo">Copiar</button></div><p>No hay dos pedidos: hay uno solo con dos nombres. Para copiar se usa el operador de propagación <code>...</code>, que reparte las propiedades de un objeto (o los elementos de un arreglo) dentro de otro nuevo:</p><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">const entregado = { ...original, estado: "entregado" };</span>
+<span class="ln">console.log("copiar: el nuevo dice", entregado.estado, "| el original sigue en", original.estado);</span>
+<span class="ln">// copiar: el nuevo dice entregado | el original sigue en pendiente</span></code></pre><button type="button" class="copiar copiar-todo">Copiar</button></div><p>La <b>copia superficial</b> (<i>shallow copy</i>) tiene una trampa que conviene conocer: <code>...</code> copia el primer nivel, pero los valores que son objetos o arreglos se copian como referencias. El pedido nuevo tiene su propio <code>estado</code>, pero su lista de <code>lineas</code> es la misma que la del original:</p><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">entregado.lineas.push({ codigo: "P01", cantidad: 1 });</span>
+<span class="ln">console.log("copia superficial: el original ahora tiene", original.lineas.length, "lineas (eran 2)");</span>
+<span class="ln">// copia superficial: el original ahora tiene 3 lineas (eran 2)</span></code></pre><button type="button" class="copiar copiar-todo">Copiar</button></div><p>Para que el cambio no se filtre hay que copiar también la parte que cambia: <code>{ ...pedido, lineas: [...pedido.lineas, nueva] }</code>. Cuando hay muchos niveles, la función <code>structuredClone(objeto)</code> hace una <b>copia profunda</b> (<i>deep copy</i>: copia también los niveles de adentro; está en los navegadores y en Node 17 o más nuevo). Y los arreglos tienen, desde ES2023 (la edición de 2023 del estándar), versiones que copian de los métodos que mutan:</p><div class="tbl"><table><thead><tr><th>Muta el arreglo</th><th>Devuelve una copia (ES2023)</th></tr></thead><tbody><tr><td><code>lista.sort()</code></td><td><code>lista.toSorted()</code></td></tr><tr><td><code>lista.reverse()</code></td><td><code>lista.toReversed()</code></td></tr><tr><td><code>lista.splice(1, 2)</code></td><td><code>lista.toSpliced(1, 2)</code></td></tr><tr><td><code>lista[1] = 9</code></td><td><code>lista.with(1, 9)</code></td></tr><tr><td><code>lista.push(x)</code></td><td><code>[...lista, x]</code></td></tr></tbody></table></div><p>Si vienes de Python, es la diferencia entre <code>lista.sort()</code>, que ordena la lista en sitio, y <code>sorted(lista)</code>, que devuelve una nueva. En JavaScript el nombre largo, <code>toSorted</code>, es el que no toca el original.</p></div><figure class="fig fig-esquema" id="05-diagrama-5"><div class="lienzo"><svg viewBox="0 0 900 420" style="min-width:740px" role="img" aria-label="Mutar frente a copiar, en la memoria. A la izquierda, mutar: las variables caja y reparto apuntan al mismo objeto pedido 106; al ejecutar caja.estado igual a entregado cambia ese objeto y el repartidor también ve entregado. En el centro, copiar con propagación: caja apunta a un objeto nuevo con estado entregado y reparto sigue apuntando al original pendiente; pero los dos objetos comparten la misma lista de líneas, así que un push sobre caja.lineas se vería también en reparto. A la derecha, copiar también la lista: caja apunta a un objeto nuevo con su propia lista de líneas y el original queda intacto.">
+<defs>
+<marker id="f05d5-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="fl-muted"/></marker>
+</defs>
+<rect x="10" y="10" width="280" height="360" rx="12" class="caja" />
+<text x="150" y="36" class="t t-b" text-anchor="middle">Mutar</text>
+<rect x="310" y="10" width="280" height="360" rx="12" class="caja" />
+<text x="450" y="36" class="t t-b" text-anchor="middle">Copiar con ... (superficial)</text>
+<rect x="610" y="10" width="280" height="360" rx="12" class="caja" />
+<text x="750" y="36" class="t t-b" text-anchor="middle">Copiar también la lista</text>
+<rect x="24" y="60" width="70" height="26" rx="13" class="c-red" />
+<text x="59.0" y="77.0" class="t t-s t-mono k-red" text-anchor="middle">caja</text>
+<rect x="24" y="270" width="70" height="26" rx="13" class="c-fis" />
+<text x="59.0" y="287.0" class="t t-s t-mono k-fis" text-anchor="middle">reparto</text>
+<rect x="140" y="130" width="142" height="90" rx="8" class="caja" />
+<text x="148" y="150" class="t t-xs t-mono" text-anchor="start">pedido 106</text>
+<text x="148" y="166" class="t t-xs t-mono" text-anchor="start">estado: "entregado"</text>
+<text x="148" y="182" class="t t-xs t-mono" text-anchor="start">lineas: ▸</text>
+<path d="M94 73C120 73 125 140 140 145" class="ln" marker-end="url(#f05d5-a)"/>
+<path d="M94 283C120 283 125 210 140 205" class="ln" marker-end="url(#f05d5-a)"/>
+<text x="24" y="330" class="t t-xs t-mono" text-anchor="start">caja.estado = "entregado";</text>
+<text x="24" y="348" class="t t-xs t-m" text-anchor="start">Un solo objeto: todos lo ven cambiado.</text>
+<rect x="324" y="60" width="70" height="26" rx="13" class="c-red" />
+<text x="359.0" y="77.0" class="t t-s t-mono k-red" text-anchor="middle">caja</text>
+<rect x="324" y="290" width="70" height="26" rx="13" class="c-fis" />
+<text x="359.0" y="307.0" class="t t-s t-mono k-fis" text-anchor="middle">reparto</text>
+<rect x="430" y="56" width="150" height="64" rx="8" class="caja" />
+<text x="438" y="76" class="t t-xs t-mono" text-anchor="start">estado: "entregado"</text>
+<text x="438" y="92" class="t t-xs t-mono" text-anchor="start">lineas: ▸</text>
+<rect x="430" y="262" width="150" height="64" rx="8" class="caja" />
+<text x="438" y="282" class="t t-xs t-mono" text-anchor="start">estado: "pendiente"</text>
+<text x="438" y="298" class="t t-xs t-mono" text-anchor="start">lineas: ▸</text>
+<path d="M394 73L430 80" class="ln" marker-end="url(#f05d5-a)"/>
+<path d="M394 303L430 300" class="ln" marker-end="url(#f05d5-a)"/>
+<rect x="500" y="160" width="84" height="70" rx="8" class="c-tra" />
+<text x="508" y="182" class="t t-xs t-mono k-tra" text-anchor="start">lineas</text>
+<text x="508" y="198" class="t t-xs t-mono k-tra" text-anchor="start">(la misma)</text>
+<path d="M555 120C556 135 550 145 548 160" class="ln" marker-end="url(#f05d5-a)"/>
+<path d="M555 262C556 250 550 240 548 230" class="ln" marker-end="url(#f05d5-a)"/>
+<text x="324" y="348" class="t t-xs t-m" text-anchor="start">Objeto nuevo, lista compartida.</text>
+<rect x="624" y="60" width="70" height="26" rx="13" class="c-red" />
+<text x="659.0" y="77.0" class="t t-s t-mono k-red" text-anchor="middle">caja</text>
+<rect x="624" y="290" width="70" height="26" rx="13" class="c-fis" />
+<text x="659.0" y="307.0" class="t t-s t-mono k-fis" text-anchor="middle">reparto</text>
+<rect x="730" y="56" width="150" height="64" rx="8" class="caja" />
+<text x="738" y="76" class="t t-xs t-mono" text-anchor="start">estado: "entregado"</text>
+<text x="738" y="92" class="t t-xs t-mono" text-anchor="start">lineas: ▸</text>
+<rect x="730" y="262" width="150" height="64" rx="8" class="caja" />
+<text x="738" y="282" class="t t-xs t-mono" text-anchor="start">estado: "pendiente"</text>
+<text x="738" y="298" class="t t-xs t-mono" text-anchor="start">lineas: ▸</text>
+<path d="M694 73L730 80" class="ln" marker-end="url(#f05d5-a)"/>
+<path d="M694 303L730 300" class="ln" marker-end="url(#f05d5-a)"/>
+<rect x="812" y="130" width="68" height="40" rx="8" class="c-tra" />
+<text x="846" y="154" class="t t-xs t-mono k-tra" text-anchor="middle">lista A</text>
+<rect x="812" y="190" width="68" height="40" rx="8" class="c-tra" />
+<text x="846" y="214" class="t t-xs t-mono k-tra" text-anchor="middle">lista B</text>
+<path d="M840 120L842 130" class="ln" marker-end="url(#f05d5-a)"/>
+<path d="M840 262L842 230" class="ln" marker-end="url(#f05d5-a)"/>
+<text x="624" y="348" class="t t-xs t-m" text-anchor="start">Cada uno con lo suyo: el original no cambia.</text>
+<text x="450" y="402" class="t t-s t-m" text-anchor="middle">Mutar cambia lo que todos ven; copiar entrega un valor nuevo y deja el anterior para quien todavía lo usa.</text>
+</svg></div><figcaption><b>Mutar frente a copiar, en la memoria.</b> Tres paneles con las variables <code>caja</code> y <code>reparto</code>. En «Mutar», las dos apuntan al mismo objeto y <code>caja.estado = "entregado"</code> cambia lo que ven las dos. En «Copiar con <code>...</code>», <code>caja</code> apunta a un objeto nuevo y <code>reparto</code> conserva el original, pero los dos objetos comparten la misma lista de líneas. En «Copiar también la lista», cada objeto tiene su propia lista y el original queda intacto.</figcaption></figure><div class="prose"><p><code>Object.freeze</code> es la herramienta del lenguaje para impedir la mutación. Congela un objeto: no se pueden cambiar sus propiedades, agregar otras ni quitarlas. Pero tiene dos límites. El primero: solo funciona en el primer nivel, igual que <code>...</code>. El segundo: en código normal falla <i>en silencio</i>, y solo lanza un error si el código está en <b>modo estricto</b> (<i>strict mode</i>, una variante del lenguaje con reglas más severas; los módulos <code>.mjs</code> siempre lo están):</p><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">const congelado = Object.freeze(structuredClone(PEDIDOS[0]));</span>
+<span class="ln">congelado.estado = "cancelado";</span>
+<span class="ln">// TypeError: Cannot assign to read only property 'estado' of object '#&lt;Object&gt;'</span>
+<span class="ln">congelado.lineas.push({ codigo: "P03", cantidad: 1 });   // pasa: lista sin congelar</span></code></pre><button type="button" class="copiar copiar-todo">Copiar</button></div></div><div class="lab" id="05-lab-2"><div class="lab-title"><span class="tag">Laboratorio</span><h3>Mutar frente a copiar: la misma operación con <code>push</code> y con propagación, y quién más ve el cambio</h3></div><p class="hint">Elige qué se quiere hacer con el pedido 106 (cambiar su estado o agregarle una línea) y cómo hacerlo: mutando el original, copiando con <code>...</code> o construyendo un valor nuevo. El laboratorio ejecuta la operación de verdad y dibuja a qué objeto apunta cada variable, para que veas si el repartidor se entera. Prueba «agregar una línea» con la copia superficial para ver la trampa, y activa <code>Object.freeze</code> para ver qué frena y qué no.</p><style>
+[id="05-lab-2"] .j5l2-rot{font:700 .7rem var(--f-display);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);display:block;margin-bottom:6px}
+[id="05-lab-2"] .j5l2-ctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:12px}
+[id="05-lab-2"] .j5l2-ctl .btns{flex-direction:column;align-items:stretch}
+[id="05-lab-2"] .j5l2-ctl button{text-align:left;font-size:.82rem}
+[id="05-lab-2"] .j5l2-cas{display:flex;gap:6px;align-items:center;font:500 .84rem var(--f-display);margin-top:8px}
+[id="05-lab-2"] .j5l2-cod{font:500 .78rem/1.6 var(--f-mono);font-variant-ligatures:none;background:var(--paper);border-radius:8px;padding:10px 12px;margin:0;overflow-x:auto;white-space:pre}
+[id="05-lab-2"] .j5l2-cod .j5l2-err{color:var(--warm);font-weight:600}
+[id="05-lab-2"] svg.j5l2-svg{display:block;width:100%;max-width:640px;height:auto;background:var(--card);border-radius:8px}
+[id="05-lab-2"] .j5l2-svg text{font-family:var(--f-mono);font-size:12px;fill:var(--ink);font-variant-ligatures:none}
+[id="05-lab-2"] .j5l2-svg .j5l2-m{fill:var(--muted)}
+[id="05-lab-2"] .j5l2-svg .j5l2-obj{fill:var(--paper);stroke:var(--line);stroke-width:1.5}
+[id="05-lab-2"] .j5l2-svg .j5l2-arr{fill:var(--accent-soft);stroke:var(--c-tra);stroke-width:1.5}
+[id="05-lab-2"] .j5l2-svg .j5l2-v1{fill:var(--accent-soft);stroke:var(--accent);stroke-width:2}
+[id="05-lab-2"] .j5l2-svg .j5l2-v2{fill:var(--warm-soft);stroke:var(--warm);stroke-width:2}
+[id="05-lab-2"] .j5l2-svg .j5l2-p1{stroke:var(--accent);stroke-width:2;fill:none}
+[id="05-lab-2"] .j5l2-svg .j5l2-p2{stroke:var(--warm);stroke-width:2;fill:none}
+[id="05-lab-2"] .j5l2-svg .j5l2-p3{stroke:var(--muted);stroke-width:1.5;fill:none}
+[id="05-lab-2"] .j5l2-svg .j5l2-nuevo{stroke:var(--good);stroke-width:2.5}
+[id="05-lab-2"] .j5l2-svg .j5l2-cambio{fill:var(--good);font-weight:700}
+[id="05-lab-2"] .j5l2-ven{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:8px}
+[id="05-lab-2"] .j5l2-ven div{border:1px solid var(--line);border-radius:8px;padding:6px 10px;background:var(--card);min-width:0}
+[id="05-lab-2"] .j5l2-ven b{display:block;font:600 .7rem var(--f-display);color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:2px}
+[id="05-lab-2"] .j5l2-ven code{font:400 .8rem/1.5 var(--f-mono);white-space:pre-wrap;overflow-wrap:anywhere;font-variant-ligatures:none}
+[id="05-lab-2"] .readout.texto{display:block;line-height:1.55}
+</style>
+
+<div class="j5l2-ctl">
+  <div><span class="j5l2-rot">Qué se quiere cambiar</span>
+    <div class="btns" id="j5l2-bo" role="group" aria-label="Operación">
+      <button type="button" data-k="estado" aria-pressed="true">marcar el pedido como entregado</button>
+      <button type="button" data-k="linea" aria-pressed="false">agregar una línea (1 P01)</button>
+    </div></div>
+  <div><span class="j5l2-rot">Cómo se hace</span>
+    <div class="btns" id="j5l2-bt" role="group" aria-label="Técnica">
+      <button type="button" data-k="mutar" aria-pressed="true">mutar el original</button>
+      <button type="button" data-k="superficial" aria-pressed="false">copiar con <code>...</code> y mutar la copia</button>
+      <button type="button" data-k="completa" aria-pressed="false">copiar construyendo el valor nuevo</button>
+    </div>
+    <label class="j5l2-cas"><input type="checkbox" id="j5l2-fz"> antes: <code>Object.freeze(pedido)</code></label></div>
+</div>
+
+<pre class="j5l2-cod" id="j5l2-cod" aria-label="El código que se ejecuta"></pre>
+<svg class="j5l2-svg" id="j5l2-svg" viewBox="0 0 420 250" role="img" aria-label="Memoria después de la operación: las variables caja y reparto apuntan a objetos pedido, y cada pedido apunta a su lista de líneas"></svg>
+<div class="j5l2-ven">
+  <div><b>Lo que ve la caja (<code>caja</code>)</b><code id="j5l2-v1"></code></div>
+  <div><b>Lo que ve el repartidor (<code>reparto</code>)</b><code id="j5l2-v2"></code></div>
+</div>
+<div class="readout texto" aria-live="polite"><span id="j5l2-out"></span></div></div><div class="practica"><div class="practica-title"><span class="tag">En el navegador</span><h3>Mutar, copiar y congelar en la consola del navegador</h3></div><p>Vas a ver en la consola de las herramientas de desarrollo la diferencia entre los métodos que mutan y los que copian, y los límites de <code>Object.freeze</code>. Abre una pestaña cualquiera (o <code>about:blank</code>) y la consola con F12 o Ctrl+Mayús+J (Chrome y Edge), Cmd+Opción+J en macOS, o Ctrl+Mayús+K en Firefox. Pega este código:</p><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">const precios = [1.75, 0.25, 3.80, 1.10];</span>
+<span class="ln">const ordenados = precios.toSorted();</span>
+<span class="ln">console.log(ordenados, precios);</span>
+<span class="ln">precios.sort();</span>
+<span class="ln">console.log(precios);</span>
+<span class="ln"></span>
+<span class="ln">const pedido = Object.freeze({ id: 106, estado: "pendiente", lineas: [{ codigo: "P03", cantidad: 2 }] });</span>
+<span class="ln">pedido.estado = "entregado";</span>
+<span class="ln">console.log(pedido.estado);</span>
+<span class="ln">pedido.lineas.push({ codigo: "P01", cantidad: 1 });</span>
+<span class="ln">console.log(pedido.lineas.length);</span></code></pre><button type="button" class="copiar copiar-todo">Copiar</button></div><ol class="steps"><li><span>Lee la primera línea impresa: la lista ordenada y, a su lado, la lista original.</span></li><li><span>Lee la segunda línea, la de después de <code>precios.sort()</code>.</span></li><li><span>Mira lo que imprimen las dos últimas líneas.</span></li><li><span>Vuelve a pegar el código con <code>"use strict";</code> como primera línea (si la consola protesta porque <code>precios</code> ya existe, recarga la pestaña antes).</span></li></ol><p><b>Qué observar:</b> <code>toSorted</code> entrega la lista ordenada y deja <code>precios</code> como estaba; <code>sort</code> la ordena <i>en sitio</i>, y desde ese momento el orden original se perdió. <code>Object.freeze</code> no avisa: <code>pedido.estado</code> sigue valiendo <code>"pendiente"</code> y la asignación no hizo nada. La lista de líneas, en cambio, sí aceptó el <code>push</code> (ahora tiene 2): el congelado es superficial. Con <code>"use strict";</code> la asignación a <code>pedido.estado</code> deja de ser silenciosa: lanza <code>TypeError</code> y el código se detiene ahí. El texto del mensaje depende del navegador: <code>Cannot assign to read only property 'estado' of object '#&lt;Object&gt;'</code> es el de Chrome y Edge; Firefox y Safari lo redactan distinto.</p></div></section>
+<section><h2>Composición y aplicación parcial</h2><div class="prose"><p>Si cada paso es una función pura que recibe un valor y entrega otro, los pasos se pueden pegar. La <b>composición</b> (<i>composition</i>) es armar una función nueva a partir de otras, de modo que la salida de una sea la entrada de la siguiente. JavaScript no trae una función para eso, pero se escribe en una línea, con <code>reduce</code>:</p><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">const pipe = (...funciones) =&gt; (valor) =&gt; funciones.reduce((acumulado, f) =&gt; f(acumulado), valor);</span>
+<span class="ln"></span>
+<span class="ln">const ventasDelDia = pipe(</span>
+<span class="ln">  (pedidos) =&gt; pedidos.filter(esEntregado),</span>
+<span class="ln">  (pedidos) =&gt; pedidos.map(totalDe),</span>
+<span class="ln">  (totales) =&gt; totales.reduce(sumar, 0),</span>
+<span class="ln">);</span>
+<span class="ln"></span>
+<span class="ln">console.log(ventasDelDia(PEDIDOS));    // 60.89</span></code></pre><button type="button" class="copiar copiar-todo">Copiar</button></div><p><code>pipe</code> recibe las funciones y devuelve una función nueva que, al llamarla con un valor, lo pasa por cada una de izquierda a derecha. Fíjate en que es <code>reduce</code> otra vez, pero ahora el «valor» que se va acumulando es lo que sale de cada paso, y los elementos son las funciones. El resultado, <code>ventasDelDia</code>, es una función que se puede guardar, probar y reutilizar con cualquier lista de pedidos.</p><p>La <b>aplicación parcial</b> (<i>partial application</i>) es la otra mitad: fijar algunos argumentos de una función ahora y entregar los demás después. Ya la usaste sin nombrarla con <code>porEstado</code>. Se puede hacer con una función auxiliar o con el método <code>bind</code> que vio el capítulo 3 (su primer argumento es el <code>this</code>, que aquí no importa y se deja en <code>null</code>):</p><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">const parcial = (f, ...fijos) =&gt; (...resto) =&gt; f(...fijos, ...resto);</span>
+<span class="ln"></span>
+<span class="ln">const sumarDiez = parcial(sumar, 10);</span>
+<span class="ln">console.log(sumarDiez(5.26));              // 15.26</span>
+<span class="ln">console.log(sumar.bind(null, 10)(5.26));   // 15.26, con bind</span></code></pre><button type="button" class="copiar copiar-todo">Copiar</button></div><p>Hay una técnica emparentada, la <b>currificación</b> (<i>currying</i>), que convierte <code>f(a, b, c)</code> en <code>f(a)(b)(c)</code>. Aparece en bibliotecas como Ramda y en el JavaScript de otros lenguajes funcionales; para lo que sigue basta la aplicación parcial.</p></div><figure class="fig fig-flujo" id="05-diagrama-6"><div class="lienzo"><svg viewBox="0 0 900 380" style="min-width:740px" role="img" aria-label="Composición y aplicación parcial. Arriba, pipe compone tres funciones de izquierda a derecha: la lista de pedidos entra a un paso que filtra y devuelve los entregados; estos entran a un paso que saca el total de cada uno; los cuatro totales entran a un paso que los suma y devuelve 60,89 USD. pipe devuelve una función nueva que hace todo el camino. Abajo, la aplicación parcial: sumar espera dos números; parcial(sumar, 10) fija el primero y devuelve una función que espera solo el segundo, y al llamarla con 5,26 da 15,26.">
+<defs>
+<marker id="f05d6-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="fl-muted"/></marker>
+</defs>
+<rect x="10" y="10" width="880" height="190" rx="12" class="caja" />
+<text x="450" y="36" class="t t-b" text-anchor="middle">Composición: pipe(f, g, h) arma una función nueva que las encadena</text>
+<rect x="30" y="90" width="110" height="34" rx="8" class="c-red" />
+<text x="85.0" y="111.0" class="t t-s t-mono k-red" text-anchor="middle">pedidos</text>
+<path d="M140 107L178 107" class="ln" marker-end="url(#f05d6-a)"/>
+<rect x="180" y="78" width="150" height="58" rx="8" class="c-apl" />
+<text x="255.0" y="111.0" class="t t-xs t-mono k-apl" text-anchor="middle">filtrar</text>
+<path d="M330 107L368 107" class="ln" marker-end="url(#f05d6-a)"/>
+<rect x="370" y="78" width="110" height="58" rx="8" class="c-tra" />
+<text x="425.0" y="111.0" class="t t-s t-mono k-tra" text-anchor="middle">sacar total</text>
+<path d="M480 107L518 107" class="ln" marker-end="url(#f05d6-a)"/>
+<rect x="520" y="78" width="120" height="58" rx="8" class="c-enl" />
+<text x="580.0" y="111.0" class="t t-s t-mono k-enl" text-anchor="middle">sumar</text>
+<path d="M640 107L678 107" class="ln" marker-end="url(#f05d6-a)"/>
+<rect x="680" y="90" width="120" height="34" rx="8" class="c-fis" />
+<text x="740.0" y="111.0" class="t t-s t-mono k-fis" text-anchor="middle">60,89 USD</text>
+<text x="255" y="152" class="t t-xs t-m" text-anchor="middle">4 pedidos</text>
+<text x="425" y="152" class="t t-xs t-m" text-anchor="middle">4 totales</text>
+<text x="580" y="152" class="t t-xs t-m" text-anchor="middle">1 número</text>
+<path d="M170 66L170 58L650 58L650 66" class="ln s-warm ln-d"/>
+<text x="410" y="54" class="t t-xs t-m" text-anchor="middle">ventasDelDia = pipe(…): una sola función que hace todo el camino</text>
+<text x="450" y="182" class="t t-s t-m" text-anchor="middle">Cada pieza hace una sola cosa y recibe lo que entregó la anterior; el orden se lee de izquierda a derecha.</text>
+<rect x="10" y="210" width="880" height="160" rx="12" class="caja" />
+<text x="450" y="236" class="t t-b" text-anchor="middle">Aplicación parcial: fijar un argumento ahora, dar el otro después</text>
+<rect x="30" y="270" width="140" height="34" rx="8" class="c-apl" />
+<text x="100.0" y="291.0" class="t t-s t-mono k-apl" text-anchor="middle">sumar(a, b)</text>
+<text x="100" y="324" class="t t-xs t-m" text-anchor="middle">espera dos números</text>
+<rect x="230" y="258" width="160" height="28" rx="8" class="c-fis" />
+<text x="310.0" y="276.0" class="t t-xs t-mono k-fis" text-anchor="middle">parcial(sumar, 10)</text>
+<path d="M170 280L228 272" class="ln" marker-end="url(#f05d6-a)"/>
+<path d="M390 272L450 280" class="ln" marker-end="url(#f05d6-a)"/>
+<rect x="452" y="262" width="170" height="40" rx="8" class="c-tra" />
+<text x="537.0" y="286.0" class="t t-s t-mono k-tra" text-anchor="middle">sumarDiez(b)</text>
+<text x="537" y="324" class="t t-xs t-m" text-anchor="middle">recuerda a = 10; espera b</text>
+<path d="M622 282L680 282" class="ln" marker-end="url(#f05d6-a)"/>
+<text x="650" y="272" class="t t-xs t-mono" text-anchor="middle">5,26</text>
+<rect x="682" y="266" width="100" height="34" rx="8" class="c-enl" />
+<text x="732.0" y="287.0" class="t t-s t-mono k-enl" text-anchor="middle">15,26</text>
+<text x="450" y="356" class="t t-s t-m" text-anchor="middle">Es la misma idea que porEstado("entregado"): una función que devuelve otra con un dato ya puesto.</text>
+</svg></div><figcaption><b>Composición y aplicación parcial.</b> Arriba, <code>pipe</code> encadena tres funciones: de la lista de pedidos a los entregados, de estos a sus cuatro totales, y de los totales a un número, 60,89 USD. <code>pipe</code> devuelve una función nueva que hace todo el camino. Abajo, <code>sumar</code> espera dos números; <code>parcial(sumar, 10)</code> fija el primero y devuelve una función que espera solo el segundo, y con 5,26 da 15,26.</figcaption></figure><div class="prose"><p>La composición de funciones tiene una pregunta que ya está en el calendario del lenguaje: ¿no sería más cómodo escribir <code>pedidos |&gt; filtrar |&gt; sumar</code>? Existe una propuesta de TC39 (el comité técnico de Ecma que mantiene el estándar del lenguaje) para un <b>operador de tubería</b> (<code>|&gt;</code>). A diciembre de 2026 sigue en la etapa 2 (un borrador: el comité quiere incluirla, pero el diseño todavía se discute y puede cambiar), así que no se puede usar en ningún motor sin herramientas de traducción. Mientras tanto, el encadenamiento de métodos y <code>pipe</code> cubren el caso.</p></div><div class="practica"><div class="practica-title"><span class="tag">En la terminal</span><h3>Compón funciones y mira la trampa de <code>parseInt</code></h3></div><p>Vas a correr el programa de composición del proyecto y a cambiar una pieza de la tubería. Desde la carpeta <code>tienda-js</code>:</p><div class="cmds"><div class="cmd-panel" data-so="win mac linux"><div class="cmd-l"><code>node cap05-javascript-funcional/composicion.mjs</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>node cap05-javascript-funcional/inmutabilidad.mjs</code><button type="button" class="copiar">Copiar</button></div></div></div><ol class="steps"><li><span>En la salida de <code>composicion.mjs</code>, lee las tres sumas por estado y las dos líneas de <code>parseInt</code>.</span></li><li><span>Abre <code>cap05-javascript-funcional/composicion.mjs</code> y cambia <code>sumaDeEstado("entregado")</code> por <code>sumaDeEstado("pendiente")</code> en la línea que imprime las ventas. Corre otra vez.</span></li><li><span>En <code>inmutabilidad.mjs</code>, lee las líneas que empiezan con <code>mutar</code>, <code>copiar</code>, <code>copia superficial</code> y <code>freeze</code>.</span></li></ol><p><b>Qué observar:</b> <code>pipe</code> y <code>porEstado</code> arman funciones nuevas sin repetir el código: la misma tubería da 60,89 USD para los entregados, 5,71 USD para el cancelado y 10,30 USD para el pendiente. En <code>parseInt</code> verás <code>[ 1, NaN, NaN ]</code> frente a <code>[ 1, 2, 3 ]</code>, el efecto de los tres argumentos de <code>map</code>. Y en <code>inmutabilidad.mjs</code>, el pedido original solo cambia donde el programa lo muta; lo demás son copias.</p></div></section>
+<section><h2>El estilo funcional en los frameworks</h2><div class="prose"><p>Este estilo no se quedó en los tutoriales. Los <b>frameworks</b> (<i>framework</i>, marco de trabajo: una biblioteca grande que fija la estructura de la aplicación) de interfaces (React, Vue, Angular) asumen que el estado se reemplaza en lugar de modificarse, y de ahí el cuidado con <code>...</code> y con <code>toSorted</code> que acabas de ver; Redux y bibliotecas como Immer existen para que actualizar un estado anidado sin mutarlo sea cómodo. RxJS, la biblioteca de flujos de eventos que usa Angular, tiene su propio <code>pipe</code>, con la misma idea: una serie de pasos puros que se encadenan. La historia de cómo esas ideas llegaron a los frameworks, desde Underscore y Lodash hasta las promesas y los observables, está en <a href="https://aaramirez.github.io/aplicaciones-web/08-estilo-funcional.html" target="_blank" rel="noopener">Aplicaciones web, capítulo 8</a>. Los frameworks mismos se estudian en <a href="https://aaramirez.github.io/frontend/temario.html" target="_blank" rel="noopener">Frontend</a>.</p></div><div class="ml"><b>En la práctica</b><p>En un equipo de desarrollo, la regla suele escribirse en la guía de estilo: «no se modifican los argumentos de una función». Quien revisa el código busca <code>push</code>, <code>sort</code> y <code>splice</code> sobre datos que llegaron de afuera, y asignaciones del tipo <code>pedido.estado = …</code> dentro de funciones que se llaman desde varios sitios. Muchos linters (los verificadores automáticos de estilo, como ESLint) tienen reglas para marcarlas, y desde ES2023 la corrección casi siempre es cambiar el método por su versión que copia. La documentación de React lo pide con todas las letras para el estado de un componente: tratarlo como de solo lectura y reemplazarlo por una copia con el cambio.</p></div></section>
+<section><h2>Lo que te llevas</h2><div class="prose"><p><b>Transformar datos con una tubería de funciones puras.</b> El problema de la caja de Tienda Amparo, saber cuánto se vendió, se resolvió sin un solo bucle ni una variable que cambiara: <code>filter</code> deja los pedidos entregados, <code>map</code> saca el total de cada uno y <code>reduce</code> los junta en 60,89 USD. Funciona porque una función es un valor, y se puede pasar, devolver y guardar, y porque cada paso es puro: recibe un dato, entrega otro y no toca lo que recibió. Las funciones puras se prueban con una llamada y se componen con <code>pipe</code>; los efectos (imprimir, guardar, pedir) se dejan en los bordes. Y cuando un dato tiene que cambiar, se copia con <code>...</code>, <code>toSorted</code> o <code>structuredClone</code>, recordando que la copia superficial comparte lo que está adentro. En el capítulo siguiente, el event loop explica qué pasa cuando una de esas funciones, un callback, no se llama ahora sino más tarde.</p></div></section>
+<section><h2>Pruébate</h2><div class="quiz"><h3>Pruébate</h3><details><summary>¿Qué diferencia hay entre <code>PEDIDOS.filter(esEntregado)</code> y <code>PEDIDOS.filter(esEntregado())</code>?</summary><p>En la primera se pasa la función misma, y <code>filter</code> la llama con cada pedido. En la segunda se llama a <code>esEntregado</code> sin pedido y falla ahí mismo con <code>TypeError</code> (lee <code>estado</code> de <code>undefined</code>), antes de que <code>filter</code> se ejecute; y aunque no fallara, se pasaría un booleano en lugar de una función.</p></details><details><summary>¿Qué devuelve cada uno de los tres métodos <code>filter</code>, <code>map</code> y <code>reduce</code>, y cuántos elementos tiene el resultado de cada uno?</summary><p><code>filter</code> devuelve un arreglo con igual o menos elementos; <code>map</code>, un arreglo con exactamente tantos elementos como el original; <code>reduce</code>, un solo valor, que no tiene por qué ser un arreglo.</p></details><details><summary>¿Por qué <code>["1", "2", "3"].map(parseInt)</code> da <code>[1, NaN, NaN]</code>?</summary><p>Porque <code>map</code> llama a la función con tres argumentos (elemento, posición y arreglo) y <code>parseInt</code> usa el segundo como base numérica: <code>parseInt("2", 1)</code> y <code>parseInt("3", 2)</code> dan <code>NaN</code>. Se arregla con <code>(x) =&gt; parseInt(x)</code>.</p></details><details><summary>¿Qué pasa con <code>[].reduce(sumar)</code> y por qué conviene escribir siempre el valor inicial?</summary><p>Lanza <code>TypeError: Reduce of empty array with no initial value</code>, porque sin valor inicial <code>reduce</code> usa el primer elemento como acumulador y no hay ninguno. Con un valor inicial, una lista vacía devuelve ese valor.</p></details><details><summary>¿Por qué <code>totalPedido</code> es una función pura y <code>marcarYAvisar</code> no?</summary><p><code>totalPedido</code> devuelve siempre el mismo número para el mismo pedido y no cambia nada fuera de ella. <code>marcarYAvisar</code> modifica el pedido que recibe y escribe en la consola, dos efectos secundarios que se ven desde afuera.</p></details><details><summary>¿Por qué <code>{ ...pedido, estado: "entregado" }</code> no basta para que un <code>push</code> sobre <code>lineas</code> no afecte al original?</summary><p>Porque <code>...</code> hace una copia superficial: el objeto nuevo tiene su propio <code>estado</code>, pero su propiedad <code>lineas</code> apunta a la misma lista que la del original. Hay que copiar también la lista (<code>lineas: [...pedido.lineas, nueva]</code>) o usar <code>structuredClone</code>.</p></details><details><summary>¿Qué límites tiene <code>Object.freeze</code>?</summary><p>Solo congela el primer nivel (las listas y objetos de adentro siguen mutables) y, fuera del modo estricto, una asignación a una propiedad congelada falla sin avisar.</p></details></div></section>
+<section><h2>Para investigar</h2><div class="investiga"><h3>Para investigar</h3><p class="hint">Estas preguntas no se responden en el capítulo: búscalas por tu cuenta.</p><ol><li>¿Por qué <code>[10, 9, 1].sort()</code> da <code>[1, 10, 9]</code> y qué hay que escribir para ordenar números de verdad?<small>Pista: busca «Array.prototype.sort comparefn» y «sort default string order».</small></li><li>¿Qué es la evaluación perezosa (<i>lazy evaluation</i>) y cuándo conviene más que un arreglo: con una secuencia enorme o infinita, o cuando solo hace falta el primer resultado?<small>Pista: busca «JavaScript iterator helpers lazy».</small></li><li>¿Qué es un functor y por qué se dice que <code>map</code> de un arreglo y <code>then</code> de una promesa se parecen?<small>Pista: busca «functor programación funcional map».</small></li><li>¿Por qué 0 es un buen valor inicial para sumar y 1 para multiplicar? ¿Qué es un elemento neutro y qué es un monoide?<small>Pista: busca «monoid identity element reduce».</small></li><li>¿En qué se diferencian las propuestas «hack pipes» y «F# pipes» del operador <code>|&gt;</code>, y por qué el comité no ha elegido una?<small>Pista: busca «TC39 pipeline operator hack pipes F# pipes».</small></li></ol></div></section>
+<section><h2>Para saber más</h2><div class="vids"><span>Para saber más</span><a class="vid" href="https://developer.mozilla.org/es/docs/Web/JavaScript/Reference/Global_Objects/Array" target="_blank" rel="noopener">Array <small>la referencia de MDN (<i>Mozilla Developer Network</i>, la documentación abierta de Mozilla) con todos los métodos de los arreglos, los que mutan y los que copian</small></a><a class="vid" href="https://developer.mozilla.org/es/docs/Web/JavaScript/Reference/Global_Objects/Object/freeze" target="_blank" rel="noopener">Object.freeze() <small>MDN: qué congela, qué no y cuándo lanza un error</small></a><a class="vid" href="https://eloquentjavascript.net/05_higher_order.html" target="_blank" rel="noopener">Eloquent JavaScript, capítulo 5: Higher-order functions <small>el capítulo del libro de Marijn Haverbeke sobre funciones de orden superior, en inglés y gratis en línea</small></a><a class="vid" href="https://react.dev/learn/updating-objects-in-state" target="_blank" rel="noopener">Updating Objects in State <small>la guía de React sobre tratar el estado como de solo lectura, en inglés</small></a><a class="vid" href="https://github.com/tc39/proposal-pipeline-operator" target="_blank" rel="noopener">Pipeline Operator <small>la propuesta de TC39 para <code>|&gt;</code>, con el estado y las discusiones, en inglés</small></a></div></section>
+<label class="got"><input type="checkbox" id="got"> Lo tengo claro</label>
+<nav class="pager" id="pager" aria-label="Capítulo anterior y siguiente"></nav>
+</main>
+</div>
+<footer><span>Generado, editado y curado por <a href="https://www.linkedin.com/in/alexander-ramirez-morales/" target="_blank" rel="noopener">Alexander A. Ramírez M.</a></span><span>El contenido se comparte bajo la licencia <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.es" target="_blank" rel="noopener">CC BY-SA 4.0, Atribución/Reconocimiento-CompartirIgual 4.0 Internacional</a>.</span><span>© 2002–<span data-anio>2026</span> Alexander A. Ramírez M. · <a href="https://www.linkedin.com/in/alexander-ramirez-morales/" target="_blank" rel="noopener">LinkedIn</a> · <a href="https://github.com/aaramirez" target="_blank" rel="noopener">GitHub</a></span><script>document.querySelectorAll('[data-anio]').forEach(function (e) { e.textContent = new Date().getFullYear(); });</script></footer>
+</div>
+<script src="assets/lab.js"></script>
+<script>
+(function(){
+  const raiz=document.querySelector('[id="05-lab-1"]');
+  const $=s=>raiz.querySelector(s);
+  // Datos y reglas de la tienda (copiados del núcleo del curso, sin cambios).
+  const PRODUCTOS=[
+    {codigo:"P01",nombre:"Pan",precio:0.25,existencias:120},{codigo:"P02",nombre:"Leche",precio:1.10,existencias:30},
+    {codigo:"P03",nombre:"Huevos (docena)",precio:2.40,existencias:15},{codigo:"P04",nombre:"Arroz (kilo)",precio:1.35,existencias:40},
+    {codigo:"P05",nombre:"Café (250 g)",precio:3.80,existencias:12},{codigo:"P06",nombre:"Azúcar (kilo)",precio:1.20,existencias:25},
+    {codigo:"P07",nombre:"Jabón",precio:0.90,existencias:20},{codigo:"P08",nombre:"Gaseosa (2 litros)",precio:1.75,existencias:18}];
+  const PEDIDOS=[
+    {id:101,hora:"08:15",lineas:[{codigo:"P01",cantidad:10},{codigo:"P02",cantidad:2}],pago:"efectivo",estado:"entregado"},
+    {id:102,hora:"09:05",lineas:[{codigo:"P03",cantidad:1},{codigo:"P05",cantidad:2},{codigo:"P06",cantidad:1}],pago:"transferencia",estado:"entregado"},
+    {id:103,hora:"10:40",lineas:[{codigo:"P04",cantidad:5},{codigo:"P05",cantidad:3},{codigo:"P08",cantidad:2}],pago:"transferencia",estado:"entregado"},
+    {id:104,hora:"11:20",lineas:[{codigo:"P02",cantidad:3},{codigo:"P07",cantidad:2}],pago:"efectivo",estado:"cancelado"},
+    {id:105,hora:"12:10",lineas:[{codigo:"P08",cantidad:6},{codigo:"P01",cantidad:20},{codigo:"P06",cantidad:2}],pago:"efectivo",estado:"entregado"},
+    {id:106,hora:"16:30",lineas:[{codigo:"P03",cantidad:2},{codigo:"P02",cantidad:4}],pago:"transferencia",estado:"pendiente"}];
+  const IMPUESTO=0.12,DESCUENTO=0.05,UMBRAL_DESCUENTO=20;
+  const buscarProducto=codigo=>PRODUCTOS.find(p=>p.codigo===codigo);
+  const aCentavos=usd=>Math.round(usd*100);
+  function subtotalPedido(pedido){
+    const centavos=pedido.lineas.reduce((suma,l)=>suma+aCentavos(buscarProducto(l.codigo).precio)*l.cantidad,0);
+    return centavos/100;
+  }
+  function totalPedido(pedido){
+    const sub=aCentavos(subtotalPedido(pedido));
+    const conDescuento=sub>=UMBRAL_DESCUENTO*100?sub*(1-DESCUENTO):sub;
+    return Math.round(conDescuento*(1+IMPUESTO))/100;
+  }
+  const sumar=(a,b)=>Math.round((a+b)*100)/100;
+  const coma=n=>(Number.isInteger(n)?String(n):n.toFixed(2)).replace('.',',');
+
+  // Las funciones que el lector elige: cada una con el texto que se muestra y la función real.
+  const FILTROS={
+    todos:{txt:'(p) => true',f:p=>true},
+    entregado:{txt:'(p) => p.estado === "entregado"',f:p=>p.estado==='entregado'},
+    efectivo:{txt:'(p) => p.pago === "efectivo"',f:p=>p.pago==='efectivo'},
+    grande:{txt:'(p) => totalPedido(p) >= 20',f:p=>totalPedido(p)>=20}};
+  const MAPAS={
+    total:{txt:'totalPedido',f:totalPedido,fmt:v=>coma(v)},
+    unidades:{txt:'(p) => p.lineas.reduce((n, l) => n + l.cantidad, 0)',f:p=>p.lineas.reduce((n,l)=>n+l.cantidad,0),fmt:v=>coma(v)},
+    id:{txt:'(p) => p.id',f:p=>p.id,fmt:v=>String(v)}};
+  const REDUCES={
+    suma:{txt:'sumar, 0',f:(a,b)=>sumar(a,b),ini:0},
+    maximo:{txt:'(a, b) => Math.max(a, b), 0',f:(a,b)=>Math.max(a,b),ini:0},
+    cuantos:{txt:'(n) => n + 1, 0',f:n=>n+1,ini:0}};
+  let kf='entregado',km='total',kr='suma';
+  const NS='http://www.w3.org/2000/svg';
+  function el(tipo,attrs,texto){const e=document.createElementNS(NS,tipo);for(const k in attrs)e.setAttribute(k,attrs[k]);if(texto!==undefined)e.textContent=texto;return e;}
+  function pintar(){
+    const antes=JSON.stringify(PEDIDOS);
+    const F=FILTROS[kf],M=MAPAS[km],R=REDUCES[kr];
+    const pasan=PEDIDOS.map(F.f);
+    const filtrados=PEDIDOS.filter(F.f);
+    const valores=filtrados.map(M.f);
+    const final=valores.reduce(R.f,R.ini);
+    const intacto=JSON.stringify(PEDIDOS)===antes;
+    $('#j5l1-cod').innerHTML='<span class="j5l1-m">PEDIDOS</span>\n  .<span class="j5l1-f">filter</span>('+F.txt.replace(/</g,'&lt;')+')\n  .<span class="j5l1-g">map</span>('+M.txt+')\n  .<span class="j5l1-h">reduce</span>('+R.txt.replace(/>/g,'&gt;')+');';
+    // Dibujo
+    const svg=$('#j5l1-svg');svg.textContent='';
+    const X0=142;
+    svg.appendChild(el('text',{x:8,y:34,class:'j5l1-et'},'filter'));
+    svg.appendChild(el('text',{x:8,y:50,class:'j5l1-m'},'pasan '+filtrados.length+' de '+PEDIDOS.length));
+    PEDIDOS.forEach((p,i)=>{
+      const x=X0+i*68;
+      svg.appendChild(el('rect',{x:x,y:18,width:60,height:34,rx:7,class:'j5l1-chip '+(pasan[i]?'j5l1-pasa':'j5l1-cae')}));
+      svg.appendChild(el('text',{x:x+30,y:39,'text-anchor':'middle'},'#'+p.id));
+      if(!pasan[i])svg.appendChild(el('text',{x:x+30,y:66,'text-anchor':'middle',class:'j5l1-x'},'fuera'));
+    });
+    svg.appendChild(el('text',{x:8,y:106,class:'j5l1-et'},'map'));
+    svg.appendChild(el('text',{x:8,y:122,class:'j5l1-m'},'un valor por pedido'));
+    const pos=[];
+    PEDIDOS.forEach((p,i)=>{
+      if(!pasan[i])return;
+      const x=X0+i*68;pos.push(x+30);
+      const v=M.f(p);
+      svg.appendChild(el('path',{d:'M'+(x+30)+' 52V90',class:'j5l1-hilo'}));
+      svg.appendChild(el('rect',{x:x,y:90,width:60,height:34,rx:7,class:'j5l1-val'}));
+      svg.appendChild(el('text',{x:x+30,y:111,'text-anchor':'middle'},M.fmt(v)));
+    });
+    svg.appendChild(el('text',{x:8,y:170,class:'j5l1-et'},'reduce'));
+    svg.appendChild(el('text',{x:8,y:186,class:'j5l1-m'},'un solo valor'));
+    let ftxt=coma(final);
+    if(km==='total'&&kr!=='cuantos')ftxt+=' USD';
+    if(km==='unidades'&&kr!=='cuantos')ftxt+=' u.';
+    if(kr==='cuantos')ftxt+=' pedidos';
+    pos.forEach(x=>svg.appendChild(el('path',{d:'M'+x+' 124V134L350 156',class:'j5l1-hilo'})));
+    svg.appendChild(el('rect',{x:250,y:154,width:200,height:38,rx:9,class:'j5l1-fin'}));
+    svg.appendChild(el('text',{x:350,y:178,'text-anchor':'middle'},ftxt));
+    $('#j5l1-r1').textContent='['+filtrados.map(p=>p.id).join(', ')+']';
+    $('#j5l1-r2').textContent='['+valores.map(v=>km==='total'?coma(v):v).join(km==='total'?'; ':', ')+']';
+    $('#j5l1-r3').textContent=ftxt;
+    // Lectura
+    let m='filter dejó '+filtrados.length+' de '+PEDIDOS.length+' pedidos; map sacó '+valores.length+' valores; reduce los combinó en '+ftxt+'. ';
+    if(!filtrados.length)m='filter no dejó ningún pedido: reduce parte de su valor inicial y devuelve '+ftxt+'. ';
+    if(kf==='entregado'&&km==='total'&&kr==='suma')m+='Son las ventas del día: 60,89 USD, el número que usa la caja. ';
+    if(km==='id'&&kr==='suma')m+='Sumar números de pedido no significa nada: la tubería lo calcula igual, porque no sabe qué representan. ';
+    m+=intacto?'PEDIDOS quedó idéntico: ninguna de las tres funciones lo modificó.':'PEDIDOS cambió.';
+    $('#j5l1-out').textContent=m;
+  }
+  function grupo(id,set){
+    $(id).addEventListener('click',ev=>{
+      const b=ev.target.closest('button');if(!b)return;
+      $(id).querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b?'true':'false'));
+      set(b.dataset.k);pintar();
+    });
+  }
+  grupo('#j5l1-bf',k=>kf=k);grupo('#j5l1-bm',k=>km=k);grupo('#j5l1-br',k=>kr=k);
+  pintar();
+})();
+</script>
+<script>
+(function(){
+  'use strict';
+  const raiz=document.querySelector('[id="05-lab-2"]');
+  const $=s=>raiz.querySelector(s);
+  const PEDIDO={id:106,hora:"16:30",lineas:[{codigo:"P03",cantidad:2},{codigo:"P02",cantidad:4}],pago:"transferencia",estado:"pendiente"};
+  const CODIGO={
+    mutar:{estado:'caja.estado = "entregado";',linea:'caja.lineas.push({ codigo: "P01", cantidad: 1 });'},
+    superficial:{estado:'caja = { ...caja };\ncaja.estado = "entregado";',linea:'caja = { ...caja };\ncaja.lineas.push({ codigo: "P01", cantidad: 1 });'},
+    completa:{estado:'caja = { ...caja, estado: "entregado" };',linea:'caja = { ...caja, lineas: [...caja.lineas, { codigo: "P01", cantidad: 1 }] };'}};
+  let op='estado',tec='mutar';
+  function ejecutar(){
+    const base=structuredClone(PEDIDO);
+    const congelar=$('#j5l2-fz').checked;
+    if(congelar)Object.freeze(base);
+    let caja=base;const reparto=base;
+    let error=null;
+    try{
+      if(tec==='mutar'){ if(op==='estado')caja.estado='entregado'; else caja.lineas.push({codigo:'P01',cantidad:1}); }
+      else if(tec==='superficial'){ caja={...caja}; if(op==='estado')caja.estado='entregado'; else caja.lineas.push({codigo:'P01',cantidad:1}); }
+      else { if(op==='estado')caja={...caja,estado:'entregado'}; else caja={...caja,lineas:[...caja.lineas,{codigo:'P01',cantidad:1}]}; }
+    }catch(e){error=e;}
+    return {caja,reparto,error,congelar};
+  }
+  const NS='http://www.w3.org/2000/svg';
+  function el(tipo,attrs,texto){const e=document.createElementNS(NS,tipo);for(const k in attrs)e.setAttribute(k,attrs[k]);if(texto!==undefined)e.textContent=texto;return e;}
+  const resumen=p=>'estado: "'+p.estado+'"\nlineas: '+p.lineas.length+' (unidades: '+p.lineas.reduce((n,l)=>n+l.cantidad,0)+')';
+  function pintar(){
+    const r=ejecutar();
+    const esc=t=>t.replace(/&/g,'&amp;').replace(/</g,'&lt;');
+    let cod=esc((r.congelar?'Object.freeze(caja);\n':'')+CODIGO[tec][op]);
+    if(r.error)cod+='\n<span class="j5l2-err">// '+esc(r.error.constructor.name+': '+r.error.message)+'</span>';
+    $('#j5l2-cod').innerHTML=cod;
+    // Objetos y listas distintos, por identidad
+    const objs=[...new Set([r.caja,r.reparto])];
+    const arrs=[...new Set(objs.map(o=>o.lineas))];
+    const svg=$('#j5l2-svg');svg.textContent='';
+    const defs=el('defs',{});
+    ['1','2','3'].forEach(n=>{const m=el('marker',{id:'j5l2-m'+n,viewBox:'0 0 10 10',refX:9,refY:5,markerWidth:7,markerHeight:7,orient:'auto'});m.appendChild(el('path',{d:'M0 0L10 5L0 10z',style:'fill:var(--'+(n==='1'?'accent':n==='2'?'warm':'muted')+')'}));defs.appendChild(m);});
+    svg.appendChild(defs);
+    const oy=k=>20+k*112,ay=k=>20+k*112;
+    // objetos
+    objs.forEach((o,k)=>{
+      svg.appendChild(el('rect',{x:120,y:oy(k),width:170,height:84,rx:8,class:'j5l2-obj'}));
+      svg.appendChild(el('text',{x:130,y:oy(k)+18,class:'j5l2-m'},'pedido 106'));
+      const t=el('text',{x:130,y:oy(k)+40},'estado: "'+o.estado+'"');
+      if(o.estado!=='pendiente')t.setAttribute('class','j5l2-cambio');
+      svg.appendChild(t);
+      svg.appendChild(el('text',{x:130,y:oy(k)+62},'lineas: ▸'));
+    });
+    // listas
+    arrs.forEach((a,k)=>{
+      const h=22+a.length*16;
+      svg.appendChild(el('rect',{x:318,y:ay(k),width:94,height:h,rx:8,class:'j5l2-arr'}));
+      a.forEach((l,i)=>{
+        const t=el('text',{x:326,y:ay(k)+20+i*16},l.codigo+' × '+l.cantidad);
+        if(l.codigo==='P01'&&l.cantidad===1)t.setAttribute('class','j5l2-cambio');
+        svg.appendChild(t);
+      });
+    });
+    // flechas objeto -> lista
+    objs.forEach((o,k)=>{
+      const j=arrs.indexOf(o.lineas);
+      svg.appendChild(el('path',{d:'M290 '+(oy(k)+58)+'C303 '+(oy(k)+58)+' 303 '+(ay(j)+16)+' 316 '+(ay(j)+16),class:'j5l2-p3','marker-end':'url(#j5l2-m3)'}));
+    });
+    // variables
+    [['caja',r.caja,'v1','p1','1',0],['reparto',r.reparto,'v2','p2','2',1]].forEach(([nom,o,cv,cp,mk,i])=>{
+      const vy=i===0?12:170;
+      svg.appendChild(el('rect',{x:6,y:vy,width:84,height:30,rx:15,class:'j5l2-'+cv}));
+      svg.appendChild(el('text',{x:48,y:vy+20,'text-anchor':'middle'},nom));
+      const k=objs.indexOf(o);
+      svg.appendChild(el('path',{d:'M90 '+(vy+15)+'C105 '+(vy+15)+' 105 '+(oy(k)+(i===0?30:50))+' 118 '+(oy(k)+(i===0?30:50)),class:'j5l2-'+cp,'marker-end':'url(#j5l2-m'+mk+')'}));
+    });
+    if(objs.length===1)svg.appendChild(el('text',{x:8,y:238,class:'j5l2-m'},'Un solo objeto: las dos variables lo comparten.'));
+    else if(arrs.length===1)svg.appendChild(el('text',{x:8,y:238,class:'j5l2-m'},'Dos objetos, pero comparten la misma lista de líneas.'));
+    else svg.appendChild(el('text',{x:8,y:238,class:'j5l2-m'},'Dos objetos y dos listas: cada pantalla tiene lo suyo.'));
+    $('#j5l2-v1').textContent=resumen(r.caja);
+    $('#j5l2-v2').textContent=resumen(r.reparto);
+    // Lectura
+    const ve=op==='estado'?r.reparto.estado==='entregado':r.reparto.lineas.length===3;
+    let m;
+    if(r.error)m='Object.freeze impide la asignación y el motor lanza un error: el pedido no cambió para nadie.';
+    else if(ve&&tec==='mutar')m='El repartidor ve el cambio sin que nadie se lo avise: caja y reparto apuntan al mismo objeto'+(r.congelar?' (freeze solo congela el primer nivel: la lista de líneas sigue abierta).':'.');
+    else if(ve)m='El repartidor ve el cambio aunque se copió: ... copia solo el primer nivel, y la lista de líneas es la misma en las dos copias. Esta es la trampa de la copia superficial.';
+    else m='El repartidor sigue viendo el pedido de antes: caja apunta ahora a un objeto nuevo'+(op==='linea'?' con su propia lista':'')+' y el original quedó intacto.';
+    if(r.congelar&&tec!=='mutar'&&!r.error)m+=' El congelado era del original: la copia no hereda el freeze, es un objeto nuevo y se puede cambiar.';
+    $('#j5l2-out').textContent=m;
+  }
+  function grupo(id,set){
+    $(id).addEventListener('click',ev=>{
+      const b=ev.target.closest('button');if(!b)return;
+      $(id).querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b?'true':'false'));
+      set(b.dataset.k);pintar();
+    });
+  }
+  grupo('#j5l2-bo',k=>op=k);grupo('#j5l2-bt',k=>tec=k);
+  $('#j5l2-fz').addEventListener('change',pintar);
+  pintar();
+})();
+</script>
+</body>
+</html>

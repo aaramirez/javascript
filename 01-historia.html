@@ -1,0 +1,836 @@
+<!doctype html>
+<html lang="es">
+<head>
+<!-- Google Tag Manager -->
+<script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
+new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
+j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
+'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
+})(window,document,'script','dataLayer','GTM-KX76XF8R');</script>
+<!-- End Google Tag Manager -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Historia · JavaScript · JavaScript</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="El lenguaje JavaScript por dentro: su historia, tipos y coerción, closures y this, prototipos, el estilo funcional, el event loop, la asincronía, los módulos, npm y Node, con código que corre en la página.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400;1,8..60,600&display=swap">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<!-- Google Tag Manager (noscript) -->
+<noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-KX76XF8R"
+height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
+<!-- End Google Tag Manager (noscript) -->
+<div class="wrap" data-page="historia">
+<header class="topbar"><a class="brand" href="index.html">Java<b>Script</b></a><span class="eyebrow">Curso visual e interactivo · Desarrollo de software</span><a class="al-sitio" href="https://aaramirez.github.io/">← Todos los cursos</a></header>
+<div class="layout">
+<nav class="toc" id="toc" aria-label="Ruta de aprendizaje"></nav>
+<main>
+<header class="page-head"><span class="num">CAPÍTULO 01 DE 10</span><h1>Historia: de Netscape a las versiones anuales</h1><p class="lede">JavaScript se escribió en pocas semanas, en 1995, para animar páginas en un navegador, y treinta años después sigue siendo el mismo lenguaje con capas nuevas encima. Este capítulo cuenta de dónde salió, por qué se llama así sin ser Java, quién decide qué se le agrega y por qué un programa de 1999 todavía corre en un motor de 2026. Lo vas a comprobar con las ventas del día de Tienda Amparo, escritas de las dos maneras.</p></header>
+<section><div class="prose"><p>Tienda Amparo ya recibe pedidos a domicilio y los vas a procesar en JavaScript a lo largo de este curso. Antes de tocar un solo pedido conviene saber qué lenguaje es este, porque el código que vas a encontrar en el mundo real mezcla treinta años de maneras de escribirlo: un archivo de 2012 con <code>var</code> y <code>function</code> junto a otro de 2026 con flechas y <code>?.</code>. Para cerrar el capítulo escribirás las ventas del día de los pedidos del sábado (60,89 USD) de las dos maneras, y las dos darán lo mismo.</p></div></section>
+<section><h2>Netscape, Brendan Eich y un lenguaje hecho en diez días (1995)</h2><div class="prose"><p>En 1995 la web eran páginas estáticas: un texto, una imagen, un enlace. Quien quería que algo reaccionara (validar un formulario antes de enviarlo, cambiar una imagen al pasar el ratón) no tenía cómo hacerlo en el navegador. <b>Netscape</b> (la empresa de Netscape Navigator, el navegador más usado de la época) decidió agregarle un lenguaje de programación a Navigator, y siguió dos caminos a la vez: asociarse con Sun Microsystems para incluir Java, y contratar a <b>Brendan Eich</b> para llevar un lenguaje más pequeño al navegador. Eich cuenta en su propio blog que lo reclutaron con la promesa de «hacer Scheme en el navegador», un lenguaje elegante de la familia de Lisp. La dirección de ingeniería decidió otra cosa: el lenguaje nuevo tenía que parecerse a Java, lo que descartó a Scheme, Perl, Python y Tcl.</p></div><div class="analogia"><b>Imagínalo así</b><p>Piensa en una tienda de barrio que ya tiene un camión grande para las entregas (Java: potente, pesado, para quienes arman componentes) y necesita además una bicicleta para los mandados chicos de todos los días (un lenguaje liviano que cualquiera pueda usar, escrito directamente dentro de la página). Netscape quiso las dos cosas. JavaScript fue la bicicleta: no estaba hecha para competir con el camión, sino para que hasta quien no es programador de oficio pudiera mover algo en una página.</p></div><div class="prose"><p>Eich armó un prototipo llamado <b>Mocha</b> entre principios y mediados de mayo de 1995, con Navigator 2.0 todavía en desarrollo. La frase «en diez días» es la que se repite en la historia del lenguaje; lo que consta por escrito en su relato es un prototipo hecho entre principios y mediados de mayo de 1995, a toda prisa; los «diez días» son el relato popular. De esa prisa quedaron rarezas que este curso va a explicar en lugar de esconder. También quedó una mezcla de ingredientes bastante distinta de la de otros lenguajes: sintaxis de aspecto Java (llaves, <code>if</code>, <code>for</code>), funciones como valores, que son lo mejor de Scheme, y objetos basados en prototipos, que vienen de otro lenguaje llamado Self. Eich cuenta que eligió como ingredientes principales «funciones de primera clase al estilo Scheme y prototipos al estilo Self» (traducción libre). Los capítulos <a href="https://aaramirez.github.io/javascript/03-funciones-alcance-y-closures.html" target="_blank" rel="noopener">3</a> y <a href="https://aaramirez.github.io/javascript/04-objetos-y-prototipos.html" target="_blank" rel="noopener">4</a> de este curso son exactamente sobre esas dos ideas.</p></div><figure class="fig fig-esquema" id="01-diagrama-1"><div class="lienzo"><svg viewBox="0 0 900 330" style="min-width:780px" role="img" aria-label="Línea de tiempo de JavaScript, no a escala. 1995: Brendan Eich crea el lenguaje en Netscape; se llama Mocha, luego LiveScript y por fin JavaScript. 1996: Microsoft publica JScript en Internet Explorer 3. 1997: primera edición del estándar ECMA-262, ES1. 1999: ES3, con expresiones regulares y try/catch. 2008: el comité abandona ES4, que nunca se publicó. 2009: ES5, con modo estricto y JSON. 2015: ES2015, la gran actualización con let, const, clases y flechas. Desde 2016: una edición nueva cada junio, hasta ES2026.">
+<defs>
+<marker id="f01d1-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="fl-muted"/></marker>
+</defs>
+<path d="M30 165H870" class="ln" marker-end="url(#f01d1-a)" style="stroke-width:3"/>
+<circle cx="70" cy="165" r="9" class="c-apl"/>
+<path d="M70 156V133" class="ln"/>
+<text x="70" y="65" class="t t-b" text-anchor="middle">1995</text>
+<text x="70" y="85" class="t t-s t-b" text-anchor="middle">Mocha, LiveScript,</text>
+<text x="70" y="99" class="t t-s t-b" text-anchor="middle">JavaScript</text>
+<text x="70" y="115" class="t t-xs t-m" text-anchor="middle">Netscape · Eich</text>
+<circle cx="178" cy="165" r="9" class="d-inet"/>
+<path d="M178 174V197" class="ln"/>
+<text x="178" y="217" class="t t-b" text-anchor="middle">1996</text>
+<text x="178" y="237" class="t t-s t-b" text-anchor="middle">JScript</text>
+<text x="178" y="253" class="t t-xs t-m" text-anchor="middle">Microsoft · IE 3</text>
+<circle cx="286" cy="165" r="9" class="c-tra"/>
+<path d="M286 156V133" class="ln"/>
+<text x="286" y="65" class="t t-b" text-anchor="middle">1997</text>
+<text x="286" y="85" class="t t-s t-b" text-anchor="middle">ES1</text>
+<text x="286" y="101" class="t t-xs t-m" text-anchor="middle">ECMA-262, 1.ª ed.</text>
+<circle cx="394" cy="165" r="9" class="c-tra"/>
+<path d="M394 174V197" class="ln"/>
+<text x="394" y="217" class="t t-b" text-anchor="middle">1999</text>
+<text x="394" y="237" class="t t-s t-b" text-anchor="middle">ES3</text>
+<text x="394" y="253" class="t t-xs t-m" text-anchor="middle">regex y try/catch</text>
+<circle cx="502" cy="165" r="9" class="caja" style="stroke:var(--warm);fill:var(--warm-soft)"/>
+<path d="M502 156V133" class="ln"/>
+<text x="502" y="65" class="t t-b" text-anchor="middle">2008</text>
+<text x="502" y="85" class="t t-s t-b" text-anchor="middle">ES4 abandonado</text>
+<text x="502" y="101" class="t t-xs t-m" text-anchor="middle">nunca se publicó</text>
+<circle cx="610" cy="165" r="9" class="c-tra"/>
+<path d="M610 174V197" class="ln"/>
+<text x="610" y="217" class="t t-b" text-anchor="middle">2009</text>
+<text x="610" y="237" class="t t-s t-b" text-anchor="middle">ES5</text>
+<text x="610" y="253" class="t t-xs t-m" text-anchor="middle">modo estricto, JSON</text>
+<circle cx="718" cy="165" r="9" class="c-tra"/>
+<path d="M718 156V133" class="ln"/>
+<text x="718" y="65" class="t t-b" text-anchor="middle">2015</text>
+<text x="718" y="85" class="t t-s t-b" text-anchor="middle">ES2015</text>
+<text x="718" y="101" class="t t-xs t-m" text-anchor="middle">let, clases, flechas</text>
+<circle cx="826" cy="165" r="9" class="c-enl"/>
+<path d="M826 174V197" class="ln"/>
+<text x="826" y="217" class="t t-b" text-anchor="middle">2016–2026</text>
+<text x="826" y="237" class="t t-s t-b" text-anchor="middle">Una por año</text>
+<text x="826" y="253" class="t t-xs t-m" text-anchor="middle">ES2016 … ES2026</text>
+<text x="450" y="312" class="t t-s t-m" text-anchor="middle">Los saltos de tiempo no están a escala: de 1999 a 2009 pasaron diez años; de 2015 a 2026, uno por edición.</text>
+</svg></div><figcaption><b>Treinta años de JavaScript en una línea.</b> Cada punto es un hito: 1995 el lenguaje con tres nombres, 1996 la versión de Microsoft, 1997 la primera edición del estándar, 1999 ES3, 2008 el abandono de ES4, 2009 ES5, 2015 ES2015 y desde 2016 una edición por año hasta ES2026. Las etiquetas «ES» abrevian ECMAScript, el estándar que la sección 3 presenta: ES3 es su tercera edición. Los puntos no están a escala (el laboratorio 1 de este capítulo sí lo está): de 1999 a 2009 pasaron diez años sin una edición nueva, y de 2015 en adelante hay una cada año.</figcaption></figure></section>
+<section><h2>Por qué se llama JavaScript sin tener que ver con Java</h2><div class="prose"><p>El lenguaje nació con otro nombre. Primero fue Mocha, después <b>LiveScript</b> (así se llamó cuando salió en septiembre de 1995, en una versión beta de Navigator 2.0) y en diciembre de 1995 Netscape y Sun anunciaron que pasaba a llamarse <b>JavaScript</b>. El cambio fue una decisión de mercadotecnia: Java era la novedad de moda y poner «Java» en el nombre ayudaba a vender el lenguaje nuevo. En su relato, Eich presenta el lenguaje como el «compañero» (<i>companion</i>) de Java en la estrategia de Netscape y Sun: el nombre servía para vender esa pareja.</p><p>Por eso el nombre confunde tanto. JavaScript y Java son lenguajes distintos, con otro diseño, otro modelo de objetos y otros usos; comparten la mitad de un nombre y algo de la apariencia de las llaves. La relación es la de «pan» y «panadería»: se parecen en la palabra, no en lo que son. Hoy «JavaScript» es además una marca registrada (la heredó Oracle cuando compró Sun), y por eso el documento oficial no lo usa: se llama ECMAScript, como verás en la sección siguiente.</p></div><figure class="fig fig-esquema" id="01-diagrama-2"><div class="lienzo"><svg viewBox="0 0 900 350" style="min-width:780px" role="img" aria-label="Los nombres de JavaScript. En Netscape, en 1995, el lenguaje de Brendan Eich se llamó primero Mocha, después LiveScript (septiembre, en la beta de Navigator 2.0) y por último JavaScript (diciembre). Microsoft hizo en 1996 su propia versión, JScript. Las dos se acercan a un estándar, ECMAScript, la especificación ECMA-262 que mantiene el comité TC39 de Ecma International. Java, el lenguaje de Sun Microsystems, es otro lenguaje sin relación técnica con JavaScript: solo comparte el nombre por una decisión de mercadotecnia.">
+<defs>
+<marker id="f01d2-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="fl-muted"/></marker>
+</defs>
+<text x="260" y="28" class="t t-xs t-m" text-anchor="middle">NETSCAPE, 1995</text>
+<rect x="20" y="40" width="140" height="62" rx="8" class="c-apl"/>
+<text x="90" y="66" class="t t-b t-mono k-apl" text-anchor="middle">Mocha</text>
+<text x="90" y="86" class="t t-s t-m" text-anchor="middle">mayo</text>
+<rect x="190" y="40" width="140" height="62" rx="8" class="c-apl"/>
+<text x="260" y="66" class="t t-b t-mono k-apl" text-anchor="middle">LiveScript</text>
+<text x="260" y="86" class="t t-s t-m" text-anchor="middle">septiembre</text>
+<rect x="360" y="40" width="140" height="62" rx="8" class="c-apl"/>
+<text x="430" y="66" class="t t-b t-mono k-apl" text-anchor="middle">JavaScript</text>
+<text x="430" y="86" class="t t-s t-m" text-anchor="middle">diciembre</text>
+<path d="M160 71H190" class="ln" marker-end="url(#f01d2-a)"/>
+<path d="M330 71H360" class="ln" marker-end="url(#f01d2-a)"/>
+<text x="275" y="120" class="t t-xs t-m" text-anchor="middle">beta de Navigator 2.0</text>
+<rect x="560" y="40" width="140" height="62" rx="8" class="d-inet"/>
+<text x="630" y="66" class="t t-b t-mono k-inet" text-anchor="middle">JScript</text>
+<text x="630" y="86" class="t t-s t-m" text-anchor="middle">Microsoft, 1996</text>
+<text x="630" y="28" class="t t-xs t-m" text-anchor="middle">INTERNET EXPLORER 3</text>
+<rect x="20" y="180" width="680" height="80" rx="8" class="c-tra"/>
+<text x="360" y="208" class="t t-b k-tra" text-anchor="middle">ECMAScript (ECMA-262)</text>
+<text x="360" y="228" class="t t-s" text-anchor="middle">La especificación: qué hace el lenguaje, no qué navegador lo trae.</text>
+<text x="360" y="246" class="t t-s t-m" text-anchor="middle">La escribe el comité TC39 de Ecma International. Primera edición: junio de 1997.</text>
+<path d="M430 102V176" class="ln" marker-end="url(#f01d2-a)"/>
+<text x="440" y="146" class="t t-s t-m" text-anchor="start">implementa</text>
+<path d="M630 102V176" class="ln" marker-end="url(#f01d2-a)"/>
+<text x="640" y="146" class="t t-s t-m" text-anchor="start">implementa</text>
+<rect x="740" y="40" width="140" height="62" rx="8" class="d-sis"/>
+<text x="810" y="66" class="t t-b t-mono k-sis" text-anchor="middle">Java</text>
+<text x="810" y="86" class="t t-s t-m" text-anchor="middle">Sun, 1995</text>
+<path d="M740 71H710" class="ln ln-d"/>
+<text x="810" y="124" class="t t-s t-m" text-anchor="middle">otro lenguaje:</text>
+<text x="810" y="140" class="t t-s t-m" text-anchor="middle">solo comparte el nombre</text>
+<text x="450" y="300" class="t t-s t-m" text-anchor="middle">Hoy se dice «JavaScript» para el lenguaje que la gente usa y «ECMAScript» para el estándar que lo describe.</text>
+<text x="450" y="320" class="t t-s t-m" text-anchor="middle">JScript existe sobre todo en la historia; los navegadores de hoy no lo traen.</text>
+</svg></div><figcaption><b>Los nombres del lenguaje.</b> Arriba a la izquierda, la cadena de nombres en Netscape (Mocha, LiveScript, JavaScript) con el mes de cada uno. A su derecha, JScript, la versión de Microsoft para Internet Explorer 3 (1996). Abajo, ECMAScript, la especificación que las dos implementan. A la derecha, Java (Sun), otro lenguaje que solo comparte el nombre: la línea punteada dice «no hay relación técnica».</figcaption></figure></section>
+<section><h2>ECMAScript: el estándar y el comité TC39</h2><div class="prose"><p>Un lenguaje que tiene dos dueños con dos versiones distintas (la de Netscape y la de Microsoft, que ya verás) es un problema para quien escribe páginas. En noviembre de 1996 Netscape entregó el lenguaje a <b>Ecma International</b> (una organización internacional de estándares con sede en Ginebra) para que saliera una especificación común. El resultado fue un documento llamado <b>ECMA-262</b>, cuya primera edición se publicó en junio de 1997.</p><p>Ese documento es el <b>estándar</b> (<i>standard</i>) del lenguaje, y se llama <b>ECMAScript</b>. Una <b>especificación</b> (<i>specification</i>) dice con precisión cómo se comporta cada operador y cada función, pero no trae programas: quien quiere que su navegador ejecute JavaScript escribe un <b>motor</b> (<i>engine</i>) que cumple la especificación. Cualquier motor que la cumpla ejecuta cualquier programa conforme.</p></div><div class="analogia"><b>Imagínalo así</b><p>Una receta de cocina escrita con precisión (cantidades, tiempos, orden) se puede preparar en cualquier cocina. ECMAScript es la receta; V8, SpiderMonkey y JavaScriptCore son tres cocinas distintas que la preparan. Si la receta dice «hierve diez minutos» y una cocina hierve ocho, ese plato sale distinto y alguien tiene que arreglar la cocina o la receta.</p></div><div class="prose"><p>El grupo que mantiene la receta es el <b>comité técnico 39</b> de Ecma, <b>TC39</b> (<i>Technical Committee 39</i>). Lo forman personas de empresas que hacen navegadores y motores (Google, Mozilla, Apple, Microsoft y otras) y de otras empresas que usan el lenguaje, y decide por consenso. En la sección 7 verás cómo trabaja. La edición vigente al escribir este curso (diciembre de 2026) es <b>ECMAScript 2026</b>, la edición número 17, publicada en junio de 2026 por Ecma.</p><p>Una nota sobre los nombres de las ediciones, porque confunden. Hasta la quinta se llamaron por número: la primera (junio de 1997), la segunda (agosto de 1998, un ajuste editorial), la tercera (diciembre de 1999) y la quinta (diciembre de 2009). <b>No existe una cuarta edición</b>: Ecma reservó el número y nunca publicó nada con él, y en la sección 5 verás por qué. Desde la sexta, publicada en 2015, el nombre es el año: <b>ES2015</b>, <b>ES2016</b>, y así hasta ES2026. Por eso «ES6» y «ES2015» son lo mismo, y verás los dos nombres en la red.</p></div></section>
+<section><h2>La guerra de navegadores y JScript (el DOM de esa época está en Aplicaciones web)</h2><div class="prose"><p>Microsoft sacó Internet Explorer en 1995, y en 1996, con Internet Explorer 3, incluyó su propia implementación del lenguaje, llamada <b>JScript</b>. Era parecida a la de Netscape, pero no igual: cada navegador tenía rarezas, funciones propias y errores distintos. Esos años se conocen como la <b>guerra de navegadores</b> (<i>browser wars</i>). Para un desarrollador significó escribir cada cosa dos veces, y las páginas de la época solían decir «optimizado para Netscape» u «optimizado para Internet Explorer». La historia de qué hacía cada navegador con el árbol de la página (el <b>DOM</b>, <i>Document Object Model</i>) está en el curso de <a href="https://aaramirez.github.io/aplicaciones-web/04-llega-javascript.html" target="_blank" rel="noopener">Aplicaciones web</a>, y aquí solo importa lo que enseñó: <b>un lenguaje con varias implementaciones necesita un estándar que todas respeten</b>.</p><p>ECMAScript existe por esa razón. El nombre mismo fue un compromiso: no era «JavaScript», que era de Netscape, ni «JScript», que era de Microsoft. El estándar resolvió el problema del lenguaje, pero no el de las <b>API</b> (<i>Application Programming Interface</i>, interfaz de programación) de cada navegador, como el DOM, que no es parte de ECMAScript, que tardó muchos años más en ordenarse. Esa diferencia, el lenguaje por un lado y lo que lo rodea por otro, es la que verás otra vez en el <a href="https://aaramirez.github.io/javascript/10-node.html" target="_blank" rel="noopener">capítulo 10</a> con Node.</p></div></section>
+<section><h2>ES4, el estándar que nunca salió, y ES5 (2009)</h2><div class="prose"><p>Después de la tercera edición (1999) el lenguaje estuvo quieto diez años. Durante ese tiempo el comité trabajó en una cuarta edición, <b>ES4</b>, muy ambiciosa: clases, módulos, tipos opcionales y mucho más, casi un lenguaje nuevo. Se abandonó en 2008, por desacuerdos sobre la complejidad que traía. Un grupo prefería una actualización modesta de ES3 y el otro un salto grande; ganó la prudencia. Lo modesto se publicó como <b>ES5</b> en diciembre de 2009, y las ideas de ES4 que valían la pena se retomaron en un proyecto con el nombre de <b>Harmony</b> («armonía», por la reconciliación), que terminó en ES2015.</p></div><figure class="fig fig-flujo" id="01-diagrama-3"><div class="lienzo"><svg viewBox="0 0 900 330" style="min-width:780px" role="img" aria-label="El camino de ES3 a ES2015. Después de ES3 (1999) el comité siguió dos caminos: ES4, una actualización enorme con clases, módulos y tipos opcionales que se abandonó en 2008 por desacuerdos sobre su complejidad, y una actualización modesta de ES3 que se publicó como ES5 en diciembre de 2009. Las ideas de ES4 que sobrevivieron, junto con las nuevas, se retomaron en un proyecto llamado Harmony, que terminó en ES2015, publicada en junio de 2015.">
+<defs>
+<marker id="f01d3-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="fl-muted"/></marker>
+</defs>
+<rect x="20" y="125" width="120" height="70" rx="8" class="c-tra"/>
+<text x="80" y="156" class="t t-b k-tra" text-anchor="middle">ES3</text>
+<text x="80" y="176" class="t t-s t-m" text-anchor="middle">diciembre de 1999</text>
+<path d="M140 145C170 145 170 70 210 70" class="ln" marker-end="url(#f01d3-a)"/>
+<rect x="214" y="40" width="250" height="60" rx="8" class="caja" style="stroke:var(--warm);fill:var(--warm-soft)"/>
+<text x="339" y="64" class="t t-b" text-anchor="middle" style="fill:var(--warm)">ES4 · abandonado en 2008</text>
+<text x="339" y="84" class="t t-s t-m" text-anchor="middle">clases, módulos, tipos opcionales: demasiado</text>
+<text x="339" y="22" class="t t-xs t-m" text-anchor="middle">EL CAMINO AMBICIOSO</text>
+<text x="500" y="76" class="t t-b" text-anchor="middle" style="fill:var(--warm)">✖</text>
+<path d="M140 175C170 175 170 250 210 250" class="ln" marker-end="url(#f01d3-a)"/>
+<rect x="214" y="220" width="250" height="60" rx="8" class="c-tra"/>
+<text x="339" y="244" class="t t-b k-tra" text-anchor="middle">Una actualización modesta de ES3</text>
+<text x="339" y="264" class="t t-s t-m" text-anchor="middle">arregla ambigüedades, suma lo que ya usaban todos</text>
+<text x="339" y="304" class="t t-xs t-m" text-anchor="middle">EL CAMINO PRUDENTE</text>
+<path d="M464 250H540" class="ln" marker-end="url(#f01d3-a)"/>
+<rect x="544" y="220" width="130" height="60" rx="8" class="c-tra"/>
+<text x="609" y="246" class="t t-b k-tra" text-anchor="middle">ES5</text>
+<text x="609" y="266" class="t t-s t-m" text-anchor="middle">diciembre de 2009</text>
+<path d="M464 70C520 70 520 145 570 145" class="ln ln-d" marker-end="url(#f01d3-a)"/>
+<text x="525" y="108" class="t t-s t-m" text-anchor="start">lo que sobrevive</text>
+<path d="M609 220V190" class="ln" marker-end="url(#f01d3-a)"/>
+<rect x="544" y="120" width="130" height="70" rx="8" class="c-enl"/>
+<text x="609" y="148" class="t t-b k-enl" text-anchor="middle">Harmony</text>
+<text x="609" y="168" class="t t-s t-m" text-anchor="middle">el proyecto de después</text>
+<path d="M674 155H730" class="ln" marker-end="url(#f01d3-a)"/>
+<rect x="734" y="120" width="150" height="70" rx="8" class="c-apl"/>
+<text x="809" y="148" class="t t-b k-apl" text-anchor="middle">ES2015</text>
+<text x="809" y="168" class="t t-s t-m" text-anchor="middle">junio de 2015</text>
+</svg></div><figcaption><b>El camino de ES3 a ES2015.</b> De ES3 (diciembre de 1999) salen dos ramas. Arriba, ES4, el camino ambicioso: abandonado en 2008, marcado con una cruz. Abajo, una actualización modesta que se publicó como ES5 en diciembre de 2009. Una línea punteada lleva lo que sobrevivió de ES4 a Harmony, el proyecto que reúne las dos ramas y desemboca en ES2015, publicada en junio de 2015.</figcaption></figure><div class="prose"><p>ES5 no trajo sintaxis nueva espectacular: trajo arreglos útiles. El más importante es el <b>modo estricto</b> (<i>strict mode</i>), que se activa con la línea <code>"use strict"</code> y convierte varios errores silenciosos (asignar a una variable que nunca declaraste, por ejemplo) en errores que sí se ven. También agregó <code>JSON.parse</code> y <code>JSON.stringify</code> (<b>JSON</b>, <i>JavaScript Object Notation</i>, es un formato de texto para intercambiar datos), y los métodos de arreglos que usarás todo el curso: <code>forEach</code>, <code>map</code>, <code>filter</code> y <code>reduce</code>. Con ES5 escrito así, la lista de nombres baratos de la tienda se ve como esta, y es la forma en que se escribía JavaScript de 2009 a 2015:</p><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">"use strict";</span>
+<span class="ln">var baratos = PRODUCTOS.filter(function (p) {</span>
+<span class="ln">  return p.precio &lt; 1;</span>
+<span class="ln">}).map(function (p) {</span>
+<span class="ln">  return p.nombre;</span>
+<span class="ln">});</span>
+<span class="ln">// ["Pan", "Jabón"]</span></code></pre><button type="button" class="copiar copiar-todo">Copiar</button></div></div></section>
+<section><h2>ES2015: la gran actualización (<code>let</code>, <code>const</code>, clases, flechas, módulos, promesas)</h2><div class="prose"><p>ES2015 (publicada en junio de 2015, muchas veces llamada ES6) es el cambio más grande de la historia del lenguaje. Agregó <b><code>let</code></b> y <b><code>const</code></b> para declarar variables (el <a href="https://aaramirez.github.io/javascript/02-valores-tipos-y-coercion.html" target="_blank" rel="noopener">capítulo 2</a> explica por qué reemplazan a <code>var</code>), las <b>funciones flecha</b> (<i>arrow functions</i>, <code>=&gt;</code>), las <b>clases</b> (<i>classes</i>), las plantillas de texto con comillas invertidas, la <b>desestructuración</b> (<i>destructuring</i>), los parámetros por defecto, los <b>módulos</b> (<i>modules</i>) con <code>import</code> y <code>export</code>, las <b>promesas</b> (<i>promises</i>), <code>Map</code> y <code>Set</code>, y los símbolos. Casi todo lo que hoy se considera «JavaScript moderno» empezó aquí. La misma lista de nombres baratos, en ES2015:</p><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">const baratos = PRODUCTOS.filter(({ precio }) =&gt; precio &lt; 1)</span>
+<span class="ln">                         .map(({ nombre }) =&gt; nombre);</span>
+<span class="ln">// ["Pan", "Jabón"]</span></code></pre><button type="button" class="copiar copiar-todo">Copiar</button></div><p>Mucho menos ruido, y el mismo resultado. Fíjate en lo que <b>no</b> pasó: el código de ES5 de arriba siguió funcionando exactamente igual. ES2015 sumó formas nuevas sin quitar ninguna vieja, y esa decisión es el patrón del capítulo: la web tiene millones de páginas escritas hace años que nadie va a reescribir, y un motor nuevo que las rompiera sería un motor que nadie usa.</p></div><div class="lab" id="01-lab-2"><div class="lab-title"><span class="tag">Laboratorio</span><h3>El mismo fragmento en ES5 y en JavaScript actual, lado a lado</h3></div><p class="hint">Elige una tarea de la tienda (las ventas del día, los pedidos por estado o la búsqueda de un pedido que no existe) y mira las dos versiones. Con los botones de motor, elige en qué edición correría: la tabla dice qué rasgo bloquea cada versión y si falla con un error de sintaxis (el programa ni arranca) o de método (falla al llegar a esa línea). Con «Ejecutar» corres las dos de verdad en tu navegador y compruebas que dan lo mismo.</p><style>
+[id="01-lab-2"] .j1l2-rot{font:700 .7rem var(--f-display);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);display:block;margin-bottom:6px}
+[id="01-lab-2"] .j1l2-btns button{font-size:.8rem}
+[id="01-lab-2"] .j1l2-par{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px}
+[id="01-lab-2"] .j1l2-col{border:2px solid var(--line);border-radius:10px;padding:8px;display:grid;gap:6px;align-content:start;min-width:0;background:var(--card)}
+[id="01-lab-2"] .j1l2-col.j1l2-ok{border-color:var(--good)}
+[id="01-lab-2"] .j1l2-col.j1l2-no{border-color:var(--warm)}
+[id="01-lab-2"] .j1l2-col h4{margin:0;font:700 .8rem var(--f-display);display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+[id="01-lab-2"] .j1l2-col h4 small{font:500 .74rem var(--f-body);color:var(--muted)}
+[id="01-lab-2"] pre.j1l2-cod{margin:0;font:500 .74rem/1.5 var(--f-mono);font-variant-ligatures:none;background:var(--paper);border-radius:8px;padding:8px 10px;overflow-x:auto;white-space:pre}
+[id="01-lab-2"] .j1l2-est{font:700 .8rem var(--f-display)}
+[id="01-lab-2"] .j1l2-est.j1l2-b{color:var(--good)}
+[id="01-lab-2"] .j1l2-est.j1l2-m{color:var(--warm)}
+[id="01-lab-2"] .j1l2-chips{display:flex;flex-wrap:wrap;gap:5px}
+[id="01-lab-2"] .j1l2-chip{font:600 .72rem var(--f-mono);padding:2px 8px;border-radius:999px;border:1px solid var(--line);background:var(--paper);font-variant-ligatures:none}
+[id="01-lab-2"] .j1l2-chip.j1l2-fuera{border-color:var(--warm);color:var(--warm)}
+[id="01-lab-2"] pre.j1l2-res{margin:0;font:500 .78rem var(--f-mono);font-variant-ligatures:none;background:var(--paper);border-radius:8px;padding:6px 10px;overflow-x:auto;white-space:pre-wrap;min-height:1.6em;border-left:4px solid var(--line)}
+[id="01-lab-2"] pre.j1l2-res.j1l2-v{border-left-color:var(--good)}
+[id="01-lab-2"] pre.j1l2-res.j1l2-x{border-left-color:var(--warm);color:var(--warm)}
+[id="01-lab-2"] .j1l2-cambios{display:flex;flex-wrap:wrap;gap:6px;font:600 .76rem var(--f-mono);font-variant-ligatures:none}
+[id="01-lab-2"] .j1l2-cambios span{background:var(--accent-soft);border-radius:6px;padding:2px 8px}
+[id="01-lab-2"] code{font-variant-ligatures:none}
+</style>
+<div>
+  <span class="j1l2-rot">1. Elige la tarea</span>
+  <div class="btns j1l2-btns" id="j1l2-tareas" role="group" aria-label="Tarea"></div>
+</div>
+<div>
+  <span class="j1l2-rot">2. Elige el motor donde correría</span>
+  <div class="btns j1l2-btns" id="j1l2-motores" role="group" aria-label="Edición que entiende el motor"></div>
+</div>
+<div class="j1l2-par">
+  <div class="j1l2-col" id="j1l2-c5">
+    <h4>Como en 2009 (ES5) <small id="j1l2-l5"></small></h4>
+    <pre class="j1l2-cod" id="j1l2-cod5" tabindex="0" aria-label="Código en ES5"></pre>
+    <div class="j1l2-chips" id="j1l2-ch5"></div>
+    <div class="j1l2-est" id="j1l2-e5"></div>
+    <pre class="j1l2-res" id="j1l2-r5" aria-live="polite"></pre>
+  </div>
+  <div class="j1l2-col" id="j1l2-ca">
+    <h4>Como hoy <small id="j1l2-la"></small></h4>
+    <pre class="j1l2-cod" id="j1l2-coda" tabindex="0" aria-label="Código actual"></pre>
+    <div class="j1l2-chips" id="j1l2-cha"></div>
+    <div class="j1l2-est" id="j1l2-ea"></div>
+    <pre class="j1l2-res" id="j1l2-ra" aria-live="polite"></pre>
+  </div>
+</div>
+<div class="j1l2-cambios" id="j1l2-cambios" aria-label="Lo que cambió"></div>
+<div class="btns"><button type="button" class="primary" id="j1l2-run">Ejecutar las dos en mi navegador</button></div>
+<div class="readout texto" id="j1l2-out" aria-live="polite"></div></div><div class="practica"><div class="practica-title"><span class="tag">En la terminal</span><h3>Escribe las ventas del día como en 2009 y como hoy, y mira qué trae tu Node</h3></div><p>Vas a bajar el proyecto <code>tienda-js</code> (el de todo el curso, sin dependencias: no hace falta <code>npm install</code>) y correr dos programas del capítulo 1. Necesitas Node 22 o más nuevo: si <code>node --version</code> no se reconoce, instálalo desde <a href="https://nodejs.org" target="_blank" rel="noopener">nodejs.org</a> (el <a href="https://aaramirez.github.io/javascript/10-node.html" target="_blank" rel="noopener">capítulo 10</a> explica más opciones) y abre una terminal nueva.</p><div class="cmds"><div class="cmd-tabs" role="tablist" aria-label="Sistema operativo"><button type="button" role="tab" data-so="win">Windows</button><button type="button" role="tab" data-so="mac linux">macOS y Linux</button></div><div class="cmd-panel" role="tabpanel" data-so="win"><p class="cmd-nota">Windows (PowerShell)</p><div class="cmd-l"><code>cd $HOME</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>curl.exe -L -o tienda-js.zip https://aaramirez.github.io/javascript/tienda-js.zip</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>Expand-Archive tienda-js.zip -DestinationPath .</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>cd tienda-js</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>node --version</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>node cap01-historia/comparar.mjs</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>node cap01-historia/versiones.mjs</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>npm test</code><button type="button" class="copiar">Copiar</button></div></div><div class="cmd-panel" role="tabpanel" data-so="mac linux"><div class="cmd-l"><code>cd ~</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>curl -L -o tienda-js.zip https://aaramirez.github.io/javascript/tienda-js.zip</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>unzip tienda-js.zip</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>cd tienda-js</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>node --version</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>node cap01-historia/comparar.mjs</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>node cap01-historia/versiones.mjs</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>npm test</code><button type="button" class="copiar">Copiar</button></div></div></div><ol class="steps"><li><span>Lee la salida de <code>comparar.mjs</code>: las tres líneas de ventas del día y las dos de pedidos por estado.</span></li><li><span>Abre <code>cap01-historia/es5.mjs</code> y <code>cap01-historia/actual.mjs</code> en tu editor y compáralos. Busca dónde está cada <code>var</code>, cada <code>for</code> y cada <code>function</code> de uno, y qué los reemplaza en el otro.</span></li><li><span>Lee la salida de <code>versiones.mjs</code>: una línea por cada edición, con «sí» o «no» según lo que trae tu motor.</span></li><li><span>Mira el resumen de <code>npm test</code>: la línea <code>ℹ pass N</code> dice cuántas pruebas pasaron y la línea <code>ℹ fail 0</code> confirma que ninguna falló.</span></li></ol><p><b>Qué observar:</b> las tres líneas de ventas del día imprimen <code>60.89</code> (la versión de 2009, la actual y la de <code>tienda.mjs</code>) y las dos de pedidos por estado imprimen <code>{ entregado: 4, cancelado: 1, pendiente: 1 }</code>: dos formas de decir lo mismo, con resultados idénticos. En <code>versiones.mjs</code>, con un Node actual, todas las líneas dicen «sí» salvo la última, <code>Temporal</code> (terminada, con edición esperada en ES2027). Esa última línea depende de tu versión: en Node 24 sale «no» y en Node 26 o posterior sale «sí», porque Node 26 activa <code>Temporal</code> por defecto aunque aún no esté en una edición publicada. Si tu Node es más viejo y alguna línea de 2024 o 2025 dice «no», es porque ese rasgo llegó a tu motor en una versión posterior: el número de versión de Node y de V8 de la primera línea te dice a cuál corresponde tu motor.</p></div></section>
+<section><h2>Una versión por año y las etapas de una propuesta</h2><div class="prose"><p>Después de ES2015, el comité cambió de método: en lugar de una edición enorme cada varios años, una edición pequeña <b>cada año</b>, publicada en junio, con lo que esté listo. Es como pasar de una mudanza cada década a una cosa nueva en casa cada año. Cada edición trae poco (ES2016 solo agregó el operador <code>**</code> y <code>includes</code> en arreglos), pero juntas suman mucho: <code>async</code> y <code>await</code> (ES2017), <code>?.</code> y <code>??</code> (ES2020), los campos privados con <code>#</code> (ES2022), <code>Object.groupBy</code> (ES2024) o los métodos de <code>Set</code> (ES2025).</p></div><div class="lab" id="01-lab-1"><div class="lab-title"><span class="tag">Laboratorio</span><h3>Línea de tiempo interactiva: elige una versión y mira lo que trajo, con un ejemplo que corre</h3></div><p class="hint">Elige una edición de ECMAScript, de ES1 (1997) a ES2026. El laboratorio muestra su fecha, lo que agregó y un ejemplo con los pedidos de Tienda Amparo, que es una función real y se ejecuta de verdad en tu navegador (el código no se edita). Si tu navegador es más viejo que la edición, la ejecución lo dirá. La línea de arriba está a escala: mira los diez años de silencio entre ES3 y ES5, y la regularidad desde 2015.</p><style>
+[id="01-lab-1"] .j1l1-rot{font:700 .7rem var(--f-display);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);display:block;margin-bottom:6px}
+[id="01-lab-1"] .j1l1-btns button{font-family:var(--f-mono);font-size:.78rem;padding:5px 9px}
+[id="01-lab-1"] svg.j1l1-eje{display:block;width:100%;max-width:640px;height:auto;overflow:visible}
+[id="01-lab-1"] .j1l1-eje text{font:600 11px var(--f-display);fill:var(--muted)}
+[id="01-lab-1"] .j1l1-eje .j1l1-sel text{fill:var(--accent);font-weight:700}
+[id="01-lab-1"] .j1l1-eje circle{fill:var(--card);stroke:var(--muted);stroke-width:2}
+[id="01-lab-1"] .j1l1-eje .j1l1-pas circle{fill:var(--accent-soft);stroke:var(--accent)}
+[id="01-lab-1"] .j1l1-eje .j1l1-sel circle{fill:var(--accent);stroke:var(--accent)}
+[id="01-lab-1"] .j1l1-eje line{stroke:var(--line);stroke-width:3}
+[id="01-lab-1"] .j1l1-eje .j1l1-prog{stroke:var(--accent)}
+[id="01-lab-1"] .j1l1-tit{font:700 1.05rem var(--f-display);margin:0}
+[id="01-lab-1"] .j1l1-tit small{font:500 .86rem var(--f-body);color:var(--muted);margin-left:8px}
+[id="01-lab-1"] ul.j1l1-trajo{margin:0;padding-left:1.2em;display:grid;gap:3px;font-size:.92rem}
+[id="01-lab-1"] pre.j1l1-cod,[id="01-lab-1"] pre.j1l1-res{margin:0;font:500 .8rem/1.55 var(--f-mono);font-variant-ligatures:none;background:var(--paper);border-radius:8px;padding:10px 12px;overflow-x:auto;white-space:pre}
+[id="01-lab-1"] pre.j1l1-res{border-left:4px solid var(--good)}
+[id="01-lab-1"] pre.j1l1-res.j1l1-mal{border-left-color:var(--warm);color:var(--warm);white-space:pre-wrap}
+[id="01-lab-1"] .j1l1-fila{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+[id="01-lab-1"] code{font-variant-ligatures:none}
+</style>
+<div>
+  <span class="j1l1-rot">1. Elige una edición de ECMAScript</span>
+  <div class="btns j1l1-btns" id="j1l1-btns" role="group" aria-label="Edición de ECMAScript"></div>
+</div>
+<div style="overflow-x:auto"><svg class="j1l1-eje" id="j1l1-eje" style="min-width:520px" viewBox="0 0 640 74" role="img" aria-label="Línea de tiempo a escala de las ediciones de ECMAScript, de 1997 a 2026. La edición elegida va resaltada."></svg></div>
+<h4 class="j1l1-tit" id="j1l1-tit"></h4>
+<div>
+  <span class="j1l1-rot">Lo que trajo</span>
+  <ul class="j1l1-trajo" id="j1l1-trajo"></ul>
+</div>
+<div>
+  <span class="j1l1-rot">2. Un ejemplo de esa edición</span>
+  <pre class="j1l1-cod" id="j1l1-cod" tabindex="0" aria-label="Código del ejemplo"></pre>
+</div>
+<div class="j1l1-fila">
+  <button type="button" class="primary" id="j1l1-run">Ejecutar en mi navegador</button>
+  <button type="button" id="j1l1-prev">Edición anterior</button>
+  <button type="button" id="j1l1-next">Edición siguiente</button>
+</div>
+<pre class="j1l1-res" id="j1l1-res" aria-live="polite">Pulsa «Ejecutar» para ver el resultado.</pre>
+<div class="readout texto" id="j1l1-out" aria-live="polite"></div></div><div class="prose"><p>¿Cómo decide el comité qué entra? Con un proceso de <b>etapas</b> (<i>stages</i>). Una idea de cambio es una <b>propuesta</b> (<i>proposal</i>) y avanza por etapas, con la aprobación por consenso del comité en cada paso:</p><ul><li><b>Etapa 0</b>: una idea o borrador que el comité aún no estudia.</li><li><b>Etapa 1</b>: el comité la estudia. Alguien se hace cargo de ella (el <b>campeón</b> o <i>champion</i>) y hay un problema bien descrito.</li><li><b>Etapa 2</b>: hay una solución preferida y un primer texto con la forma en que cambiaría el estándar.</li><li><b>Etapa 2.7</b>: aprobada en principio; falta validarla con pruebas.</li><li><b>Etapa 3</b>: recomendada para implementar. Los motores empiezan a programarla y los desarrolladores ya pueden darle opinión. Cambia poco, salvo si aparecen problemas.</li><li><b>Etapa 4</b>: terminada. Exige dos implementaciones compatibles que pasen las pruebas oficiales del lenguaje (<b>Test262</b>, una colección pública de pruebas del estándar) y entra en la edición del siguiente junio.</li></ul></div><figure class="fig fig-flujo" id="01-diagrama-4"><div class="lienzo"><svg viewBox="0 0 900 360" style="min-width:780px" role="img" aria-label="Las etapas de una propuesta en TC39. Etapa 0: una idea o borrador sin dueño en el comité. Etapa 1: el comité la estudia y tiene un campeón. Etapa 2: hay una solución preferida y un primer texto del estándar. Etapa 2.7: aprobada en principio, se valida con pruebas. Etapa 3: recomendada para implementar; los motores la programan y los desarrolladores dan opinión. Etapa 4: terminada, con dos implementaciones que pasan las pruebas Test262, y entra en la edición anual del estándar, que sale cada junio.">
+<defs>
+<marker id="f01d4-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="fl-muted"/></marker>
+</defs>
+<rect x="14" y="60" width="124" height="190" rx="8" class="caja"/>
+<text x="76" y="98" class="t t-b" text-anchor="middle" style="font-size:28px">0</text>
+<text x="76" y="128" class="t t-b" text-anchor="middle">Idea</text>
+<text x="76" y="160" class="t t-s t-m" text-anchor="middle">Una idea o</text>
+<text x="76" y="176" class="t t-s t-m" text-anchor="middle">borrador: el</text>
+<text x="76" y="192" class="t t-s t-m" text-anchor="middle">comité aún no</text>
+<text x="76" y="208" class="t t-s t-m" text-anchor="middle">la estudia.</text>
+<path d="M138 155H156" class="ln" marker-end="url(#f01d4-a)"/>
+<rect x="156" y="60" width="124" height="190" rx="8" class="c-red"/>
+<text x="218" y="98" class="t t-b" text-anchor="middle" style="font-size:28px">1</text>
+<text x="218" y="128" class="t t-b" text-anchor="middle">Estudio</text>
+<text x="218" y="160" class="t t-s t-m" text-anchor="middle">Tiene un</text>
+<text x="218" y="176" class="t t-s t-m" text-anchor="middle">campeón y un</text>
+<text x="218" y="192" class="t t-s t-m" text-anchor="middle">problema bien</text>
+<text x="218" y="208" class="t t-s t-m" text-anchor="middle">descrito.</text>
+<path d="M280 155H298" class="ln" marker-end="url(#f01d4-a)"/>
+<rect x="298" y="60" width="124" height="190" rx="8" class="c-red"/>
+<text x="360" y="98" class="t t-b" text-anchor="middle" style="font-size:28px">2</text>
+<text x="360" y="128" class="t t-b" text-anchor="middle">Borrador</text>
+<text x="360" y="160" class="t t-s t-m" text-anchor="middle">Hay solución</text>
+<text x="360" y="176" class="t t-s t-m" text-anchor="middle">preferida y</text>
+<text x="360" y="192" class="t t-s t-m" text-anchor="middle">texto inicial</text>
+<text x="360" y="208" class="t t-s t-m" text-anchor="middle">del estándar.</text>
+<path d="M422 155H440" class="ln" marker-end="url(#f01d4-a)"/>
+<rect x="440" y="60" width="124" height="190" rx="8" class="c-tra"/>
+<text x="502" y="98" class="t t-b" text-anchor="middle" style="font-size:28px">2.7</text>
+<text x="502" y="128" class="t t-b" text-anchor="middle">Aprobada</text>
+<text x="502" y="160" class="t t-s t-m" text-anchor="middle">En principio:</text>
+<text x="502" y="176" class="t t-s t-m" text-anchor="middle">falta validar</text>
+<text x="502" y="192" class="t t-s t-m" text-anchor="middle">con pruebas.</text>
+<path d="M564 155H582" class="ln" marker-end="url(#f01d4-a)"/>
+<rect x="582" y="60" width="124" height="190" rx="8" class="c-tra"/>
+<text x="644" y="98" class="t t-b" text-anchor="middle" style="font-size:28px">3</text>
+<text x="644" y="128" class="t t-b" text-anchor="middle">Implementar</text>
+<text x="644" y="160" class="t t-s t-m" text-anchor="middle">Los motores la</text>
+<text x="644" y="176" class="t t-s t-m" text-anchor="middle">programan y los</text>
+<text x="644" y="192" class="t t-s t-m" text-anchor="middle">usuarios opinan.</text>
+<path d="M706 155H724" class="ln" marker-end="url(#f01d4-a)"/>
+<rect x="724" y="60" width="124" height="190" rx="8" class="c-enl"/>
+<text x="786" y="98" class="t t-b" text-anchor="middle" style="font-size:28px">4</text>
+<text x="786" y="128" class="t t-b" text-anchor="middle">Terminada</text>
+<text x="786" y="160" class="t t-s t-m" text-anchor="middle">2 motores pasan</text>
+<text x="786" y="176" class="t t-s t-m" text-anchor="middle">Test262: entra</text>
+<text x="786" y="192" class="t t-s t-m" text-anchor="middle">en el estándar.</text>
+<text x="450" y="34" class="t t-s t-m" text-anchor="middle">Una propuesta sube una etapa solo si el comité está de acuerdo (consenso).</text>
+<text x="450" y="306" class="t t-s" text-anchor="middle">Cada junio sale la edición del año, con las propuestas que llegaron a la etapa 4 antes del corte de marzo.</text>
+<text x="450" y="330" class="t t-s t-m" text-anchor="middle">Una propuesta puede quedarse años en una etapa, volver atrás o retirarse: no todo lo que se propone llega.</text>
+</svg></div><figcaption><b>Las etapas de una propuesta en TC39.</b> Seis cajas de izquierda a derecha, de la etapa 0 (idea) a la 4 (terminada), con una línea de lo que se logra en cada una. Bajo ellas, el calendario: la edición de cada año sale en junio con las propuestas que llegaron a la etapa 4 antes del corte de marzo. Una propuesta puede quedarse años en una etapa, volver atrás o retirarse.</figcaption></figure><div class="prose"><p>Todo el proceso está a la vista. La lista de propuestas en curso y la de las terminadas, con el año en que se espera cada una, está en el <a href="https://github.com/tc39/proposals" target="_blank" rel="noopener">repositorio de propuestas de TC39</a>. Mientras escribo esto, la página de propuestas terminadas dice que <code>Error.isError</code> y <code>Array.fromAsync</code> se esperan en ES2026 y que <code>Temporal</code> (el reemplazo de <code>Date</code>) se espera en ES2027.</p><p>Hay una regla no escrita que gobierna todo el proceso: <b>no romper la web</b> (<i>don't break the web</i>). Si una propuesta hace que una página existente deje de funcionar, no entra, aunque sea mejor. El ejemplo más conocido ocurrió en 2018. La propuesta de agregar un método a los arreglos que los aplanara se llamaba <code>flatten</code>; al activarla en una versión de prueba de Firefox, una página popular dejó de funcionar, porque la vieja biblioteca MooTools ya había definido su propio <code>flatten</code>, distinto. Muchas más páginas podían estar afectadas. El comité renombró el método a <code>flat</code>. El episodio terminó conociéndose como <b>SmooshGate</b>, por el chiste de renombrarlo <code>smoosh</code> que algunos tomaron en serio. Lo que cambió fue el estándar, no las páginas.</p></div><figure class="fig fig-comparacion" id="01-diagrama-6"><div class="lienzo"><svg viewBox="0 0 900 380" style="min-width:780px" role="img" aria-label="Lo viejo se queda y lo nuevo se suma. Cuatro rectángulos anidados: dentro de ES2026 caben ES2015, ES5 y las primeras ediciones. Cada edición agrega rasgos sin quitar los anteriores: var y function desde el principio; modo estricto y map en ES5; let, const, clases y flechas en ES2015; async, el encadenamiento opcional y los campos privados en ediciones posteriores. A la derecha, el caso de SmooshGate en 2018: la función flatten se renombró flat porque una biblioteca antigua, MooTools, habría dejado de funcionar en las páginas que la usan.">
+<defs>
+<marker id="f01d6-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="fl-muted"/></marker>
+</defs>
+<rect x="10" y="10" width="560" height="360" rx="14" class="c-enl"/>
+<text x="26" y="34" class="t t-b k-enl" text-anchor="start">ES2016 … ES2026 · sumas anuales</text>
+<text x="26" y="52" class="t t-s t-mono" text-anchor="start">async/await · ?. · ?? · #campo · Object.groupBy</text>
+<rect x="30" y="70" width="520" height="280" rx="14" class="c-apl"/>
+<text x="46" y="94" class="t t-b k-apl" text-anchor="start">ES2015 · la gran actualización</text>
+<text x="46" y="112" class="t t-s t-mono" text-anchor="start">let · const · class · (x) =&gt; x · `plantilla`</text>
+<rect x="50" y="128" width="480" height="202" rx="14" class="c-tra"/>
+<text x="66" y="152" class="t t-b k-tra" text-anchor="start">ES5 (2009) · modo estricto y arreglos</text>
+<text x="66" y="170" class="t t-s t-mono" text-anchor="start">"use strict" · .map · .filter · JSON.parse</text>
+<rect x="70" y="186" width="440" height="124" rx="14" class="caja"/>
+<text x="86" y="210" class="t t-b" text-anchor="start">ES1 y ES3 · el núcleo de 1997 y 1999</text>
+<text x="86" y="228" class="t t-s t-mono" text-anchor="start">var · function · for · try/catch · /regex/</text>
+<text x="86" y="252" class="t t-s t-m" text-anchor="start">Sigue funcionando todo, también lo que hoy se evita:</text>
+<text x="86" y="270" class="t t-s t-mono" text-anchor="start">var, with, == (el capítulo 2 muestra por qué se evita)</text>
+<text x="86" y="294" class="t t-s t-b" text-anchor="start">Un programa de 1999 corre en un motor de 2026.</text>
+<rect x="600" y="70" width="290" height="280" rx="12" class="caja"/>
+<text x="745" y="98" class="t t-b" text-anchor="middle">SmooshGate (2018)</text>
+<text x="745" y="124" class="t t-s" text-anchor="middle">La propuesta se llamaba</text>
+<text x="745" y="141" class="t t-s" text-anchor="middle">Array.prototype.flatten.</text>
+<text x="745" y="158" class="t t-s" text-anchor="middle">Al activarla en Firefox Nightly,</text>
+<text x="745" y="175" class="t t-s" text-anchor="middle">una página dejó de funcionar:</text>
+<text x="745" y="192" class="t t-s" text-anchor="middle">la biblioteca MooTools, vieja y</text>
+<text x="745" y="209" class="t t-s" text-anchor="middle">muy extendida, ya definía su</text>
+<text x="745" y="226" class="t t-s" text-anchor="middle">propio flatten, distinto.</text>
+<text x="745" y="262" class="t t-s t-b" text-anchor="middle">Solución del comité:</text>
+<text x="745" y="282" class="t t-s t-mono" text-anchor="middle" style="fill:var(--good)">cambiar el nombre a  flat</text>
+<text x="745" y="308" class="t t-s t-b" text-anchor="middle">No se rompe la web:</text>
+<text x="745" y="326" class="t t-s t-m" text-anchor="middle">cambia el estándar, no las páginas.</text>
+</svg></div><figcaption><b>Lo viejo se queda y lo nuevo se suma.</b> Cuatro rectángulos anidados: el núcleo de 1997 y 1999, dentro de ES5, dentro de ES2015, dentro de las sumas anuales hasta ES2026. Todo lo que cabe en un rectángulo de adentro sigue funcionando en el de afuera. A la derecha, el caso de SmooshGate: <code>flatten</code> pasó a llamarse <code>flat</code> para no romper las páginas que usaban MooTools.</figcaption></figure><div class="practica"><div class="practica-title"><span class="tag">En el navegador</span><h3>Consulta el estado de tu navegador frente al estándar</h3></div><p>Vas a mirar las tres fuentes públicas del estándar y preguntarle a tu propio navegador qué trae. Es de solo lectura, sin cuentas.</p><ol class="steps"><li><span>Abre <a href="https://ecma-international.org/publications-and-standards/standards/ecma-262/" target="_blank" rel="noopener">https://ecma-international.org/publications-and-standards/standards/ecma-262/</a> y mira el título de la edición vigente y la lista de ediciones anteriores del final de la página (busca la «4th edition»).</span></li><li><span>Abre <a href="https://tc39.es/ecma262/" target="_blank" rel="noopener">https://tc39.es/ecma262/</a> y mira el año del título de la pestaña del navegador.</span></li><li><span>Abre <a href="https://github.com/tc39/proposals/blob/main/finished-proposals.md" target="_blank" rel="noopener">https://github.com/tc39/proposals/blob/main/finished-proposals.md</a> y busca la columna «Expected Publication Year».</span></li><li><span>En una pestaña cualquiera, abre la consola de las herramientas de desarrollo (F12 o Ctrl+Mayús+J en Chrome y Edge, Cmd+Opción+J en macOS, Ctrl+Mayús+K en Firefox) y pega esta línea:</span></li></ol><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">[typeof Object.groupBy, typeof Set.prototype.union, typeof Error.isError, typeof Math.sumPrecise, typeof globalThis.Temporal]</span></code></pre><button type="button" class="copiar copiar-todo">Copiar</button></div><p><b>Qué observar:</b> el estándar publicado (ECMA-262) y el borrador vivo (<code>tc39.es/ecma262/</code>) no tienen el mismo año: el primero dice 2026 (17.ª edición, junio de 2026) y el borrador ya dice 2027, porque es el trabajo del año que viene. En la lista de ediciones antiguas, la cuarta aparece como «not existing». En la lista de propuestas terminadas, cada una tiene su año esperado. La consola devuelve un arreglo de cinco textos, <code>"function"</code> o <code>"undefined"</code>: cada <code>"undefined"</code> es un rasgo ya estandarizado (o a punto de serlo) que tu navegador todavía no trae. Qué da exactamente depende de tu navegador y de su versión: repite la prueba dentro de seis meses y compara.</p></div></section>
+<section><h2>Los motores: V8, SpiderMonkey y JavaScriptCore</h2><div class="prose"><p>El estándar es una receta y alguien tiene que cocinarla: eso es un <b>motor de JavaScript</b> (<i>JavaScript engine</i>). Hay tres que importan hoy:</p><ul><li><b>V8</b>, de Google, publicado con Chrome en 2008. Corre en Chrome, en Edge (desde que Microsoft lo basó en <b>Chromium</b>, el proyecto de código abierto sobre el que se construye Chrome, en 2020), en <b>Node.js</b> y en <b>Deno</b> (programas que ejecutan JavaScript fuera del navegador; el <a href="https://aaramirez.github.io/javascript/10-node.html" target="_blank" rel="noopener">capítulo 10</a> presenta Node).</li><li><b>SpiderMonkey</b>, de Mozilla, es el más antiguo: viene del motor que Eich escribió en Netscape. Corre en Firefox.</li><li><b>JavaScriptCore</b>, de Apple, parte de WebKit. Corre en Safari y en <b>Bun</b> (otro programa para ejecutar JavaScript fuera del navegador).</li></ul><p>Los tres leen texto JavaScript y lo ejecutan; para ir rápido, los motores modernos traducen a código de máquina justo cuando hace falta, no antes. Compiten entre sí, pero el estándar los obliga a comportarse igual: lo que cambia entre ellos es la velocidad, la memoria y qué rasgos nuevos traen primero, no lo que significa un programa. Cuando una propuesta llega a la etapa 4, dos motores distintos ya la tienen que haber implementado.</p></div><figure class="fig fig-arquitectura" id="01-diagrama-5"><div class="lienzo"><svg viewBox="0 0 900 360" style="min-width:780px" role="img" aria-label="Tres motores de JavaScript para un mismo estándar. V8, de Google, corre en Chrome, Edge, Node.js y Deno. SpiderMonkey, de Mozilla, corre en Firefox. JavaScriptCore, de Apple, corre en Safari y en Bun. Los tres implementan ECMAScript. Lo que cambia entre entornos no es el motor sino las API que lo rodean: el DOM en el navegador, el sistema de archivos en Node.">
+<defs>
+<marker id="f01d5-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="fl-muted"/></marker>
+</defs>
+<rect x="20" y="20" width="860" height="56" rx="8" class="c-tra"/>
+<text x="450" y="46" class="t t-b k-tra" text-anchor="middle">ECMAScript: el estándar que los tres implementan</text>
+<text x="450" y="64" class="t t-s t-m" text-anchor="middle">El lenguaje en sí: tipos, funciones, objetos, promesas, módulos.</text>
+<path d="M158 76V104" class="ln" marker-end="url(#f01d5-a)"/>
+<rect x="20" y="108" width="276" height="70" rx="8" class="d-oper"/>
+<text x="158" y="138" class="t t-b t-mono k-oper" text-anchor="middle">V8</text>
+<text x="158" y="160" class="t t-s t-m" text-anchor="middle">Google, 2008</text>
+<path d="M158 178V200" class="ln" marker-end="url(#f01d5-a)"/>
+<rect x="28" y="204" width="126" height="32" rx="8" class="caja"/>
+<text x="91" y="225" class="t t-s t-b" text-anchor="middle">Chrome</text>
+<rect x="162" y="204" width="126" height="32" rx="8" class="caja"/>
+<text x="225" y="225" class="t t-s t-b" text-anchor="middle">Edge</text>
+<rect x="28" y="244" width="126" height="32" rx="8" class="caja"/>
+<text x="91" y="265" class="t t-s t-b" text-anchor="middle">Node.js</text>
+<rect x="162" y="244" width="126" height="32" rx="8" class="caja"/>
+<text x="225" y="265" class="t t-s t-b" text-anchor="middle">Deno</text>
+<path d="M450 76V104" class="ln" marker-end="url(#f01d5-a)"/>
+<rect x="312" y="108" width="276" height="70" rx="8" class="d-casa"/>
+<text x="450" y="138" class="t t-b t-mono k-casa" text-anchor="middle">SpiderMonkey</text>
+<text x="450" y="160" class="t t-s t-m" text-anchor="middle">Mozilla, el más antiguo</text>
+<path d="M450 178V200" class="ln" marker-end="url(#f01d5-a)"/>
+<rect x="320" y="204" width="126" height="32" rx="8" class="caja"/>
+<text x="383" y="225" class="t t-s t-b" text-anchor="middle">Firefox</text>
+<path d="M742 76V104" class="ln" marker-end="url(#f01d5-a)"/>
+<rect x="604" y="108" width="276" height="70" rx="8" class="d-sis"/>
+<text x="742" y="138" class="t t-b t-mono k-sis" text-anchor="middle">JavaScriptCore</text>
+<text x="742" y="160" class="t t-s t-m" text-anchor="middle">Apple, en WebKit</text>
+<path d="M742 178V200" class="ln" marker-end="url(#f01d5-a)"/>
+<rect x="612" y="204" width="126" height="32" rx="8" class="caja"/>
+<text x="675" y="225" class="t t-s t-b" text-anchor="middle">Safari</text>
+<rect x="746" y="204" width="126" height="32" rx="8" class="caja"/>
+<text x="809" y="225" class="t t-s t-b" text-anchor="middle">Bun</text>
+<rect x="20" y="296" width="860" height="48" rx="8" class="caja"/>
+<text x="450" y="318" class="t t-s" text-anchor="middle">Las API (el DOM, el sistema de archivos, la red) no vienen del motor: las pone cada entorno.</text>
+<text x="450" y="334" class="t t-s t-m" text-anchor="middle">Por eso el mismo lenguaje corre en el navegador y en Node con herramientas distintas.</text>
+</svg></div><figcaption><b>Tres motores para un estándar.</b> Arriba, ECMAScript, el estándar que los tres implementan. Debajo, los tres motores con su origen: V8 (Google), SpiderMonkey (Mozilla) y JavaScriptCore (Apple). Debajo de cada uno, los entornos donde corre: Chrome, Edge, Node.js y Deno; Firefox; Safari y Bun. En la franja de abajo: las API (el DOM, el sistema de archivos, la red) no vienen del motor, las pone cada entorno.</figcaption></figure><div class="prose"><p>Lo último es lo más importante para lo que viene. El lenguaje y el motor son una cosa; el <b>entorno</b> que lo rodea es otra. En el navegador, JavaScript tiene <code>document</code> y <code>window</code>; en Node, tiene <code>fs</code> y <code>process</code>; los dos entornos comparten el mismo lenguaje, y el <a href="https://aaramirez.github.io/javascript/10-node.html" target="_blank" rel="noopener">capítulo 10</a> vuelve a esto. TypeScript, que agrega tipos al lenguaje, nació justo por lo que viste en esta historia: un lenguaje hecho deprisa que creció sin que nadie pudiera quitarle nada (el curso de <a href="https://aaramirez.github.io/typescript/01-el-problema.html" target="_blank" rel="noopener">TypeScript</a> cuenta ese problema).</p></div><div class="ml"><b>En la práctica</b><p><b>Cómo se maneja esto en un proyecto real.</b> Un equipo no escribe siempre para el motor más nuevo. Tiene que saber cuáles usan sus clientes. Para eso existen las tablas de compatibilidad de <b>MDN</b> (<i>MDN Web Docs</i>, la documentación web de Mozilla y otros), que dicen en qué versión de cada navegador llegó cada función, y herramientas como Babel, que convierte sintaxis nueva en sintaxis vieja, y core-js, que agrega funciones que faltan en motores antiguos (esos parches se llaman <i>polyfills</i>: rellenan lo que el motor no trae). Una lista de navegadores objetivo (la herramienta <code>browserslist</code>) decide cuánto se traduce. Del lado de Node, la versión que se usa se fija en el proyecto, por ejemplo con el campo <code>engines</code> de <code>package.json</code>, como hace el proyecto <code>tienda-js</code> (Node 22 o más nuevo).</p></div></section>
+<section><h2>Lo que te llevas</h2><div class="prose"><p><b>No romper la web: lo viejo se queda y lo nuevo se suma.</b> JavaScript nació deprisa en Netscape en 1995, se llamó JavaScript por marketing y se volvió un estándar (ECMAScript) porque dos navegadores lo implementaban distinto. El comité TC39 lo mejora cada año con un proceso de etapas, y nunca quita nada que rompa páginas existentes: un programa de 1999 corre en un motor de 2026. Por eso, al leer código ajeno, encontrarás formas viejas y nuevas lado a lado, y las dos son JavaScript válido. Lo que cambia entre los motores (V8, SpiderMonkey, JavaScriptCore) y entre los entornos es la velocidad y las API alrededor, no el lenguaje. Y el <a href="https://aaramirez.github.io/javascript/02-valores-tipos-y-coercion.html" target="_blank" rel="noopener">próximo capítulo</a> muestra la consecuencia más visible de esta herencia: valores y conversiones que parecen raros hasta que sabes de dónde vienen.</p></div></section>
+<section><h2>Pruébate</h2><div class="quiz"><h3>Pruébate</h3><details><summary>¿Por qué JavaScript se llama así si no tiene que ver con Java?</summary><p>Fue una decisión de mercadotecnia de Netscape y Sun en diciembre de 1995: Java era la novedad de moda. Antes se llamó Mocha y LiveScript. Son lenguajes distintos.</p></details><details><summary>¿Qué es ECMAScript y en qué se diferencia de JavaScript?</summary><p>ECMAScript es la especificación (ECMA-262) que mantiene el comité TC39 de Ecma International; JavaScript es el lenguaje que implementan los motores, que cumple esa especificación y le agrega las API del entorno.</p></details><details><summary>¿Por qué no existe una cuarta edición del estándar?</summary><p>ES4 era una actualización muy ambiciosa que se abandonó en 2008 por desacuerdos sobre su complejidad. Se publicó en su lugar una actualización modesta, ES5 (2009), y las ideas rescatables terminaron en ES2015.</p></details><details><summary>¿Qué tiene que pasar para que una propuesta llegue a la etapa 4?</summary><p>Que el comité la haya aprobado por consenso en cada etapa, que esté completa, que dos implementaciones compatibles pasen las pruebas Test262 y que tenga su texto integrado en el estándar. Entra en la edición del siguiente junio.</p></details><details><summary>¿Por qué se renombró <code>flatten</code> a <code>flat</code>?</summary><p>Porque la propuesta original rompía páginas existentes que usaban la biblioteca MooTools, que ya definía su propio <code>flatten</code>. El comité cambió el nombre para no romper la web.</p></details><details><summary>¿Qué tienen en común V8, SpiderMonkey y JavaScriptCore, y en qué se diferencian?</summary><p>Los tres implementan ECMAScript, así que el lenguaje es el mismo. Se diferencian en quién los hace (Google, Mozilla, Apple), en la velocidad y en qué rasgos nuevos traen primero.</p></details></div></section>
+<section><h2>Para investigar</h2><div class="investiga"><h3>Para investigar</h3><p class="hint">Estas preguntas no se responden en el capítulo: búscalas por tu cuenta.</p><ol><li>¿Qué es Test262 y cómo es una de sus pruebas? ¿Qué pasa cuando un motor falla una?<small>Pista: busca «test262 tc39 repository».</small></li><li>¿Qué fue la reunión de Oslo de 2008, y quién propuso el nombre Harmony?<small>Pista: busca «ES3.1 Harmony Oslo 2008 TC39».</small></li><li>¿De qué proyecto nació WebKit y quién lo mantiene hoy?<small>Pista: busca «WebKit KHTML history».</small></li><li>¿Qué es ECMA-402 y en qué se diferencia de ECMA-262?<small>Pista: busca «ECMA-402 Intl internationalization API».</small></li></ol></div></section>
+<section><h2>Para saber más</h2><div class="vids"><span>Para saber más</span><a class="vid" href="https://brendaneich.com/2008/04/popularity/" target="_blank" rel="noopener">Popularity, de Brendan Eich <small>el relato de cómo nació el lenguaje, escrito por su autor, en inglés</small></a><a class="vid" href="https://tc39.es/process-document/" target="_blank" rel="noopener">El proceso de TC39 <small>las etapas de una propuesta y el calendario anual de ediciones, en inglés</small></a><a class="vid" href="https://github.com/tc39/proposals" target="_blank" rel="noopener">Propuestas de TC39 <small>las propuestas en curso y las terminadas, en inglés</small></a><a class="vid" href="https://ecma-international.org/publications-and-standards/standards/ecma-262/" target="_blank" rel="noopener">ECMA-262 <small>el estándar publicado, con todas sus ediciones, en inglés</small></a><a class="vid" href="https://developer.chrome.com/blog/smooshgate" target="_blank" rel="noopener">SmooshGate FAQ <small>qué pasó con <code>flatten</code>, escrito por un miembro del comité, en inglés</small></a><a class="vid" href="https://developer.mozilla.org/es/docs/Web/JavaScript" target="_blank" rel="noopener">JavaScript <small>la referencia de MDN, con tablas de compatibilidad de cada rasgo, en español</small></a><a class="vid" href="https://v8.dev/" target="_blank" rel="noopener">V8 <small>el sitio del motor de Chrome y Node, con su blog técnico, en inglés</small></a></div></section>
+<label class="got"><input type="checkbox" id="got"> Lo tengo claro</label>
+<nav class="pager" id="pager" aria-label="Capítulo anterior y siguiente"></nav>
+</main>
+</div>
+<footer><span>Generado, editado y curado por <a href="https://www.linkedin.com/in/alexander-ramirez-morales/" target="_blank" rel="noopener">Alexander A. Ramírez M.</a></span><span>El contenido se comparte bajo la licencia <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.es" target="_blank" rel="noopener">CC BY-SA 4.0, Atribución/Reconocimiento-CompartirIgual 4.0 Internacional</a>.</span><span>© 2002–<span data-anio>2026</span> Alexander A. Ramírez M. · <a href="https://www.linkedin.com/in/alexander-ramirez-morales/" target="_blank" rel="noopener">LinkedIn</a> · <a href="https://github.com/aaramirez" target="_blank" rel="noopener">GitHub</a></span><script>document.querySelectorAll('[data-anio]').forEach(function (e) { e.textContent = new Date().getFullYear(); });</script></footer>
+</div>
+<script src="assets/lab.js"></script>
+<script>
+(function(){
+  const raiz=document.querySelector('[id="01-lab-2"]');
+  const $=s=>raiz.querySelector(s);
+
+  const PRODUCTOS=[
+    {codigo:"P01",nombre:"Pan",precio:0.25,existencias:120},
+    {codigo:"P02",nombre:"Leche",precio:1.10,existencias:30},
+    {codigo:"P03",nombre:"Huevos (docena)",precio:2.40,existencias:15},
+    {codigo:"P04",nombre:"Arroz (kilo)",precio:1.35,existencias:40},
+    {codigo:"P05",nombre:"Café (250 g)",precio:3.80,existencias:12},
+    {codigo:"P06",nombre:"Azúcar (kilo)",precio:1.20,existencias:25},
+    {codigo:"P07",nombre:"Jabón",precio:0.90,existencias:20},
+    {codigo:"P08",nombre:"Gaseosa (2 litros)",precio:1.75,existencias:18}
+  ];
+  const PEDIDOS=[
+    {id:101,hora:"08:15",lineas:[{codigo:"P01",cantidad:10},{codigo:"P02",cantidad:2}],pago:"efectivo",estado:"entregado"},
+    {id:102,hora:"09:05",lineas:[{codigo:"P03",cantidad:1},{codigo:"P05",cantidad:2},{codigo:"P06",cantidad:1}],pago:"transferencia",estado:"entregado"},
+    {id:103,hora:"10:40",lineas:[{codigo:"P04",cantidad:5},{codigo:"P05",cantidad:3},{codigo:"P08",cantidad:2}],pago:"transferencia",estado:"entregado"},
+    {id:104,hora:"11:20",lineas:[{codigo:"P02",cantidad:3},{codigo:"P07",cantidad:2}],pago:"efectivo",estado:"cancelado"},
+    {id:105,hora:"12:10",lineas:[{codigo:"P08",cantidad:6},{codigo:"P01",cantidad:20},{codigo:"P06",cantidad:2}],pago:"efectivo",estado:"entregado"},
+    {id:106,hora:"16:30",lineas:[{codigo:"P03",cantidad:2},{codigo:"P02",cantidad:4}],pago:"transferencia",estado:"pendiente"}
+  ];
+
+/*EJEMPLOS*/
+  // t: "s" si el rasgo es de sintaxis (el programa ni arranca) y "m" si es un método (falla al llegar a esa línea).
+  const TAREAS=[
+    {corto:"Ventas del día",
+      es5:function(){
+        function ventasDelDiaES5(pedidos,productos){
+          var totalCentavos=0;
+          for(var i=0;i<pedidos.length;i++){
+            var pedido=pedidos[i];
+            if(pedido.estado!=="entregado"){
+              continue;
+            }
+            var subtotal=0;
+            for(var j=0;j<pedido.lineas.length;j++){
+              var linea=pedido.lineas[j];
+              var producto=null;
+              for(var k=0;k<productos.length;k++){
+                if(productos[k].codigo===linea.codigo){
+                  producto=productos[k];
+                }
+              }
+              subtotal+=Math.round(producto.precio*100)*linea.cantidad;
+            }
+            var conDescuento=subtotal>=2000?subtotal*0.95:subtotal;
+            totalCentavos+=Math.round(conDescuento*1.12);
+          }
+          return totalCentavos/100;
+        }
+        return ventasDelDiaES5(PEDIDOS,PRODUCTOS);
+      },
+      actual:function(){
+        const ventasDelDia=(pedidos,productos)=>
+          pedidos
+            .filter(({estado})=>estado==="entregado")
+            .map(({lineas})=>lineas.reduce(
+              (subtotal,{codigo,cantidad})=>
+                subtotal+Math.round(productos.find((p)=>p.codigo===codigo).precio*100)*cantidad,
+              0))
+            .map((subtotal)=>Math.round((subtotal>=2000?subtotal*0.95:subtotal)*1.12))
+            .reduce((a,b)=>a+b,0)/100;
+        return ventasDelDia(PEDIDOS,PRODUCTOS);
+      },
+      r5:[["var, function, for, if",1997,"s"],["Math.round",1997,"m"]],
+      ra:[["const y funciones flecha",2015,"s"],["desestructuración { estado }",2015,"s"],["Array.prototype.find",2015,"m"],["filter, map y reduce",2009,"m"]],
+      cambios:[["var","const"],["for","filter / map / reduce"],["function","=>"],["bucle para buscar","find"]],
+      iguales:"Las dos dan 60.89: la suma de los pedidos entregados (101, 102, 103 y 105)."},
+    {corto:"Pedidos por estado",
+      es5:function(){
+        function contarPorEstadoES5(pedidos){
+          var cuenta={};
+          pedidos.forEach(function(pedido){
+            cuenta[pedido.estado]=(cuenta[pedido.estado]||0)+1;
+          });
+          return cuenta;
+        }
+        return contarPorEstadoES5(PEDIDOS);
+      },
+      actual:function(){
+        const contarPorEstado=(pedidos)=>
+          Object.fromEntries(
+            Object.entries(Object.groupBy(pedidos,({estado})=>estado))
+              .map(([estado,lista])=>[estado,lista.length]),
+          );
+        return contarPorEstado(PEDIDOS);
+      },
+      r5:[["var, function",1997,"s"],["Array.prototype.forEach",2009,"m"]],
+      ra:[["flechas y desestructuración",2015,"s"],["Object.entries",2017,"m"],["Object.fromEntries",2019,"m"],["Object.groupBy",2024,"m"]],
+      cambios:[["contador a mano","Object.groupBy"],["function","=>"],["var","const"],["||","Object.fromEntries"]],
+      iguales:"Las dos cuentan 4 entregados, 1 cancelado y 1 pendiente."},
+    {corto:"Un pedido que no existe",
+      es5:function(){
+        function estadoDelPedido(pedidos,id){
+          var encontrado=null;
+          for(var i=0;i<pedidos.length;i++){
+            if(pedidos[i].id===id){
+              encontrado=pedidos[i];
+            }
+          }
+          if(encontrado!==null&&encontrado.estado!==undefined){
+            return encontrado.estado;
+          }
+          return "no existe";
+        }
+        return [estadoDelPedido(PEDIDOS,104),estadoDelPedido(PEDIDOS,999)];
+      },
+      actual:function(){
+        const estadoDelPedido=(pedidos,id)=>
+          pedidos.find((p)=>p.id===id)?.estado??"no existe";
+        return [estadoDelPedido(PEDIDOS,104),estadoDelPedido(PEDIDOS,999)];
+      },
+      r5:[["var, function, for, if",1997,"s"]],
+      ra:[["const y flecha",2015,"s"],["?. y ??",2020,"s"],["Array.prototype.find",2015,"m"]],
+      cambios:[["if (a !== null && a.x !== undefined)","a?.x ?? valor"],["bucle","find"],["function","=>"]],
+      iguales:"Las dos dan «cancelado» para el 104 y «no existe» para el 999."}
+  ];
+  const MOTORES=[
+    {corto:"1999 · ES3",anio:1999,nombre:"un motor de 1999 (ES3)"},
+    {corto:"2009 · ES5",anio:2009,nombre:"un motor de 2009 (ES5)"},
+    {corto:"2015 · ES2015",anio:2015,nombre:"un motor de 2015 (ES2015)"},
+    {corto:"2020 · ES2020",anio:2020,nombre:"un motor de 2020 (ES2020)"},
+    {corto:"Hoy · ES2026",anio:2026,nombre:"un motor de hoy (ES2026)"}
+  ];
+/*FIN-EJEMPLOS*/
+
+  function formatear(fn){
+    const lineas=fn.toString().split("\n");
+    const resto=lineas.slice(1).filter(l=>l.trim());
+    const sangria=Math.min(...resto.map(l=>l.match(/^ */)[0].length));
+    return [lineas[0],...lineas.slice(1).map(l=>l.slice(Math.min(sangria,l.match(/^ */)[0].length)))].join("\n");
+  }
+  function mostrar(v){
+    if(typeof v==="string")return JSON.stringify(v);
+    try{return JSON.stringify(v,null,1).replace(/\n\s*/g,function(){return " ";});}catch(e){return String(v);}
+  }
+  function contar(fn){return formatear(fn).split("\n").filter(l=>l.trim()).length;}
+  // Lo primero que bloquea en un motor: la sintaxis nueva impide arrancar; un método que falta falla al llegar a él.
+  function bloqueo(rasgos,anio){
+    const fuera=rasgos.filter(r=>r[1]>anio);
+    if(!fuera.length)return null;
+    const s=fuera.find(r=>r[2]==="s");
+    return s?{tipo:"s",r:s}:{tipo:"m",r:fuera[0]};
+  }
+
+  let t=0,m=MOTORES.length-1,corrida=false;
+  function botones(id,items,actual,fn){
+    const c=$(id);c.textContent="";
+    items.forEach((x,i)=>{
+      const b=document.createElement("button");b.type="button";b.textContent=x.corto;
+      b.setAttribute("aria-pressed",i===actual?"true":"false");
+      b.addEventListener("click",()=>fn(i));
+      c.appendChild(b);
+    });
+  }
+  function chips(id,rasgos,anio){
+    const c=$(id);c.textContent="";
+    rasgos.forEach(r=>{
+      const s=document.createElement("span");s.className="j1l2-chip"+(r[1]>anio?" j1l2-fuera":"");
+      s.textContent=r[0]+" · "+(r[1]<2015&&r[1]!==2009&&r[1]!==1999?"ES1":"")+(r[1]===1999?"ES3":"")+(r[1]===2009?"ES5":"")+(r[1]>=2015?"ES"+r[1]:"");
+      c.appendChild(s);
+    });
+  }
+  function leyenda(html){
+    const out=$("#j1l2-out");out.textContent="";
+    const s=document.createElement("span");s.innerHTML=html;out.appendChild(s);
+  }
+  function lado(prefijo,rasgos,fn,anio){
+    const b=bloqueo(rasgos,anio);
+    $("#j1l2-c"+(prefijo==="5"?"5":"a")).className="j1l2-col "+(b?"j1l2-no":"j1l2-ok");
+    const e=$("#j1l2-e"+prefijo);
+    e.className="j1l2-est "+(b?"j1l2-m":"j1l2-b");
+    e.textContent=b?(b.tipo==="s"?"✖ SyntaxError: no arranca (por «"+b.r[0]+"»)":"✖ TypeError: falla al llegar a «"+b.r[0]+"»"):"✔ Corre en este motor";
+    return b;
+  }
+  function pintar(){
+    const T=TAREAS[t],M=MOTORES[m];
+    botones("#j1l2-tareas",TAREAS,t,i=>{t=i;corrida=false;pintar();});
+    botones("#j1l2-motores",MOTORES,m,i=>{m=i;pintar();});
+    $("#j1l2-cod5").textContent=formatear(T.es5);
+    $("#j1l2-coda").textContent=formatear(T.actual);
+    $("#j1l2-l5").textContent=contar(T.es5)+" líneas";
+    $("#j1l2-la").textContent=contar(T.actual)+" líneas";
+    chips("#j1l2-ch5",T.r5,M.anio);chips("#j1l2-cha",T.ra,M.anio);
+    const b5=lado("5",T.r5,T.es5,M.anio),ba=lado("a",T.ra,T.actual,M.anio);
+    if(!corrida){
+      for(const k of ["5","a"]){const r=$("#j1l2-r"+k);r.textContent="";r.className="j1l2-res";}
+    }
+    const c=$("#j1l2-cambios");c.textContent="";
+    T.cambios.forEach(x=>{const s=document.createElement("span");s.textContent=x[0]+" → "+x[1];c.appendChild(s);});
+    const f=b=>b?(b.tipo==="s"?"no arranca (SyntaxError en «"+b.r[0]+"», de ES"+b.r[1]+")":"falla (TypeError en «"+b.r[0]+"», de ES"+b.r[1]+")"):"corre";
+    leyenda("<b>"+T.corto+" en "+M.nombre+".</b> La versión de 2009 "+f(b5)+"; la actual "+f(ba)+"."+(b5===null&&ba?" Lo viejo se queda: lo nuevo no llega hacia atrás.":"")+(b5===null&&!ba?" Las dos corren en este motor.":""));
+  }
+  function ejecutar(){
+    const T=TAREAS[t];
+    const res={};
+    for(const [k,fn] of [["5",T.es5],["a",T.actual]]){
+      const r=$("#j1l2-r"+k);
+      try{
+        res[k]=fn();
+        r.textContent="→ "+mostrar(res[k]);r.className="j1l2-res j1l2-v";
+      }catch(e){
+        res[k]=undefined;
+        r.textContent="✖ "+e.name+": "+e.message;r.className="j1l2-res j1l2-x";
+      }
+    }
+    corrida=true;
+    const igual=res["5"]!==undefined&&res.a!==undefined&&JSON.stringify(res["5"])===JSON.stringify(res.a);
+    leyenda(igual?"<b>Corrió en tu navegador.</b> "+T.iguales+" Hay "+contar(T.es5)+" líneas contra "+contar(T.actual)+": cambia la forma de decirlo, no el resultado.":"<b>Corrió en tu navegador, pero no coinciden:</b> una de las dos funciones falló. Tu navegador es más viejo que el rasgo que usa.");
+  }
+  $("#j1l2-run").addEventListener("click",ejecutar);
+  pintar();
+})();
+</script>
+<script>
+(function(){
+  const raiz=document.querySelector('[id="01-lab-1"]');
+  const $=s=>raiz.querySelector(s);
+
+  // Los datos de la tienda (los mismos de tienda.mjs).
+  const PRODUCTOS=[
+    {codigo:"P01",nombre:"Pan",precio:0.25,existencias:120},
+    {codigo:"P02",nombre:"Leche",precio:1.10,existencias:30},
+    {codigo:"P03",nombre:"Huevos (docena)",precio:2.40,existencias:15},
+    {codigo:"P04",nombre:"Arroz (kilo)",precio:1.35,existencias:40},
+    {codigo:"P05",nombre:"Café (250 g)",precio:3.80,existencias:12},
+    {codigo:"P06",nombre:"Azúcar (kilo)",precio:1.20,existencias:25},
+    {codigo:"P07",nombre:"Jabón",precio:0.90,existencias:20},
+    {codigo:"P08",nombre:"Gaseosa (2 litros)",precio:1.75,existencias:18}
+  ];
+  const PEDIDOS=[
+    {id:101,hora:"08:15",lineas:[{codigo:"P01",cantidad:10},{codigo:"P02",cantidad:2}],pago:"efectivo",estado:"entregado"},
+    {id:102,hora:"09:05",lineas:[{codigo:"P03",cantidad:1},{codigo:"P05",cantidad:2},{codigo:"P06",cantidad:1}],pago:"transferencia",estado:"entregado"},
+    {id:103,hora:"10:40",lineas:[{codigo:"P04",cantidad:5},{codigo:"P05",cantidad:3},{codigo:"P08",cantidad:2}],pago:"transferencia",estado:"entregado"},
+    {id:104,hora:"11:20",lineas:[{codigo:"P02",cantidad:3},{codigo:"P07",cantidad:2}],pago:"efectivo",estado:"cancelado"},
+    {id:105,hora:"12:10",lineas:[{codigo:"P08",cantidad:6},{codigo:"P01",cantidad:20},{codigo:"P06",cantidad:2}],pago:"efectivo",estado:"entregado"},
+    {id:106,hora:"16:30",lineas:[{codigo:"P03",cantidad:2},{codigo:"P02",cantidad:4}],pago:"transferencia",estado:"pendiente"}
+  ];
+
+/*EJEMPLOS*/
+  // Cada ejemplo es una función real: lo que se muestra es su texto y lo que se ejecuta es ella misma.
+  const VERSIONES=[
+    {corto:"ES1",anio:1997,fecha:"junio de 1997",
+      trajo:["La primera edición de ECMA-262: <code>function</code>, <code>var</code>, <code>if</code>, <code>for</code>, objetos, arreglos, <code>Math</code> y <code>Date</code>.","Pone por escrito lo que Netscape y Microsoft ya tenían."],
+      ej:function(){
+        function totalLinea(precio,cantidad){
+          return precio*cantidad;
+        }
+        return totalLinea(0.25,10); // 10 panes
+      },
+      lectura:"Diez panes a 0,25 USD: el resultado es 2.5 (en el código, el punto decimal). Esto corría en 1997 y corre igual hoy."},
+    {corto:"ES3",anio:1999,fecha:"diciembre de 1999",
+      trajo:["Expresiones regulares, <code>try</code>/<code>catch</code>/<code>throw</code>, <code>switch</code> y <code>do…while</code>.","Los operadores <code>in</code> e <code>instanceof</code> y más métodos de texto y de números."],
+      ej:function(){
+        function esCodigo(texto){
+          try{
+            return /^P0[1-8]$/.test(texto);
+          }catch(error){
+            return false;
+          }
+        }
+        return [esCodigo("P03"),esCodigo("P09")];
+      },
+      lectura:"La expresión regular acepta P03 y rechaza P09, porque la tienda solo tiene productos del P01 al P08."},
+    {corto:"ES5",anio:2009,fecha:"diciembre de 2009",
+      trajo:["El modo estricto (<code>\"use strict\"</code>), que convierte errores silenciosos en errores de verdad.","<code>forEach</code>, <code>map</code>, <code>filter</code>, <code>reduce</code>, <code>Object.keys</code>, <code>Array.isArray</code> y <code>JSON</code>.","Después de ES3 pasaron diez años: ES4 se abandonó por el camino."],
+      ej:function(){
+        "use strict";
+        return PRODUCTOS.filter(function(p){
+          return p.precio<1;
+        }).map(function(p){
+          return p.nombre;
+        });
+      },
+      lectura:"Dos productos cuestan menos de 1 USD: el pan (0,25) y el jabón (0,90). Es la forma de escribir de 2009, con <code>function</code> en todas partes."},
+    {corto:"ES2015",anio:2015,fecha:"junio de 2015",
+      trajo:["<code>let</code> y <code>const</code>, funciones flecha, clases, plantillas de texto y desestructuración.","Parámetros por defecto y resto (<code>...</code>), módulos, promesas, <code>Map</code> y <code>Set</code>.","La mayor actualización de la historia del lenguaje."],
+      ej:function(){
+        const etiqueta=({nombre,precio})=>`${nombre}: ${precio.toFixed(2)} USD`;
+        const [primero,segundo]=PRODUCTOS;
+        return [etiqueta(primero),etiqueta(segundo)];
+      },
+      lectura:"Flecha, desestructuración, plantilla y <code>const</code>: cuatro novedades de ES2015 en tres líneas."},
+    {corto:"ES2016",anio:2016,fecha:"junio de 2016",
+      trajo:["El operador de potencia <code>**</code>.","<code>Array.prototype.includes</code>.","Desde aquí hay una edición cada año, pequeña y fácil de digerir."],
+      ej:function(){
+        const pagos=PEDIDOS.map((p)=>p.pago);
+        return {hayEfectivo:pagos.includes("efectivo"),centavosPorUsd:10**2};
+      },
+      lectura:"<code>includes</code> responde si algún pedido se pagó en efectivo: sí, el 101, el 104 y el 105."},
+    {corto:"ES2017",anio:2017,fecha:"junio de 2017",
+      trajo:["<code>async</code> y <code>await</code>, para escribir código que espera sin atascarse (capítulo 7).","<code>Object.entries</code>, <code>Object.values</code>, <code>padStart</code> y <code>padEnd</code>."],
+      ej:async function(){
+        const pedidos=await Promise.resolve(PEDIDOS);
+        return Object.entries(pedidos[0]).map(([clave,valor])=>clave.padEnd(8)+typeof valor);
+      },
+      lectura:"<code>await</code> espera una promesa y sigue; <code>Object.entries</code> recorre las propiedades del pedido 101 con su tipo."},
+    {corto:"ES2018",anio:2018,fecha:"junio de 2018",
+      trajo:["Propagación y resto en objetos: <code>{ ...pedido }</code>.","<code>Promise.prototype.finally</code> e iteración asíncrona.","Grupos con nombre en las expresiones regulares."],
+      ej:function(){
+        const original=PEDIDOS[3];
+        const copia={...original,estado:"entregado"};
+        return [original.estado,copia.estado];
+      },
+      lectura:"La copia cambia de estado y el pedido 104 original sigue cancelado: <code>...</code> copia las propiedades a un objeto nuevo."},
+    {corto:"ES2019",anio:2019,fecha:"junio de 2019",
+      trajo:["<code>Array.prototype.flat</code> y <code>flatMap</code>.","<code>Object.fromEntries</code>.","<code>catch</code> sin parámetro y <code>trimStart</code>/<code>trimEnd</code>.","<code>flat</code> se llamó <code>flatten</code> hasta que una biblioteca vieja lo impidió (SmooshGate, 2018)."],
+      ej:function(){
+        return PEDIDOS.flatMap((p)=>p.lineas.map((l)=>l.codigo)).length;
+      },
+      lectura:"Los seis pedidos tienen 15 líneas en total: <code>flatMap</code> junta las listas de líneas en una sola."},
+    {corto:"ES2020",anio:2020,fecha:"junio de 2020",
+      trajo:["Encadenamiento opcional <code>?.</code> y fusión de nulos <code>??</code>.","<code>BigInt</code>, <code>Promise.allSettled</code> y <code>globalThis</code>.","<code>import()</code> dinámico."],
+      ej:function(){
+        const pedido=PEDIDOS.find((p)=>p.id===999);
+        return pedido?.estado??"no existe";
+      },
+      lectura:"No hay pedido 999: <code>?.</code> evita el error de leer <code>estado</code> de <code>undefined</code> y <code>??</code> pone el valor por defecto."},
+    {corto:"ES2021",anio:2021,fecha:"junio de 2021",
+      trajo:["<code>String.prototype.replaceAll</code> y <code>Promise.any</code>.","Asignación lógica: <code>||=</code>, <code>&amp;&amp;=</code> y <code>??=</code>.","Separadores numéricos: <code>1_000_000</code>."],
+      ej:function(){
+        const opciones={};
+        opciones.demora??=800;
+        return [("10:40").replaceAll(":","h"),opciones.demora,1_000_000];
+      },
+      lectura:"<code>??=</code> asigna solo si el valor falta (el <code>demora</code> de 800 ms del servidor simulado); <code>replaceAll</code> cambia todos los dos puntos."},
+    {corto:"ES2022",anio:2022,fecha:"junio de 2022",
+      trajo:["Campos y métodos privados con <code>#</code> y bloques <code>static</code>.","<code>await</code> en el nivel superior de un módulo.","<code>.at()</code>, <code>Object.hasOwn</code> y la causa de un error (<code>cause</code>)."],
+      ej:function(){
+        class Caja{
+          #centavos=0;
+          cobrar(c){this.#centavos+=c;return this;}
+          get total(){return this.#centavos/100;}
+        }
+        const caja=new Caja().cobrar(526).cobrar(1254);
+        return {ultimoPedido:PEDIDOS.at(-1).id,total:caja.total};
+      },
+      lectura:"<code>#centavos</code> no se puede leer desde afuera; <code>.at(-1)</code> da el último pedido sin hacer cuentas con <code>length</code>. Los 526 y 1254 centavos son los pedidos 101 y 102."},
+    {corto:"ES2023",anio:2023,fecha:"junio de 2023",
+      trajo:["<code>findLast</code> y <code>findLastIndex</code>.","<code>toSorted</code>, <code>toReversed</code>, <code>toSpliced</code> y <code>with</code>: copian en lugar de modificar.","La línea <code>#!</code> inicial de los programas."],
+      ej:function(){
+        const ultimo=PEDIDOS.findLast((p)=>p.estado==="entregado");
+        const descendente=PEDIDOS.toSorted((a,b)=>b.id-a.id).map((p)=>p.id);
+        return {ultimoEntregado:ultimo.id,descendente,primeroSigueSiendo:PEDIDOS[0].id};
+      },
+      lectura:"El último pedido entregado es el 105. <code>toSorted</code> ordena una copia: el arreglo original sigue empezando por el 101."},
+    {corto:"ES2024",anio:2024,fecha:"junio de 2024",
+      trajo:["<code>Object.groupBy</code> y <code>Map.groupBy</code>.","<code>Promise.withResolvers</code>.","<code>ArrayBuffer</code> redimensionable y el indicador <code>v</code> de las expresiones regulares."],
+      ej:function(){
+        const grupos=Object.groupBy(PEDIDOS,(p)=>p.estado);
+        return Object.fromEntries(Object.entries(grupos).map(([estado,lista])=>[estado,lista.length]));
+      },
+      lectura:"Agrupar los seis pedidos por estado da 4 entregados, 1 cancelado y 1 pendiente, sin escribir un bucle."},
+    {corto:"ES2025",anio:2025,fecha:"junio de 2025",
+      trajo:["Métodos de <code>Set</code>: <code>union</code>, <code>intersection</code>, <code>difference</code>…","Ayudantes de iteradores (<code>map</code>, <code>filter</code>, <code>take</code>) y <code>Promise.try</code>.","<code>RegExp.escape</code> e importación de archivos JSON."],
+      ej:function(){
+        const todos=new Set(PEDIDOS.map((p)=>p.id));
+        const entregados=new Set(PEDIDOS.filter((p)=>p.estado==="entregado").map((p)=>p.id));
+        return [...todos.difference(entregados)];
+      },
+      lectura:"Los pedidos que no se entregaron son el 104 (cancelado) y el 106 (pendiente): <code>difference</code> resta un conjunto de otro."},
+    {corto:"ES2026",anio:2026,fecha:"junio de 2026",
+      trajo:["<code>Error.isError</code> y <code>Array.fromAsync</code>.","<code>Math.sumPrecise</code>, <code>Map.prototype.getOrInsert</code> y Base64 para <code>Uint8Array</code>.","Es la 17.ª edición, la vigente al escribir este curso. <code>Temporal</code> ya está en la etapa 4, pero se espera para ES2027."],
+      ej:function(){
+        const falla=new Error("503: servidor no disponible");
+        return [Error.isError(falla),Error.isError({message:"503"})];
+      },
+      lectura:"<code>Error.isError</code> distingue un error de verdad de un objeto que solo se le parece; es más fiable que <code>instanceof Error</code> entre ventanas distintas."}
+  ];
+/*FIN-EJEMPLOS*/
+
+  // Quita la sangría común de las líneas de una función para mostrarla.
+  function formatear(fn){
+    const lineas=fn.toString().split("\n");
+    const resto=lineas.slice(1).filter(l=>l.trim());
+    const sangria=Math.min(...resto.map(l=>l.match(/^ */)[0].length));
+    return [lineas[0],...lineas.slice(1).map(l=>l.slice(Math.min(sangria,l.match(/^ */)[0].length)))].join("\n");
+  }
+  function mostrar(v){
+    if(typeof v==="string")return JSON.stringify(v);
+    try{return JSON.stringify(v,null,1).replace(/\n\s*/g,function(){return " ";});}catch(e){return String(v);}
+  }
+
+  let actual=VERSIONES.length-6;
+  const NS="http://www.w3.org/2000/svg";
+  function eje(){
+    const svg=$("#j1l1-eje");
+    svg.textContent="";
+    const x0=24,x1=616,a0=1997,a1=2026;
+    const X=a=>x0+(a-a0)/(a1-a0)*(x1-x0);
+    const mk=(n,at)=>{const e=document.createElementNS(NS,n);for(const k in at)e.setAttribute(k,at[k]);return e;};
+    svg.appendChild(mk("line",{x1:x0,y1:30,x2:x1,y2:30}));
+    const prog=mk("line",{x1:x0,y1:30,x2:X(VERSIONES[actual].anio),y2:30,class:"j1l1-prog"});
+    svg.appendChild(prog);
+    VERSIONES.forEach((v,i)=>{
+      const g=mk("g",{class:i===actual?"j1l1-sel":(i<actual?"j1l1-pas":"")});
+      g.appendChild(mk("circle",{cx:X(v.anio),cy:30,r:i===actual?8:5}));
+      if(i===actual||["ES1","ES3","ES5","ES2015","ES2026"].includes(v.corto)){
+        const t=mk("text",{x:X(v.anio),y:i===actual?14:66,"text-anchor":"middle"});
+        t.textContent=v.corto;
+        g.appendChild(t);
+      }
+      svg.appendChild(g);
+    });
+  }
+  function botones(){
+    const cont=$("#j1l1-btns");
+    cont.textContent="";
+    VERSIONES.forEach((v,i)=>{
+      const b=document.createElement("button");b.type="button";b.textContent=v.corto;
+      b.setAttribute("aria-pressed",i===actual?"true":"false");
+      b.addEventListener("click",()=>{actual=i;pintar();});
+      cont.appendChild(b);
+    });
+  }
+  function leyenda(html){
+    const out=$("#j1l1-out");out.textContent="";
+    const s=document.createElement("span");s.innerHTML=html;out.appendChild(s);
+  }
+  function pintar(){
+    const v=VERSIONES[actual];
+    botones();eje();
+    $("#j1l1-tit").innerHTML=v.corto+"<small>"+v.fecha+"</small>";
+    $("#j1l1-trajo").innerHTML=v.trajo.map(t=>"<li>"+t+"</li>").join("");
+    $("#j1l1-cod").textContent=formatear(v.ej);
+    const res=$("#j1l1-res");res.textContent="Pulsa «Ejecutar» para ver el resultado.";res.className="j1l1-res";
+    $("#j1l1-prev").disabled=actual===0;$("#j1l1-next").disabled=actual===VERSIONES.length-1;
+    leyenda("<b>"+v.corto+" ("+v.fecha+").</b> "+(actual===0?"Es el punto de partida: lo que el estándar puso por escrito en 1997.":"Desde ES1 pasaron "+(v.anio-1997)+" años."));
+  }
+  async function ejecutar(){
+    const v=VERSIONES[actual],res=$("#j1l1-res");
+    try{
+      const r=await v.ej();
+      res.textContent="→ "+mostrar(r);res.className="j1l1-res";
+      leyenda("<b>"+v.corto+".</b> "+v.lectura+" <b>Corrió en tu navegador.</b>");
+    }catch(e){
+      res.textContent="✖ "+e.name+": "+e.message;res.className="j1l1-res j1l1-mal";
+      leyenda("<b>"+v.corto+".</b> Tu navegador todavía no trae este rasgo: la edición es más nueva que él. Con un navegador actualizado, o con Node 24 o más nuevo, funciona.");
+    }
+  }
+  $("#j1l1-run").addEventListener("click",ejecutar);
+  $("#j1l1-prev").addEventListener("click",()=>{if(actual>0){actual--;pintar();}});
+  $("#j1l1-next").addEventListener("click",()=>{if(actual<VERSIONES.length-1){actual++;pintar();}});
+  pintar();
+})();
+</script>
+</body>
+</html>

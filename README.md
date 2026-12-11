@@ -4,7 +4,7 @@ El lenguaje JavaScript por dentro: su historia, tipos y coerción, closures y th
 
 **Ver en línea:** https://aaramirez.github.io/javascript/
 
-Este repositorio solo tiene el sitio generado. El curso está en preparación: la tabla de contenido ya está publicada para revisión.
+Este repositorio solo tiene el sitio generado. Curso completo: 10 capítulos con laboratorios interactivos, diagramas y prácticas, y el proyecto de ejemplo [tienda-js.zip](https://aaramirez.github.io/javascript/tienda-js.zip).
 
 | # | Capítulo |
 |---|---|

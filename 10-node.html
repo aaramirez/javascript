@@ -1,0 +1,616 @@
+<!doctype html>
+<html lang="es">
+<head>
+<!-- Google Tag Manager -->
+<script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
+new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
+j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
+'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
+})(window,document,'script','dataLayer','GTM-KX76XF8R');</script>
+<!-- End Google Tag Manager -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Node.js · JavaScript · JavaScript</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="El lenguaje JavaScript por dentro: su historia, tipos y coerción, closures y this, prototipos, el estilo funcional, el event loop, la asincronía, los módulos, npm y Node, con código que corre en la página.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400;1,8..60,600&display=swap">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<!-- Google Tag Manager (noscript) -->
+<noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-KX76XF8R"
+height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
+<!-- End Google Tag Manager (noscript) -->
+<div class="wrap" data-page="node">
+<header class="topbar"><a class="brand" href="index.html">Java<b>Script</b></a><span class="eyebrow">Curso visual e interactivo · Desarrollo de software</span><a class="al-sitio" href="https://aaramirez.github.io/">← Todos los cursos</a></header>
+<div class="layout">
+<nav class="toc" id="toc" aria-label="Ruta de aprendizaje"></nav>
+<main>
+<header class="page-head"><span class="num">CAPÍTULO 10 DE 10</span><h1>Node.js como entorno, Deno y Bun</h1><p class="lede">Cada noche, Amparo quiere saber cuánto vendió la tienda sin abrir el navegador: un programa que lea el archivo de pedidos y escriba el total. Eso es JavaScript fuera de la página, y este capítulo explica cómo se hace posible. Cuenta cómo nació Node.js al juntar el motor V8 con un bucle de eventos, qué le falta y qué le sobra frente al navegador, cómo instalarlo y ejecutar un script en cada sistema operativo, y qué traen sus módulos propios (fs, path, process). Termina con Deno y Bun, los entornos que vinieron después, y con el programa de línea de comandos que saca el total del día de la tienda.</p></header>
+<section><h2>Node.js (2009): V8 más un event loop fuera del navegador</h2><div class="prose"><p>Los pedidos de Tienda Amparo ya se leen, se transforman y se suman, pero todo eso corre dentro de una página. Amparo quiere un programa que, al cerrar la tienda, lea el archivo <code>datos/pedidos.json</code> (<b>JSON</b>, <i>JavaScript Object Notation</i>, notación de objetos de JavaScript: el formato de texto del <a href="https://aaramirez.github.io/javascript/04-objetos-y-prototipos.html" target="_blank" rel="noopener">capítulo 4</a>) y escriba el total del día, sin abrir ningún navegador. Para eso hace falta ejecutar JavaScript fuera de una página, y durante los primeros catorce años del lenguaje no existió una forma popular y sencilla de hacerlo (hubo intentos antes, como el motor Rhino o el grupo ServerJS que cuenta el <a href="https://aaramirez.github.io/javascript/08-modulos.html" target="_blank" rel="noopener">capítulo 8</a>).</p></div><div class="analogia"><b>Imagínalo así</b><p>El motor de un coche no es el coche. El mismo motor puede ir en una camioneta, en una lancha o en un generador: lo que cambia es lo que lo rodea (ruedas, hélice, un tablero). JavaScript funciona igual: el <b>motor</b> (<i>engine</i>) es la pieza que entiende el lenguaje y lo ejecuta, y el navegador es solo uno de los vehículos en que viaja. Node.js es otro: el mismo motor, pero con un tablero de archivos, procesos y red en lugar de ventanas y botones.</p></div><div class="prose"><p><b>Node.js</b> (<i>Node</i>, de «nodo») lo presentó Ryan Dahl en JSConf EU (la conferencia europea de JavaScript), en Berlín, en noviembre de 2009. Su idea fue tomar <b>V8</b>, el motor de JavaScript que Google había publicado como código abierto un año antes para Chrome, y ponerle al lado un <b>bucle de eventos</b> (<i>event loop</i>), el mecanismo del <a href="https://aaramirez.github.io/javascript/06-event-loop.html" target="_blank" rel="noopener">capítulo 6</a> que atiende varias esperas con un solo hilo. Las páginas ya vivían con ese modelo (esperar un clic, esperar una respuesta), y un servidor que atiende a mucha gente también pasa casi todo su tiempo esperando: un archivo, una base de datos, una conexión. Un lenguaje hecho para esperar sin bloquearse resultó una buena base.</p><p>Por dentro, Node son cuatro capas: tu programa, los módulos de Node (<code>node:fs</code>, <code>node:http</code>…, escritos en JavaScript), unos enlaces en C++ que los unen con el sistema, y debajo V8 y <b>libuv</b>, la biblioteca en C que da a Node su bucle de eventos y la entrada y salida asíncrona en Windows, macOS y Linux.</p></div><figure class="fig fig-capas" id="10-diagrama-2"><div class="lienzo"><svg viewBox="0 0 900 430" style="min-width:760px" role="img" aria-label="Las capas de Node, de arriba hacia abajo. Primera capa, tu programa, por ejemplo total-del-dia.mjs. Segunda, los módulos de Node escritos en JavaScript: node:fs, node:path, node:http y otros. Tercera, los enlaces en C++ que unen JavaScript con el sistema. Cuarta, dos piezas lado a lado: V8, que ejecuta el JavaScript, y libuv, que da el bucle de eventos y la entrada y salida asíncrona. Quinta, el sistema operativo con sus archivos, su red y sus procesos. Una flecha lateral sigue una lectura de archivo: baja desde readFile hasta el disco y el resultado vuelve como una promesa cumplida.">
+<defs>
+<marker id="f10d2-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="fl-muted"/></marker>
+</defs>
+<rect x="20" y="20" width="620" height="60" rx="10" class="c-apl"/>
+<text x="330" y="46" class="t t-b k-apl" text-anchor="middle">Tu programa</text>
+<text x="330" y="64" class="t t-s t-mono" text-anchor="middle">total-del-dia.mjs · import { readFile } from "node:fs/promises"</text>
+<rect x="20" y="92" width="620" height="60" rx="10" class="c-tra"/>
+<text x="330" y="118" class="t t-b k-tra" text-anchor="middle">Módulos de Node, escritos en JavaScript</text>
+<text x="330" y="136" class="t t-s t-mono" text-anchor="middle">node:fs · node:path · node:http · node:child_process · process</text>
+<rect x="20" y="164" width="620" height="60" rx="10" class="c-red"/>
+<text x="330" y="190" class="t t-b k-red" text-anchor="middle">Enlaces en C++ (bindings)</text>
+<text x="330" y="208" class="t t-s t-m" text-anchor="middle">el puente por el que JavaScript le pide cosas al sistema</text>
+<rect x="20" y="236" width="304" height="80" rx="10" class="c-enl"/>
+<text x="172" y="264" class="t t-b k-enl" text-anchor="middle">V8</text>
+<text x="172" y="284" class="t t-s" text-anchor="middle">el motor de Google (el de Chrome):</text>
+<text x="172" y="300" class="t t-s" text-anchor="middle">ejecuta tu JavaScript</text>
+<rect x="336" y="236" width="304" height="80" rx="10" class="c-enl"/>
+<text x="488" y="264" class="t t-b k-enl" text-anchor="middle">libuv</text>
+<text x="488" y="284" class="t t-s" text-anchor="middle">biblioteca en C: el bucle de eventos</text>
+<text x="488" y="300" class="t t-s" text-anchor="middle">y la entrada y salida asíncrona</text>
+<rect x="20" y="328" width="620" height="60" rx="10" class="c-fis"/>
+<text x="330" y="354" class="t t-b k-fis" text-anchor="middle">El sistema operativo</text>
+<text x="330" y="372" class="t t-s t-m" text-anchor="middle">archivos, red y procesos (Windows, macOS, Linux)</text>
+<path d="M670 50V360" class="ln s-warm" style="stroke-width:2" marker-end="url(#f10d2-a)"/>
+<text x="690" y="48" class="t t-s t-b k-warm">readFile(ruta)</text>
+<text x="690" y="130" class="t t-s">pasa por fs y por el enlace</text>
+<text x="690" y="200" class="t t-s">libuv la manda a un hilo aparte</text>
+<text x="690" y="218" class="t t-s">y el hilo principal sigue</text>
+<text x="690" y="350" class="t t-s">el disco lee el archivo</text>
+<text x="690" y="394" class="t t-s t-b k-enl">y el resultado vuelve como</text>
+<text x="690" y="410" class="t t-s t-b k-enl">promesa cumplida (cap. 6 y 7)</text>
+</svg></div><figcaption><b>Las capas de Node.</b> De arriba abajo: tu programa (<code>total-del-dia.mjs</code>); los módulos de Node escritos en JavaScript (<code>node:fs</code>, <code>node:path</code>, <code>node:http</code>, <code>process</code>); los enlaces en C++ que unen JavaScript con el sistema; dos piezas lado a lado, V8, que ejecuta el JavaScript, y libuv, que da el bucle de eventos y la entrada y salida asíncrona; y el sistema operativo. Una flecha lateral sigue un <code>readFile</code>: baja hasta el disco, libuv lo manda a un hilo aparte mientras el hilo principal sigue, y el resultado vuelve como una promesa cumplida.</figcaption></figure><div class="prose"><p>Hasta la versión 26, las versiones se numeran con una regla fija, que se consulta en el <a href="https://github.com/nodejs/Release" target="_blank" rel="noopener">calendario oficial de versiones</a>. Las de número par pasan a <b>LTS</b> (<i>long-term support</i>, soporte de largo plazo) y reciben correcciones durante unos tres años desde su estreno; las de número impar son de vida corta. Al 11 de diciembre de 2026, Node 26 (nombre en clave «Lithium») es LTS desde el 28 de octubre, Node 24 («Krypton») entró en mantenimiento el 20 de octubre y Node 22 («Jod») recibe correcciones hasta el 30 de abril de 2027. Desde Node 27 el calendario cambia, según el <a href="https://nodejs.org/en/blog/announcements/evolving-the-nodejs-release-schedule" target="_blank" rel="noopener">anuncio del proyecto</a>: sale una sola versión mayor al año, en abril, y todas pasan a LTS en octubre, sin la distinción entre pares e impares. El proyecto <code>tienda-js</code> pide Node 22 o más nuevo.</p></div></section>
+<section><h2>Lo que cambia: sin DOM, con archivos, procesos y red</h2><div class="prose"><p>Si ya conoces JavaScript del navegador, lo que se pierde en Node es lo que dependía de una página: no existen <code>window</code>, ni <code>document</code>, ni el <b>DOM</b> (<i>Document Object Model</i>, modelo de objetos del documento: la representación de la página), ni <code>alert()</code>. Lo que rodea al lenguaje en cada entorno son sus <b>API</b> (<i>Application Programming Interface</i>, interfaz de programación de aplicaciones): las funciones y objetos que el entorno le ofrece al programa. Y lo que se gana es lo que un navegador nunca te dejaría hacer: leer y escribir archivos, lanzar otros programas, abrir una conexión de red y leer los argumentos y las <b>variables de entorno</b> (<i>environment variables</i>: valores con nombre que el sistema le pasa al programa, como el idioma o una clave) con que se arrancó el programa. El <b>objeto global</b> (<i>global object</i>) que en el navegador es <code>window</code> se llama <code>globalThis</code> en los dos.</p></div><figure class="fig fig-comparacion" id="10-diagrama-1"><div class="lienzo"><svg viewBox="0 0 900 420" style="min-width:760px" role="img" aria-label="El mismo lenguaje con distintas API. Tres columnas. A la izquierda, el navegador, con motores como V8, SpiderMonkey y JavaScriptCore, y sus API propias: window, document y el DOM, localStorage, alert, location y navigator. En el centro, lo que comparten, el lenguaje ECMAScript con let, class, async y await, Promise y módulos, más console, setTimeout, fetch, URL y structuredClone. A la derecha, Node, con el motor V8 y sus API propias: process, node:fs, node:path, node:http, node:child_process y Buffer. Una nota dice que lo que cambia no es el lenguaje sino lo que lo rodea.">
+<rect x="20" y="30" width="260" height="290" rx="12" class="d-casa"/>
+<text x="150" y="58" class="t t-b k-casa" text-anchor="middle">El navegador</text>
+<text x="150" y="76" class="t t-s t-m" text-anchor="middle">motores: V8, SpiderMonkey, JavaScriptCore</text>
+<g class="t t-s t-mono" text-anchor="middle">
+<rect x="50" y="98" width="200" height="30" rx="6" class="caja"/><text x="150" y="118">window</text>
+<rect x="50" y="138" width="200" height="30" rx="6" class="caja"/><text x="150" y="158">document (el DOM)</text>
+<rect x="50" y="178" width="200" height="30" rx="6" class="caja"/><text x="150" y="198">localStorage</text>
+<rect x="50" y="218" width="200" height="30" rx="6" class="caja"/><text x="150" y="238">alert(), location</text>
+<rect x="50" y="258" width="200" height="30" rx="6" class="caja"/><text x="150" y="278">navigator</text>
+</g>
+<text x="150" y="308" class="t t-s t-m" text-anchor="middle">para páginas y personas</text>
+<rect x="320" y="30" width="260" height="290" rx="12" class="c-tra"/>
+<text x="450" y="58" class="t t-b k-tra" text-anchor="middle">Lo que comparten</text>
+<text x="450" y="76" class="t t-s t-m" text-anchor="middle">el lenguaje y varias API de la web</text>
+<g class="t t-s t-mono" text-anchor="middle">
+<rect x="350" y="98" width="200" height="30" rx="6" class="caja"/><text x="450" y="118">let · class · async/await</text>
+<rect x="350" y="138" width="200" height="30" rx="6" class="caja"/><text x="450" y="158">Promise · módulos ES</text>
+<rect x="350" y="178" width="200" height="30" rx="6" class="caja"/><text x="450" y="198">console · setTimeout</text>
+<rect x="350" y="218" width="200" height="30" rx="6" class="caja"/><text x="450" y="238">fetch · URL</text>
+<rect x="350" y="258" width="200" height="30" rx="6" class="caja"/><text x="450" y="278">structuredClone</text>
+</g>
+<text x="450" y="308" class="t t-s t-m" text-anchor="middle">ECMAScript y estándares web</text>
+<rect x="620" y="30" width="260" height="290" rx="12" class="d-sis"/>
+<text x="750" y="58" class="t t-b k-sis" text-anchor="middle">Node</text>
+<text x="750" y="76" class="t t-s t-m" text-anchor="middle">motor: V8</text>
+<g class="t t-s t-mono" text-anchor="middle">
+<rect x="650" y="98" width="200" height="30" rx="6" class="caja"/><text x="750" y="118">process</text>
+<rect x="650" y="138" width="200" height="30" rx="6" class="caja"/><text x="750" y="158">node:fs · node:path</text>
+<rect x="650" y="178" width="200" height="30" rx="6" class="caja"/><text x="750" y="198">node:http</text>
+<rect x="650" y="218" width="200" height="30" rx="6" class="caja"/><text x="750" y="238">node:child_process</text>
+<rect x="650" y="258" width="200" height="30" rx="6" class="caja"/><text x="750" y="278">Buffer</text>
+</g>
+<text x="750" y="308" class="t t-s t-m" text-anchor="middle">para programas y servidores</text>
+<text x="20" y="360" class="t t-s">Lo que cambia entre un entorno y otro no es el lenguaje, sino lo que lo rodea: en Node no hay window ni document,</text>
+<text x="20" y="378" class="t t-s">y en el navegador no hay archivos del disco ni procesos. Las dos columnas de los lados se parecen cada vez menos a las de hace diez años:</text>
+<text x="20" y="396" class="t t-s">fetch y structuredClone llegaron a Node, y la columna del centro creció.</text>
+</svg></div><figcaption><b>El mismo lenguaje con distintas API.</b> Tres columnas. A la izquierda, el navegador, con motores como V8, SpiderMonkey y JavaScriptCore y sus API propias (<code>window</code>, <code>document</code>, <code>localStorage</code>, <code>alert</code>, <code>navigator</code>). A la derecha, Node, con V8 y las suyas (<code>process</code>, <code>node:fs</code>, <code>node:path</code>, <code>node:http</code>, <code>node:child_process</code>, <code>Buffer</code>). En el centro, lo que comparten: el lenguaje (<code>let</code>, <code>class</code>, <code>async</code>/<code>await</code>, <code>Promise</code>, módulos) y varias API de la web (<code>console</code>, <code>setTimeout</code>, <code>fetch</code>, <code>URL</code>, <code>structuredClone</code>). Una nota recuerda que lo que cambia no es el lenguaje sino lo que lo rodea, y que la columna del centro creció con los años.</figcaption></figure><div class="prose"><p>La columna del centro de la figura es la que más cambió. Cuando Node nació, casi nada de la web existía allí. Hoy <code>fetch</code> viene incluido (activado por defecto desde Node 18 y sin etiqueta de experimental desde Node 21), igual que <code>structuredClone</code>, <code>URL</code> y <code>AbortController</code>, con los mismos nombres y casi el mismo comportamiento que en el navegador. Es la razón por la que el código del <a href="https://aaramirez.github.io/javascript/07-asincronia.html" target="_blank" rel="noopener">capítulo 7</a> corre igual en los dos entornos. Lo que de verdad es propio de cada uno lo ves ejecutando un archivo del proyecto, que pregunta qué existe aquí.</p><p>Una diferencia importante es de <b>seguridad</b>. Una página web corre en una jaula: no puede leer tus archivos ni lanzar programas, salvo lo que el navegador te deje autorizar. Un script de Node no tiene jaula: lo que ejecuta puede hacer lo mismo que tú desde esa terminal (borrar una carpeta, leer tus claves, mandar datos a otro servidor). Eso es lo que lo hace útil, y lo que hace que un paquete malicioso del capítulo anterior sea tan peligroso. Más abajo verás cómo Node, y sobre todo Deno, agregan permisos.</p></div></section>
+<section><h2>Instalar Node y ejecutar un script, con los comandos de cada sistema operativo</h2><div class="prose"><p>El camino más simple es el instalador de la página <a href="https://nodejs.org/en/download" target="_blank" rel="noopener">nodejs.org</a>, que da la versión LTS para Windows y macOS. Con un gestor de paquetes también se puede: en Windows, el que trae el propio sistema (<code>winget</code>, el gestor de paquetes de Windows); en macOS, Homebrew (un gestor de paquetes para macOS); en Linux, el de tu distribución (aunque suele traer versiones antiguas: la página de descargas explica otras rutas). Node trae <code>npm</code> incluido.</p></div><div class="practica"><div class="practica-title"><span class="tag">En la terminal</span><h3>Instala Node, ejecuta un script y mira lo que existe aquí</h3></div><p>Vas a comprobar que Node funciona, a correr <code>entorno.mjs</code> (un archivo de <code>tienda-js</code> que pregunta qué hay en el entorno) y a pasarle argumentos. Si ya tienes Node 22 o más nuevo (<code>node --version</code>), salta el primer bloque.</p><div class="cmds"><div class="cmd-tabs" role="tablist" aria-label="Sistema operativo"><button type="button" role="tab" data-so="win">Windows</button><button type="button" role="tab" data-so="mac">macOS</button><button type="button" role="tab" data-so="linux">Linux</button></div><div class="cmd-panel" role="tabpanel" data-so="win"><p class="cmd-nota">Windows (PowerShell)</p><div class="cmd-l"><code>winget install OpenJS.NodeJS.LTS</code><button type="button" class="copiar">Copiar</button></div></div><div class="cmd-panel" role="tabpanel" data-so="mac"><div class="cmd-l"><code>brew install node</code><button type="button" class="copiar">Copiar</button></div></div><div class="cmd-panel" role="tabpanel" data-so="linux"><p class="cmd-nota">Linux (con nvm, uno de los métodos que propone nodejs.org; el primer comando descarga y ejecuta un script)</p><div class="cmd-l"><code>curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.41.0/install.sh | bash</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>nvm install 26</code><button type="button" class="copiar">Copiar</button></div></div></div><p>Cierra y abre la terminal para que encuentre el programa nuevo. Después, desde la raíz del proyecto <code>tienda-js</code> (se descarga de <a href="https://aaramirez.github.io/javascript/tienda-js.zip" target="_blank" rel="noopener">tienda-js.zip</a>):</p><div class="cmds"><div class="cmd-panel" data-so="win mac linux"><div class="cmd-l"><code>node --version</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>npm --version</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>node cap10-node/entorno.mjs uno dos</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>npm test</code><button type="button" class="copiar">Copiar</button></div></div></div><ol class="steps"><li><span>Lee la versión que imprime <code>node --version</code>: tiene que ser 22 o mayor.</span></li><li><span>En la salida de <code>entorno.mjs</code>, mira la línea «Argumentos»: son <code>uno</code> y <code>dos</code>, lo que escribiste después del nombre del archivo.</span></li><li><span>Compara <code>typeof window</code> y <code>typeof document</code> con <code>typeof fetch</code> y <code>typeof process</code>.</span></li><li><span>Corre <code>npm test</code>: son las pruebas del proyecto, y deben pasar todas.</span></li></ol><p><b>Qué observar:</b> <code>window</code> y <code>document</code> son <code>undefined</code>: en Node no hay página. <code>fetch</code> y <code>setTimeout</code> son <code>function</code>: la parte compartida con el navegador. <code>process</code> existe solo aquí, y <code>require</code> es <code>undefined</code> porque el archivo es un módulo ES (ver el <a href="https://aaramirez.github.io/javascript/08-modulos.html" target="_blank" rel="noopener">capítulo 8</a>). Los argumentos aparecen porque Node se los pasa al programa en <code>process.argv</code>. El resto de las líneas (la versión, el sistema) dependen de tu máquina.</p></div><div class="prose"><p>Con Node instalado, hay tres formas de ejecutar JavaScript. <b>El REPL</b> (<i>read-eval-print loop</i>, lectura-evaluación-impresión): escribes <code>node</code> sin nada más y queda un prompt donde cada línea se evalúa y se muestra; se sale con <code>.exit</code>. <b>Un archivo</b>: <code>node archivo.mjs</code>, la que usarás casi siempre. Y <b>un script de <code>package.json</code></b>: <code>npm run nombre</code>, como el <code>npm test</code> de la práctica. Desde las versiones recientes, Node también ejecuta archivos de TypeScript quitándoles los tipos al leerlos: lo activó por defecto Node 22.18 y quedó estable en la 24.12; sirve para los tipos «borrables» y no para construcciones como los <code>enum</code>. Por qué JavaScript necesitó tipos está en <a href="https://aaramirez.github.io/typescript/01-el-problema.html" target="_blank" rel="noopener">TypeScript, «El problema»</a>.</p></div><figure class="fig fig-flujo" id="10-diagrama-3"><div class="lienzo"><svg viewBox="0 0 900 470" style="min-width:760px" role="img" aria-label="La vida de un programa de Node al ejecutar node cap10-node/total-del-dia.mjs datos/pedidos.json, en ocho pasos de arriba hacia abajo. Uno, la terminal recibe el comando. Dos, Node arranca y carga el motor V8. Tres, resuelve las importaciones: node:fs y node:path vienen con Node y tienda.mjs es un archivo. Cuatro, ejecuta el código del módulo y llega a await readFile. Cinco, libuv lee el archivo en otro hilo mientras el hilo principal espera la promesa. Seis, se convierte el JSON y se hacen las cuentas. Siete, console.log escribe en la salida estándar (stdout) y los errores van a la salida de error (stderr). Ocho, sin trabajo pendiente el proceso termina con el código de salida, 0 si todo salió bien y 1 si falló.">
+<defs>
+<marker id="f10d3-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="fl-muted"/></marker>
+</defs>
+<g class="t t-s">
+<rect x="20" y="14" width="360" height="42" rx="8" class="d-casa"/>
+<text x="34" y="40" class="t t-b k-casa">1 · La terminal recibe el comando</text>
+<rect x="20" y="66" width="360" height="42" rx="8" class="d-sis"/>
+<text x="34" y="92" class="t t-b k-sis">2 · Node arranca y carga V8</text>
+<rect x="20" y="118" width="360" height="42" rx="8" class="c-red"/>
+<text x="34" y="144" class="t t-b k-red">3 · Resuelve las importaciones</text>
+<rect x="20" y="170" width="360" height="42" rx="8" class="c-tra"/>
+<text x="34" y="196" class="t t-b k-tra">4 · Ejecuta el módulo hasta el await</text>
+<rect x="20" y="222" width="360" height="42" rx="8" class="c-fis"/>
+<text x="34" y="248" class="t t-b k-fis">5 · libuv lee el archivo en otro hilo</text>
+<rect x="20" y="274" width="360" height="42" rx="8" class="c-tra"/>
+<text x="34" y="300" class="t t-b k-tra">6 · JSON.parse y las cuentas de la caja</text>
+<rect x="20" y="326" width="360" height="42" rx="8" class="c-enl"/>
+<text x="34" y="352" class="t t-b k-enl">7 · console.log escribe la salida</text>
+<rect x="20" y="378" width="360" height="42" rx="8" class="d-casa"/>
+<text x="34" y="404" class="t t-b k-casa">8 · El proceso termina con un código</text>
+</g>
+<path d="M200 56V66M200 108V118M200 160V170M200 212V222M200 264V274M200 316V326M200 368V378" class="ln" marker-end="url(#f10d3-a)"/>
+<g class="t t-s">
+<text x="410" y="32" class="t-mono t-s">node cap10-node/total-del-dia.mjs datos/pedidos.json</text>
+<text x="410" y="50" class="t-m t-s">el sistema crea un proceso nuevo y le pasa los argumentos</text>
+<text x="410" y="84" class="t-m t-s">process.version: la versión de Node y su V8 (v24.16.0)</text>
+<text x="410" y="132" class="t-mono t-s">node:fs/promises, node:path, node:process: ya vienen en Node</text>
+<text x="410" y="150" class="t-mono t-s">../tienda.mjs: un archivo del proyecto, que también se ejecuta</text>
+<text x="410" y="188" class="t-mono t-s">const pedidos = JSON.parse(await readFile(ruta, "utf8"))</text>
+<text x="410" y="206" class="t-m t-s">el módulo se pausa: el hilo principal queda libre (cap. 6)</text>
+<text x="410" y="240" class="t-m t-s">el resultado vuelve como promesa cumplida (microtarea)</text>
+<text x="410" y="258" class="t-m t-s">o rechazada: error.code === "ENOENT" si el archivo no existe</text>
+<text x="410" y="292" class="t-m t-s">ventasDelDia(pedidos): 60.89 USD con los datos de la tienda</text>
+<text x="410" y="344" class="t-m t-s">stdout (salida normal) y stderr (errores, con console.error)</text>
+<text x="410" y="396" class="t-mono t-s">código de salida: process.exitCode = 1 si algo falló; si no, 0</text>
+<text x="410" y="414" class="t-m t-s">el sistema (o el script que lo llamó) lee ese número (exit code)</text>
+</g>
+<text x="20" y="452" class="t t-s t-m">Entre el paso 4 y el 6 el programa «espera» sin bloquear: el mismo patrón del capítulo 6, con archivos en lugar de temporizadores.</text>
+</svg></div><figcaption><b>La vida de un programa de Node, en ocho pasos.</b> Al ejecutar <code>node cap10-node/total-del-dia.mjs datos/pedidos.json</code>: la terminal recibe el comando; Node arranca y carga V8; resuelve las importaciones (<code>node:fs</code> y <code>node:path</code> vienen con Node, <code>tienda.mjs</code> es un archivo del proyecto); ejecuta el módulo hasta el <code>await readFile</code>; libuv lee el archivo en otro hilo mientras el hilo principal queda libre; la promesa se cumple, se convierte el JSON y se hacen las cuentas; <code>console.log</code> escribe en la salida estándar (<i>stdout</i>, el canal normal de texto del programa) y los errores van a la salida de errores (<i>stderr</i>, un canal aparte para los avisos); y el proceso termina con un código de salida (<i>exit code</i>, un número que le dice al sistema cómo terminó), 0 si todo salió bien y 1 si algo falló.</figcaption></figure></section>
+<section><h2>Módulos propios de Node: <code>fs</code>, <code>path</code> y <code>process</code></h2><div class="prose"><p>Node trae decenas de módulos propios, que se importan con el prefijo <code>node:</code> para distinguirlos de los paquetes de npm. Tres alcanzan para el programa de la tienda.</p><p><b><code>node:fs</code></b> (<i>file system</i>, sistema de archivos) lee y escribe archivos. Tiene tres estilos, los mismos del <a href="https://aaramirez.github.io/javascript/07-asincronia.html" target="_blank" rel="noopener">capítulo 7</a>: con callback (<code>fs.readFile(ruta, cb)</code>), síncrono (<code>fs.readFileSync</code>, que bloquea el hilo) y con promesas, en <code>node:fs/promises</code>, que es el que se usa con <code>await</code>. <b><code>node:path</code></b> arma y descompone rutas (<code>join</code>, <code>resolve</code>, <code>basename</code>, <code>extname</code>) con el separador correcto de cada sistema: <code>\</code> en Windows y <code>/</code> en los demás; por eso se escribe <code>path.join("datos", "pedidos.json")</code> en lugar de pegar textos con la barra. Y <b><code>process</code></b>, un global, describe el programa que está corriendo: <code>process.argv</code> (la lista de argumentos), <code>process.env</code> (las variables de entorno), <code>process.cwd()</code> (la carpeta desde donde se lanzó), <code>process.platform</code>, <code>process.exitCode</code> y <code>process.stdout</code>.</p><p><code>process.argv</code> merece un ejemplo. Si corres <code>node cap10-node/entorno.mjs uno dos</code>, su valor es una lista de cuatro textos: la ruta del programa <code>node</code>, la ruta del archivo y luego <code>"uno"</code> y <code>"dos"</code>; por eso el código suele hacer <code>process.argv.slice(2)</code> para quedarse con lo que escribió quien lo ejecuta.</p><p>Ya se puede escribir el programa de Amparo. Esto es lo esencial de <code>cap10-node/total-del-dia.mjs</code>, que primero trae los datos de la tienda (el capítulo 8 explicó cómo):</p><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">import { readFile } from "node:fs/promises";</span>
+<span class="ln">import { resolve } from "node:path";</span>
+<span class="ln">import process from "node:process";</span>
+<span class="ln">import { formatear, ventasDelDia } from "../tienda.mjs";</span>
+<span class="ln"></span>
+<span class="ln">const args = process.argv.slice(2);</span>
+<span class="ln">const nombre = args.find((a) =&gt; !a.startsWith("--")) ?? "datos/pedidos.json";</span>
+<span class="ln">const ruta = resolve(process.cwd(), nombre);</span>
+<span class="ln"></span>
+<span class="ln">let pedidos;</span>
+<span class="ln">try {</span>
+<span class="ln">  pedidos = JSON.parse(await readFile(ruta, "utf8"));</span>
+<span class="ln">} catch (error) {</span>
+<span class="ln">  if (error.code === "ENOENT") {</span>
+<span class="ln">    console.error(`No encontré el archivo: ${nombre}`);</span>
+<span class="ln">  } else if (error instanceof SyntaxError) {</span>
+<span class="ln">    console.error(`El archivo no es JSON válido: ${nombre}`);</span>
+<span class="ln">  } else {</span>
+<span class="ln">    throw error;</span>
+<span class="ln">  }</span>
+<span class="ln">  process.exitCode = 1;</span>
+<span class="ln">}</span>
+<span class="ln">if (pedidos) console.log(`Ventas del día: ${formatear(ventasDelDia(pedidos))}`);</span></code></pre><button type="button" class="ver-todo" aria-expanded="false">Ver las 23 líneas</button><button type="button" class="copiar copiar-todo">Copiar</button></div><p>(El archivo del proyecto agrega la lectura de la bandera (<i>flag</i>, una opción que se escribe con guiones en la línea de comandos) <code>--por-estado</code>, una revisión de que el JSON sea de verdad una lista de pedidos y, sin argumento, la lectura de <code>datos/pedidos.json</code> junto al programa.) Tres detalles. El <code>await</code> suelto, en el nivel superior, funciona porque el archivo es un módulo ES. Los errores <b>esperados</b> (un archivo que falta, un JSON mal escrito) se atrapan y se convierten en un mensaje claro en la salida de errores; los <b>inesperados</b> se vuelven a lanzar con <code>throw</code>, porque esconderlos sería peor. Y <code>process.exitCode = 1</code> es la forma de decirle al sistema que el programa falló: <b>cero</b> significa «todo bien» y cualquier otro número, «algo salió mal», convención que comparten todos los lenguajes y que usan los scripts y la integración continua para decidir si seguir. Si vienes de Python, es el mismo papel que <code>sys.argv</code> y <code>sys.exit(1)</code>.</p></div><div class="lab" id="10-lab-2"><div class="lab-title"><span class="tag">Laboratorio</span><h3>Un pequeño programa de línea de comandos que lee los pedidos de la tienda de un archivo y saca el total</h3></div><p class="hint">Elige qué archivo le das al programa y agrega la bandera <code>--por-estado</code>: la página ejecuta la lógica del programa del proyecto (con archivos simulados, no en Node), etapa por etapa, con la terminal simulada y el código de salida. Prueba el archivo roto, el que no existe y el de productos, que es JSON válido pero no es una lista de pedidos: cada uno falla en una etapa distinta y el programa dice cuál.</p><style>
+[id="10-lab-2"] .j102-rot{font:600 .74rem var(--f-display);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+[id="10-lab-2"] .j102-btns button{font-family:var(--f-mono);font-size:.78rem}
+[id="10-lab-2"] .j102-chk label{display:flex;gap:6px;align-items:center;font:500 .88rem var(--f-display)}
+[id="10-lab-2"] .j102-chk input{accent-color:var(--accent)}
+[id="10-lab-2"] .j102-svg{width:100%;max-width:640px;display:block;height:auto;font-family:var(--f-display)}
+[id="10-lab-2"] .j102-svg text{fill:var(--ink);font-size:11px}
+[id="10-lab-2"] .j102-svg .j102-m{fill:var(--muted)}
+[id="10-lab-2"] .j102-svg .j102-mono{font-family:var(--f-mono);font-size:10px;fill:var(--muted)}
+[id="10-lab-2"] .j102-svg .j102-b{font-weight:700}
+[id="10-lab-2"] .j102-term{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font:400 .82rem/1.55 var(--f-mono);min-height:7.5em;overflow-x:auto}
+[id="10-lab-2"] .j102-term div{white-space:pre-wrap;overflow-wrap:anywhere}
+[id="10-lab-2"] .j102-term .j102-cmd{color:var(--accent);font-weight:600}
+[id="10-lab-2"] .j102-term .j102-err{color:var(--warm)}
+[id="10-lab-2"] .j102-term .j102-cod{color:var(--muted);margin-top:4px}
+[id="10-lab-2"] code,[id="10-lab-2"] button,[id="10-lab-2"] .j102-term{font-variant-ligatures:none!important}
+</style>
+<p class="hint">El programa de esta página es el mismo <code>total-del-dia.mjs</code> del proyecto, con la lectura de archivos reemplazada por tres archivos de mentira guardados aquí (y un cuarto nombre, <code>no-existe.json</code>, que no existe); la conversión del JSON y las cuentas de la caja se ejecutan de verdad. No corre en Node, así que la salida es la del programa pero no la del sistema: el mensaje que Node daría por dentro (<code>ENOENT</code>, un <code>SyntaxError</code>) el programa lo cambia por uno propio.</p>
+<div style="display:grid;gap:6px">
+  <span class="j102-rot">1. Qué archivo le das (el argumento)</span>
+  <div class="btns j102-btns" id="j102-arch" role="group" aria-label="Argumento de archivo"></div>
+  <div class="j102-chk"><label><input type="checkbox" id="j102-estado"> agregar la bandera <code>--por-estado</code></label></div>
+</div>
+<div class="btns" id="j102-ctl" role="group" aria-label="Controles de la ejecución">
+  <button type="button" id="j102-paso" class="primary">Paso</button>
+  <button type="button" id="j102-ini">Iniciar</button>
+  <button type="button" id="j102-pausa">Pausa</button>
+  <button type="button" id="j102-rei">Reiniciar</button>
+</div>
+<svg class="j102-svg" id="j102-svg" viewBox="0 0 640 118" role="img" aria-label="Las seis etapas del programa, de izquierda a derecha: leer los argumentos, leer el archivo, convertir el JSON, revisar la forma de los datos, calcular las ventas y salir con un código. La etapa activa se resalta, las que salieron bien van en verde, la que falla en rosa y las siguientes se apagan."></svg>
+<div class="j102-term" id="j102-term" role="log" aria-label="Terminal simulada"></div>
+<div class="readout" id="j102-out" aria-live="polite"><span></span></div></div><div class="practica"><div class="practica-title"><span class="tag">En la terminal</span><h3>Corre el programa de la tienda y mira su código de salida</h3></div><p>Vas a correr <code>total-del-dia.mjs</code> con el archivo bueno, con la bandera de estados y con dos archivos que fallan, y a leer el código de salida de cada uno. Desde la raíz del proyecto <code>tienda-js</code>:</p><div class="cmds"><div class="cmd-tabs" role="tablist" aria-label="Sistema operativo"><button type="button" role="tab" data-so="win">Windows</button><button type="button" role="tab" data-so="mac linux">macOS y Linux</button></div><div class="cmd-panel" role="tabpanel" data-so="win"><p class="cmd-nota">Windows (PowerShell)</p><div class="cmd-l"><code>node cap10-node/total-del-dia.mjs</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>node cap10-node/total-del-dia.mjs datos/pedidos.json --por-estado</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>node cap10-node/total-del-dia.mjs cap10-node/pedidos-roto.json</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>echo $LASTEXITCODE</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>node cap10-node/total-del-dia.mjs no-existe.json</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>echo $LASTEXITCODE</code><button type="button" class="copiar">Copiar</button></div></div><div class="cmd-panel" role="tabpanel" data-so="mac linux"><div class="cmd-l"><code>node cap10-node/total-del-dia.mjs</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>node cap10-node/total-del-dia.mjs datos/pedidos.json --por-estado</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>node cap10-node/total-del-dia.mjs cap10-node/pedidos-roto.json</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>echo $?</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>node cap10-node/total-del-dia.mjs no-existe.json</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>echo $?</code><button type="button" class="copiar">Copiar</button></div></div></div><ol class="steps"><li><span>En el primer comando, busca la línea de ventas: debe dar 60.89 USD.</span></li><li><span>Con <code>--por-estado</code>, suma las tres líneas de abajo y compara con los seis pedidos.</span></li><li><span>Con el archivo roto y con el que no existe, mira el mensaje y el número que imprime el último <code>echo</code>.</span></li><li><span>Abre <code>cap10-node/pedidos-roto.json</code> y busca por qué no es JSON válido.</span></li></ol><p><b>Qué observar:</b> el programa imprime <code>Ventas del día: 60.89 USD</code> (el punto decimal es el del código; en el texto se escribe 60,89 USD): cuatro pedidos entregados, 5,26 + 12,54 + 23,04 + 20,05. Con <code>--por-estado</code>, el reparto es 4 entregados (60,89 USD), 1 cancelado (5,71 USD) y 1 pendiente (10,30 USD): los seis pedidos, de los cuales la caja solo cuenta los entregados. Los dos archivos que fallan no imprimen en la salida normal sino en la de errores, y el código es 1 en los dos; el archivo bueno termina con 0. En <code>pedidos-roto.json</code> el texto se corta a la mitad: faltan los corchetes y las llaves que lo cierran, y por eso <code>JSON.parse</code> lanza un <code>SyntaxError</code>.</p></div></section>
+<section><h2>Deno: seguro por defecto y con TypeScript</h2><div class="prose"><p>El propio Ryan Dahl presentó en 2018, en la misma conferencia, la charla <a href="https://www.youtube.com/watch?v=M3BM9TB-8yA" target="_blank" rel="noopener">«10 cosas de las que me arrepiento de Node.js»</a> (en inglés), y de esa lista nació <b>Deno</b>, cuya versión 1.0 salió el 13 de mayo de 2020. Está construido sobre V8 y escrito en Rust. Dos ideas lo distinguen, y las dos responden a quejas de la lista. La primera: <b>seguro por defecto</b> (<i>secure by default</i>). Un script de Deno corre en una especie de caja: no puede leer archivos, usar la red ni mirar variables de entorno hasta que se lo permitas con una bandera. La segunda: <b>TypeScript sin configurar</b>: <code>deno run archivo.ts</code> ejecuta TypeScript directamente.</p><p>Deno 2.0, de octubre de 2024, aceptó el mundo de Node: entiende <code>package.json</code> y <code>node_modules</code>, y deja importar paquetes de npm con el prefijo <code>npm:</code>, de modo que un proyecto hecho para Node se puede ejecutar allí con pocos cambios. El mismo programa de la tienda se corre así (los comandos de Deno y Bun vienen de su documentación; aquí no se ejecutan):</p><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">deno run --allow-read=datos/pedidos.json cap10-node/total-del-dia.mjs</span></code></pre><button type="button" class="copiar copiar-todo">Copiar</button></div><p>La bandera <code>--allow-read=datos/pedidos.json</code> le da permiso para leer ese archivo y ninguno más. Sin ella, Deno se detiene en la primera lectura con un mensaje que dice qué permiso falta, y en una terminal interactiva pregunta antes si quieres concederlo. Hay una bandera por tipo de permiso (<code>--allow-write</code>, <code>--allow-net</code>, <code>--allow-env</code>), y <code>-A</code> los concede todos: cómodo, y apaga justo lo que lo distingue.</p></div><figure class="fig fig-comparacion" id="10-diagrama-4"><div class="lienzo"><svg viewBox="0 0 900 380" style="min-width:760px" role="img" aria-label="Línea de tiempo de los tres entornos, de 2009 a 2026, con una fila para cada uno. Node: en noviembre de 2009 Ryan Dahl lo presenta en JSConf EU, en Berlín; en la parte baja, sus líneas de versiones estables recientes, Node 22, 24 y 26. Deno: en 2018 Ryan Dahl lo presenta en JSConf EU; el 13 de mayo de 2020 sale la versión 1.0; en octubre de 2024, la 2.0. Bun: el 8 de septiembre de 2023 sale la versión 1.0; en diciembre de 2025 Bun pasa a ser parte de Anthropic y sigue de código abierto.">
+<defs>
+<marker id="f10d4-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="fl-muted"/></marker>
+</defs>
+<path d="M60 336H880" class="ln" marker-end="url(#f10d4-a)"/>
+<g class="t t-s t-mono t-m" text-anchor="middle">
+<text x="70" y="358">2009</text><text x="251" y="358">2013</text><text x="433" y="358">2017</text><text x="614" y="358">2021</text><text x="796" y="358">2025</text>
+</g>
+<g class="ln"><path d="M70 330V342M251 330V342M433 330V342M614 330V342M796 330V342"/></g>
+<text x="20" y="38" class="t t-b k-sis">Node</text>
+<rect x="60" y="48" width="820" height="2" class="c-red"/>
+<circle cx="70" cy="49" r="6" class="d-sis"/>
+<text x="84" y="74" class="t t-s t-b">nov. 2009</text>
+<text x="84" y="90" class="t t-s">Ryan Dahl lo presenta</text>
+<text x="84" y="106" class="t t-s">en JSConf EU, Berlín</text>
+<text x="500" y="74" class="t t-s t-m">en 2026, las líneas de versión estable (LTS):</text>
+<text x="500" y="92" class="t t-s t-mono">Node 22 · Node 24 · Node 26</text>
+<text x="20" y="150" class="t t-b k-oper">Deno</text>
+<rect x="60" y="160" width="820" height="2" class="c-red"/>
+<circle cx="478" cy="161" r="6" class="d-oper"/>
+<circle cx="585" cy="161" r="6" class="d-oper"/>
+<circle cx="784" cy="161" r="6" class="d-oper"/>
+<text x="478" y="186" class="t t-s t-b" text-anchor="middle">2018</text>
+<text x="478" y="202" class="t t-s" text-anchor="middle">se anuncia (JSConf EU)</text>
+<text x="585" y="186" class="t t-s t-b" text-anchor="middle">13 may. 2020</text>
+<text x="585" y="202" class="t t-s" text-anchor="middle">Deno 1.0</text>
+<text x="784" y="186" class="t t-s t-b" text-anchor="middle">oct. 2024</text>
+<text x="784" y="202" class="t t-s" text-anchor="middle">Deno 2.0</text>
+<text x="20" y="250" class="t t-b k-casa">Bun</text>
+<rect x="60" y="260" width="820" height="2" class="c-red"/>
+<circle cx="735" cy="261" r="6" class="d-casa"/>
+<circle cx="836" cy="261" r="6" class="d-casa"/>
+<text x="725" y="286" class="t t-s t-b" text-anchor="end">8 sep. 2023</text>
+<text x="725" y="302" class="t t-s" text-anchor="end">Bun 1.0</text>
+<text x="880" y="286" class="t t-s t-b" text-anchor="end">dic. 2025</text>
+<text x="880" y="302" class="t t-s" text-anchor="end">Anthropic lo adquiere;</text>
+<text x="880" y="318" class="t t-s" text-anchor="end">sigue de código abierto</text>
+</svg></div><figcaption><b>Una línea de tiempo de los tres entornos.</b> Tres filas sobre un eje de 2009 a 2026. Node: Ryan Dahl lo presenta en JSConf EU, en Berlín, en noviembre de 2009, y en 2026 sus líneas de versión estable son la 22, la 24 y la 26. Deno: se anuncia en 2018, sale la versión 1.0 el 13 de mayo de 2020 y la 2.0 en octubre de 2024. Bun: la versión 1.0 sale el 8 de septiembre de 2023 y, en diciembre de 2025, Anthropic lo adquiere y sigue siendo de código abierto.</figcaption></figure><div class="prose"><p>Node respondió a esa presión. Su propio <b>modelo de permisos</b> (<i>permission model</i>) apareció en Node 20 y dejó de ser experimental en las versiones 22.13 y 23.5. Se activa con <code>--permission</code> y se abren puertas con <code>--allow-fs-read</code>, <code>--allow-fs-write</code> y otras. Desde Node 25 existe también <code>--allow-net</code>, que controla la red (en la documentación figura todavía como «en desarrollo activo»). En Node 22 y 24 la red no queda bajo el modelo, y en ninguna versión lo quedan las variables de entorno.</p></div><div class="practica"><div class="practica-title"><span class="tag">En la terminal</span><h3>Ponle una caja a un script de Node</h3></div><p>Vas a ejecutar el programa de la tienda con el modelo de permisos de Node y a ver qué pasa cuando le falta un permiso. No cambia nada del proyecto. Necesitas Node 22.13 o más nuevo. Desde la raíz de <code>tienda-js</code>:</p><div class="cmds"><div class="cmd-panel" data-so="win mac linux"><div class="cmd-l"><code>node --permission cap10-node/total-del-dia.mjs</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>node --permission --allow-fs-read=./cap10-node --allow-fs-read=./tienda.mjs cap10-node/total-del-dia.mjs</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>node --permission --allow-fs-read=./cap10-node --allow-fs-read=./tienda.mjs --allow-fs-read=./datos cap10-node/total-del-dia.mjs</code><button type="button" class="copiar">Copiar</button></div></div></div><ol class="steps"><li><span>En el primer comando, lee el error: Node ni siquiera puede abrir el programa.</span></li><li><span>En el segundo, el programa arranca (puede leer su propio código y <code>tienda.mjs</code>) y falla al abrir el archivo de datos. Mira <code>code</code> y <code>resource</code> al final del error.</span></li><li><span>En el tercero, el programa funciona.</span></li></ol><p><b>Qué observar:</b> con <code>--permission</code>, Node empieza sin permiso de leer nada, ni siquiera el archivo que ejecuta (primer comando). El segundo da <code>ERR_ACCESS_DENIED</code> con <code>permission: 'FileSystemRead'</code> y la ruta de <code>datos/pedidos.json</code> en <code>resource</code>: el programa estaba bien escrito y el permiso era lo que faltaba. El tercero imprime <code>Ventas del día: 60.89 USD</code> porque ya puede leer la carpeta <code>datos</code>. Es la misma idea de las banderas <code>--allow-read</code> de Deno, con otros nombres y sin la pregunta interactiva.</p></div></section>
+<section><h2>Bun: rápido y con todo incluido</h2><div class="prose"><p><b>Bun</b> lo creó Jarred Sumner, y su versión 1.0 salió el 8 de septiembre de 2023. En lugar de V8 usa <b>JavaScriptCore</b>, el motor de Safari. Su apuesta es el «todo incluido» (<i>all-in-one</i>): un solo programa que es entorno de ejecución, gestor de paquetes (<code>bun install</code>, con su archivo de bloqueo <code>bun.lock</code>, como en el capítulo anterior), ejecutor de pruebas y empaquetador (<i>bundler</i>, el programa que junta módulos en pocos archivos para la web, como en el capítulo 8), y que se presenta como rápido. Ejecuta TypeScript y JSX (<i>JavaScript XML</i>, la sintaxis que mezcla marcas con JavaScript) sin configuración. El programa de la tienda se corre así, según su documentación:</p><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">bun cap10-node/total-del-dia.mjs</span></code></pre><button type="button" class="copiar copiar-todo">Copiar</button></div><p>Y <code>bunx</code> es su equivalente de <code>npx</code>. Bun busca ser compatible con las API de Node (<code>node:fs</code>, <code>node:path</code>, <code>process</code>), de modo que <code>total-del-dia.mjs</code> no cambia ni una línea. A diferencia de Deno, Bun no tiene un modelo de permisos propio: el programa corre con los permisos de tu usuario, como en Node sin <code>--permission</code>. En diciembre de 2025, Anthropic <a href="https://bun.sh/blog/bun-joins-anthropic" target="_blank" rel="noopener">adquirió Bun</a>; según el anuncio de Bun, sigue siendo de código abierto y con licencia MIT.</p><p>El rendimiento de los tres depende del programa y de la máquina, y las cifras que circulan por la red cambian con cada versión; por eso el laboratorio de abajo no muestra tiempos. Si quieres comparar, instala los otros dos y mídelo tú con tu propio script (en PowerShell, <code>Measure-Command { … }</code>; en macOS y Linux, <code>time …</code>).</p></div><div class="lab" id="10-lab-1"><div class="lab-title"><span class="tag">Laboratorio</span><h3>El mismo script en Node, Deno y Bun: mira qué pide cada uno y qué permisos exige</h3></div><p class="hint">Elige qué hace el script además de leer los pedidos (guardar un archivo, leer una variable de entorno, pedir algo por la red) y cómo lo ejecutas: sin banderas, con solo los permisos necesarios o con todo permitido. El laboratorio muestra, para cada entorno, la línea de comandos exacta y qué puertas quedan libres, permitidas o bloqueadas. Prueba «sin banderas» con las tres acciones activadas y compara cómo se detiene Deno frente a cómo siguen Node y Bun.</p><style>
+[id="10-lab-1"] .j101-rot{font:600 .74rem var(--f-display);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+[id="10-lab-1"] .j101-btns button{font-size:.85rem}
+[id="10-lab-1"] .j101-chk{display:flex;flex-wrap:wrap;gap:8px 18px}
+[id="10-lab-1"] .j101-chk label{display:flex;gap:6px;align-items:center;font:500 .88rem var(--f-display)}
+[id="10-lab-1"] .j101-chk input{accent-color:var(--accent)}
+[id="10-lab-1"] .j101-chk code{font-size:.8rem}
+[id="10-lab-1"] .j101-svg{width:100%;max-width:640px;display:block;height:auto;font-family:var(--f-display)}
+[id="10-lab-1"] .j101-svg text{fill:var(--ink);font-size:11px}
+[id="10-lab-1"] .j101-svg .j101-m{fill:var(--muted)}
+[id="10-lab-1"] .j101-svg .j101-t{font-weight:700;font-size:13px}
+[id="10-lab-1"] .j101-svg .j101-mono{font-family:var(--f-mono)}
+[id="10-lab-1"] .j101-cmds{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:10px}
+[id="10-lab-1"] .j101-cmd{border:1px solid var(--line);border-radius:10px;background:var(--card);padding:8px 10px;display:grid;gap:4px;min-width:0;align-content:start}
+[id="10-lab-1"] .j101-cmd b{font:700 .8rem var(--f-display);color:var(--accent)}
+[id="10-lab-1"] .j101-cmd pre{margin:0;font:400 .76rem/1.5 var(--f-mono);white-space:pre-wrap;overflow-wrap:anywhere;background:var(--paper);border-radius:6px;padding:6px 8px}
+[id="10-lab-1"] .j101-cmd p{margin:0;font:400 .8rem/1.4 var(--f-display);color:var(--muted)}
+[id="10-lab-1"] .j101-cmd p.j101-mal{color:var(--warm);font-weight:600}
+[id="10-lab-1"] .j101-cmd p.j101-bien{color:var(--good);font-weight:600}
+[id="10-lab-1"] code,[id="10-lab-1"] button,[id="10-lab-1"] pre{font-variant-ligatures:none!important}
+</style>
+<p class="hint">Las banderas y los mensajes de Deno, la columna de Bun y lo que hace Node con la red (<code>--allow-net</code>, de la documentación de Node 26) vienen de la documentación de cada entorno; aquí no se ejecutan, y el laboratorio no muestra tiempos (dependen de tu máquina). Los permisos de archivos de Node sí puedes probarlos tú con la práctica del capítulo. El script base es <code>cap10-node/total-del-dia.mjs</code>, que solo lee los pedidos: imagina un script como este que además hace lo que marques abajo.</p>
+<div style="display:grid;gap:6px">
+  <span class="j101-rot">1. Qué hace el script, además de leer <code>datos/pedidos.json</code></span>
+  <div class="j101-chk" id="j101-acc" role="group" aria-label="Acciones del script"></div>
+  <span class="j101-rot">2. Cómo lo ejecutas</span>
+  <div class="btns j101-btns" id="j101-modo" role="group" aria-label="Modo de ejecución"></div>
+</div>
+<svg class="j101-svg" id="j101-svg" viewBox="0 0 640 238" role="img" aria-label="Tres columnas, Node, Deno y Bun, y cuatro filas de puertas: leer archivos, escribir archivos, leer variables de entorno y usar la red. Cada puerta aparece libre, permitida por una bandera, bloqueada o con pregunta, según las acciones y el modo que elijas."></svg>
+<div class="j101-cmds" id="j101-cmds"></div>
+<div class="readout" id="j101-out" aria-live="polite"><span></span></div></div><figure class="fig fig-comparacion" id="10-diagrama-6"><div class="lienzo"><svg viewBox="0 0 900 400" style="min-width:760px" role="img" aria-label="Qué puede hacer un programa en cada entorno, en una matriz de cinco filas y cuatro columnas: leer archivos, escribir archivos, usar la red y leer variables de entorno. Una página web en el navegador: no lee archivos salvo los que el usuario elige, no escribe, usa la red con límites y no tiene variables de entorno. Un script de Node por defecto: todo libre, con los permisos de tu usuario. Node con la bandera --permission: archivos y procesos con una bandera para cada uno; la red solo desde Node 25 (en la 22 y la 24 no se controla) y las variables de entorno siguen libres. Deno por defecto: todo bloqueado hasta permitirlo con --allow-read, --allow-write, --allow-net y --allow-env. Bun: todo libre, sin modelo de permisos.">
+<g class="t t-xs t-b t-m" text-anchor="middle">
+<text x="300" y="30">LEER ARCHIVOS</text><text x="460" y="30">ESCRIBIR ARCHIVOS</text><text x="620" y="30">LA RED</text><text x="780" y="30">VARIABLES DE ENTORNO</text>
+</g>
+<g class="t t-s">
+<text x="20" y="75" class="t-b">Página en el navegador</text>
+<rect x="222" y="48" width="156" height="42" rx="8" class="c-fis"/><text x="300" y="66" text-anchor="middle">solo lo que tú eliges</text><text x="300" y="80" text-anchor="middle">en un selector</text>
+<rect x="382" y="48" width="156" height="42" rx="8" class="c-apl"/><text x="460" y="73" text-anchor="middle">no</text>
+<rect x="542" y="48" width="156" height="42" rx="8" class="c-fis"/><text x="620" y="66" text-anchor="middle">con límites</text><text x="620" y="80" text-anchor="middle">(CORS)</text>
+<rect x="702" y="48" width="156" height="42" rx="8" class="caja"/><text x="780" y="73" text-anchor="middle" class="t-m">no existe</text>
+<text x="20" y="139" class="t-b">Node (por defecto)</text>
+<rect x="222" y="112" width="156" height="42" rx="8" class="c-enl"/><text x="300" y="137" text-anchor="middle">libre</text>
+<rect x="382" y="112" width="156" height="42" rx="8" class="c-enl"/><text x="460" y="137" text-anchor="middle">libre</text>
+<rect x="542" y="112" width="156" height="42" rx="8" class="c-enl"/><text x="620" y="137" text-anchor="middle">libre</text>
+<rect x="702" y="112" width="156" height="42" rx="8" class="c-enl"/><text x="780" y="137" text-anchor="middle">libre</text>
+<text x="20" y="203" class="t-b">Node con --permission</text>
+<rect x="222" y="176" width="156" height="42" rx="8" class="c-red"/><text x="300" y="194" text-anchor="middle" class="t-mono">--allow-fs-read</text><text x="300" y="208" text-anchor="middle">por carpeta o archivo</text>
+<rect x="382" y="176" width="156" height="42" rx="8" class="c-red"/><text x="460" y="194" text-anchor="middle" class="t-mono">--allow-fs-write</text><text x="460" y="208" text-anchor="middle">por carpeta o archivo</text>
+<rect x="542" y="176" width="156" height="42" rx="8" class="c-red"/><text x="620" y="194" text-anchor="middle" class="t-mono">--allow-net</text><text x="620" y="208" text-anchor="middle">desde Node 25</text>
+<rect x="702" y="176" width="156" height="42" rx="8" class="c-enl"/><text x="780" y="197" text-anchor="middle">libres: sin control</text>
+<text x="20" y="267" class="t-b">Deno (por defecto)</text>
+<rect x="222" y="240" width="156" height="42" rx="8" class="c-apl"/><text x="300" y="258" text-anchor="middle">bloqueado</text><text x="300" y="272" text-anchor="middle" class="t-mono">--allow-read</text>
+<rect x="382" y="240" width="156" height="42" rx="8" class="c-apl"/><text x="460" y="258" text-anchor="middle">bloqueado</text><text x="460" y="272" text-anchor="middle" class="t-mono">--allow-write</text>
+<rect x="542" y="240" width="156" height="42" rx="8" class="c-apl"/><text x="620" y="258" text-anchor="middle">bloqueada</text><text x="620" y="272" text-anchor="middle" class="t-mono">--allow-net</text>
+<rect x="702" y="240" width="156" height="42" rx="8" class="c-apl"/><text x="780" y="258" text-anchor="middle">bloqueadas</text><text x="780" y="272" text-anchor="middle" class="t-mono">--allow-env</text>
+<text x="20" y="331" class="t-b">Bun</text>
+<rect x="222" y="304" width="156" height="42" rx="8" class="c-enl"/><text x="300" y="329" text-anchor="middle">libre</text>
+<rect x="382" y="304" width="156" height="42" rx="8" class="c-enl"/><text x="460" y="329" text-anchor="middle">libre</text>
+<rect x="542" y="304" width="156" height="42" rx="8" class="c-enl"/><text x="620" y="329" text-anchor="middle">libre</text>
+<rect x="702" y="304" width="156" height="42" rx="8" class="c-enl"/><text x="780" y="329" text-anchor="middle">libre</text>
+</g>
+<text x="20" y="378" class="t t-s t-m">Verde: el programa puede. Rosa: bloqueado hasta permitirlo. Azul: se puede limitar con una bandera. Ámbar: con condiciones. Deno con -A lo apaga todo.</text>
+</svg></div><figcaption><b>Qué puede hacer un programa en cada entorno.</b> Una matriz con cinco filas (una página en el navegador, Node por defecto, Node con <code>--permission</code>, Deno por defecto, Bun) y cuatro columnas (leer archivos, escribir archivos, la red, variables de entorno). La página web casi no puede nada del equipo y no tiene variables de entorno. Node y Bun, por defecto, lo pueden todo. Con <code>--permission</code>, Node pide una bandera para los archivos (y para la red, desde Node 25) y deja libres las variables de entorno. Deno bloquea todo hasta que se permite con <code>--allow-read</code>, <code>--allow-write</code>, <code>--allow-net</code> o <code>--allow-env</code>, y <code>-A</code> lo apaga.</figcaption></figure><figure class="fig fig-comparacion" id="10-diagrama-5"><div class="lienzo"><svg viewBox="0 0 900 400" style="min-width:760px" role="img" aria-label="Node, Deno y Bun comparados en seis filas. Motor de JavaScript: V8 en Node, V8 en Deno y JavaScriptCore en Bun. Primera versión estable: Node se presentó en 2009; Deno 1.0, en 2020; Bun 1.0, en 2023. Permisos: en Node opcionales con la bandera --permission; en Deno denegados por defecto; en Bun, sin un modelo de permisos propio. TypeScript: Node quita los tipos al ejecutar, sin soportar enums; Deno y Bun lo ejecutan directamente. Paquetes: Node usa npm y node_modules; Deno entiende package.json y las importaciones npm:; Bun trae su propio bun install. Ejecutar un script: node archivo.mjs, deno run archivo.mjs y bun archivo.mjs.">
+<rect x="20" y="14" width="860" height="40" rx="8" class="caja"/>
+<text x="40" y="39" class="t t-s t-xs t-m">LA MISMA PREGUNTA</text>
+<text x="290" y="39" class="t t-b k-sis" text-anchor="middle">Node</text>
+<text x="520" y="39" class="t t-b k-oper" text-anchor="middle">Deno</text>
+<text x="750" y="39" class="t t-b k-casa" text-anchor="middle">Bun</text>
+<g class="t t-s">
+<text x="40" y="84" class="t-b">Motor de JavaScript</text>
+<text x="290" y="84" text-anchor="middle">V8</text><text x="520" y="84" text-anchor="middle">V8</text><text x="750" y="84" text-anchor="middle">JavaScriptCore (el de Safari)</text>
+<path d="M20 100H880" class="ln"/>
+<text x="40" y="128" class="t-b">Primera versión estable</text>
+<text x="290" y="128" text-anchor="middle">presentado en 2009</text><text x="520" y="128" text-anchor="middle">1.0 en 2020</text><text x="750" y="128" text-anchor="middle">1.0 en 2023</text>
+<path d="M20 144H880" class="ln"/>
+<text x="40" y="172" class="t-b">Permisos del programa</text>
+<text x="290" y="166" text-anchor="middle">libres por defecto;</text><text x="290" y="182" text-anchor="middle">con --permission, limitados</text>
+<text x="520" y="166" text-anchor="middle">denegados por defecto;</text><text x="520" y="182" text-anchor="middle">se piden con --allow-…</text>
+<text x="750" y="166" text-anchor="middle">libres: sin modelo de</text><text x="750" y="182" text-anchor="middle">permisos propio</text>
+<path d="M20 198H880" class="ln"/>
+<text x="40" y="226" class="t-b">TypeScript</text>
+<text x="290" y="220" text-anchor="middle">quita los tipos al correr</text><text x="290" y="236" text-anchor="middle">(sin enums ni namespaces)</text>
+<text x="520" y="226" text-anchor="middle">directo, sin configurar</text><text x="750" y="226" text-anchor="middle">directo, sin configurar</text>
+<path d="M20 252H880" class="ln"/>
+<text x="40" y="280" class="t-b">Paquetes</text>
+<text x="290" y="274" text-anchor="middle">npm y node_modules</text><text x="290" y="290" text-anchor="middle">(aparte, con package.json)</text>
+<text x="520" y="274" text-anchor="middle">entiende package.json</text><text x="520" y="290" text-anchor="middle">y los imports npm:</text>
+<text x="750" y="274" text-anchor="middle">bun install</text><text x="750" y="290" text-anchor="middle">viene incluido</text>
+<path d="M20 306H880" class="ln"/>
+<text x="40" y="334" class="t-b">Correr un script</text>
+<text x="290" y="334" class="t-mono" text-anchor="middle">node archivo.mjs</text><text x="520" y="334" class="t-mono" text-anchor="middle">deno run archivo.mjs</text><text x="750" y="334" class="t-mono" text-anchor="middle">bun archivo.mjs</text>
+<path d="M20 352H880" class="ln"/>
+</g>
+<text x="20" y="378" class="t t-s t-m">Según la documentación de cada proyecto a diciembre de 2026. Las diferencias de rendimiento dependen del programa y de la máquina: se miden, no se suponen.</text>
+</svg></div><figcaption><b>Node, Deno y Bun en seis filas.</b> Motor (V8, V8 y JavaScriptCore), primera versión estable (2009, 2020 y 2023), permisos (libres con opción de limitar, denegados por defecto, sin modelo propio), TypeScript (Node quita los tipos al ejecutar; Deno y Bun lo ejecutan directo), paquetes (npm y <code>node_modules</code>; <code>package.json</code> e imports <code>npm:</code>; <code>bun install</code> incluido) y la forma de correr un script (<code>node</code>, <code>deno run</code> y <code>bun</code>).</figcaption></figure><div class="prose"><p>Elegir entre los tres no es una cuestión de moda. Node es el que tiene el ecosistema más grande y el que más se usa en producción; Deno ofrece los permisos y TypeScript sin ruido; Bun, la comodidad de una sola herramienta. Como los tres entienden <code>node:fs</code> y los paquetes de npm, cambiar de uno a otro cuesta mucho menos que cambiar de lenguaje.</p></div><div class="ml"><b>En la práctica</b><p>Mucho de lo que usas a diario es Node sin parecerlo. El editor Visual Studio Code corre sobre Electron (una plataforma para armar aplicaciones de escritorio con tecnología web), que junta Node con Chromium (el proyecto de código abierto sobre el que se construye Chrome). <code>npm</code>, ESLint y el servidor de desarrollo de casi cualquier proyecto web son programas de Node. Y si un día un compañero de sistemas escribe un script para revisar un archivo de pedidos antes de cargarlo a otro sistema, es probable que sea un programa muy parecido al de Amparo: lee un archivo, valida su forma, imprime un resultado y termina con un código que el siguiente paso de la cadena sabe leer.</p></div></section>
+<section><h2>Los servidores con Node están en Backend y APIs</h2><div class="prose"><p>Con Node no solo se escriben scripts: el módulo <code>node:http</code> abre un servidor que atiende peticiones, y sobre él se construyen los <i>frameworks</i> (marcos de trabajo: bibliotecas que dan la estructura de una aplicación) que sostienen buena parte de los servicios web. Cómo se organiza un servidor (rutas, errores, validación), cómo atiende a muchas personas con un solo hilo comparado con hilos, corrutinas y actores, y cómo se compara Node con otros entornos están en <a href="https://aaramirez.github.io/backend/03-concurrencia.html" target="_blank" rel="noopener">Backend y APIs, «Concurrencia»</a> y <a href="https://aaramirez.github.io/backend/08-frameworks.html" target="_blank" rel="noopener">«Frameworks»</a>. Aquí importa lo que ya viste: el servidor es el mismo JavaScript, el mismo bucle de eventos y los mismos módulos; solo agrega el de red.</p></div></section>
+<section><h2>Lo que te llevas</h2><div class="prose"><p><b>Un lenguaje, varios entornos: lo que cambia son las API que rodean al lenguaje.</b> El problema era que Amparo quería el total del día sin abrir un navegador, y JavaScript había nacido para vivir dentro de uno. Node lo resolvió en 2009 al poner el motor V8 junto a un bucle de eventos y, alrededor, una colección de módulos propios: <code>node:fs</code> para archivos, <code>node:path</code> para rutas, <code>process</code> para los argumentos y el código de salida. Lo que se pierde es lo que dependía de la página (<code>window</code>, <code>document</code>) y lo que se gana, lo que el navegador no deja (archivos, procesos, red); y la parte del medio, <code>fetch</code> y compañía, es la misma en los dos. Un programa de línea de comandos es un archivo que lee sus argumentos, hace su trabajo y termina con un código: el de la tienda sale con 0 o con 1. Deno y Bun muestran el otro lado de la idea: otro motor, otros permisos, otro gestor, y el mismo lenguaje y las mismas API de Node, de modo que el programa de Amparo corre en los tres. Con esto termina el curso: el lenguaje (capítulos 1 a 4), las funciones y el tiempo (5 a 7) y el ecosistema (8 a 10) forman el mapa para leer cualquier proyecto de JavaScript, y <a href="https://aaramirez.github.io/typescript/01-el-problema.html" target="_blank" rel="noopener">TypeScript</a> es el siguiente paso natural.</p></div></section>
+<section><h2>Pruébate</h2><div class="quiz"><h3>Pruébate</h3><details><summary>¿Qué dos piezas juntó Node en 2009 para ejecutar JavaScript fuera del navegador?</summary><p>El motor V8 (el de Chrome) y un bucle de eventos (con libuv), más un conjunto de módulos propios para archivos, red y procesos.</p></details><details><summary>¿Qué existe en el navegador y no en Node, y al revés?</summary><p>En el navegador existen <code>window</code>, <code>document</code> (el DOM) y <code>localStorage</code>; en Node, <code>process</code>, <code>node:fs</code>, <code>node:path</code> y <code>node:http</code>. Las dos tienen <code>console</code>, <code>setTimeout</code>, <code>fetch</code> y <code>URL</code>.</p></details><details><summary>¿Qué trae <code>process.argv</code> cuando corres <code>node programa.mjs uno dos</code>?</summary><p>Una lista con la ruta de <code>node</code>, la ruta de <code>programa.mjs</code>, <code>"uno"</code> y <code>"dos"</code>; por eso se usa <code>process.argv.slice(2)</code> para quedarse con lo que escribió quien lo ejecutó.</p></details><details><summary>¿Para qué sirve <code>process.exitCode = 1</code> y por qué importa?</summary><p>Para decirle al sistema que el programa falló: cero es «todo bien» y cualquier otro número, un error. Los scripts y la integración continua leen ese número para decidir si seguir.</p></details><details><summary>¿Por qué <code>total-del-dia.mjs</code> atrapa <code>ENOENT</code> y <code>SyntaxError</code> pero vuelve a lanzar los demás errores?</summary><p>Porque esos dos son errores esperados que se pueden explicar con un mensaje claro; los demás son inesperados, y esconderlos con un mensaje genérico dificultaría encontrar el problema.</p></details><details><summary>¿Qué cambia entre ejecutar un script con Deno y con Node sin banderas?</summary><p>Deno bloquea el acceso a archivos, red y variables de entorno hasta que se permite con <code>--allow-…</code>; Node, sin <code>--permission</code>, deja al script hacer lo mismo que tu usuario.</p></details></div></section>
+<section><h2>Para investigar</h2><div class="investiga"><h3>Para investigar</h3><p class="hint">Estas preguntas no se responden en el capítulo: búscalas por tu cuenta.</p><ol><li>¿Qué hace la primera línea <code>#!/usr/bin/env node</code> de muchos archivos y para qué sirve el campo <code>bin</code> de <code>package.json</code>?<small>Pista: busca «shebang» y «npm bin field».</small></li><li>¿Cómo se redirige cada una de las dos salidas a un archivo desde la terminal (<code>&gt;</code>, <code>2&gt;</code>, <code>2&gt;&amp;1</code>) y para qué sirve separarlas?<small>Pista: busca «redirect stdout stderr bash PowerShell».</small></li><li>¿Para qué sirve la variable de entorno <code>UV_THREADPOOL_SIZE</code> y qué operaciones de Node usan el grupo de hilos de libuv?<small>Pista: busca «libuv threadpool UV_THREADPOOL_SIZE».</small></li><li>¿Qué es WebAssembly y cómo lo ejecutan Node, Deno y Bun?<small>Pista: busca «WebAssembly Node.js».</small></li><li>¿Qué es una aplicación de ejecutable único (<i>single executable application</i>) de Node y qué hace <code>deno compile</code>?<small>Pista: busca «Node.js single executable applications».</small></li><li>¿Quién gobierna Node.js hoy y qué es la OpenJS Foundation?<small>Pista: busca «OpenJS Foundation Node.js technical steering committee».</small></li></ol></div></section>
+<section><h2>Para saber más</h2><div class="vids"><span>Para saber más</span><a class="vid" href="https://nodejs.org/en/learn/getting-started/introduction-to-nodejs" target="_blank" rel="noopener">Introduction to Node.js <small>la introducción oficial de Node.js, en inglés</small></a><a class="vid" href="https://nodejs.org/en/about/previous-releases" target="_blank" rel="noopener">Node.js releases <small>el calendario de versiones y soporte, en inglés</small></a><a class="vid" href="https://nodejs.org/api/permissions.html" target="_blank" rel="noopener">Permissions <small>el modelo de permisos de Node, con todas sus banderas, en inglés</small></a><a class="vid" href="https://docs.deno.com/runtime/fundamentals/security/" target="_blank" rel="noopener">Security and permissions <small>cómo Deno bloquea y concede permisos, en inglés</small></a><a class="vid" href="https://bun.com/docs/runtime" target="_blank" rel="noopener">Bun runtime <small>la documentación del entorno de Bun, en inglés</small></a><a class="vid" href="https://www.youtube.com/watch?v=M3BM9TB-8yA" target="_blank" rel="noopener">"10 Things I Regret About Node.js" by Ryan Dahl <small>la charla de JSConf EU 2018 de la que nació Deno, en video, en inglés</small></a></div></section>
+<label class="got"><input type="checkbox" id="got"> Lo tengo claro</label>
+<nav class="pager" id="pager" aria-label="Capítulo anterior y siguiente"></nav>
+</main>
+</div>
+<footer><span>Generado, editado y curado por <a href="https://www.linkedin.com/in/alexander-ramirez-morales/" target="_blank" rel="noopener">Alexander A. Ramírez M.</a></span><span>El contenido se comparte bajo la licencia <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.es" target="_blank" rel="noopener">CC BY-SA 4.0, Atribución/Reconocimiento-CompartirIgual 4.0 Internacional</a>.</span><span>© 2002–<span data-anio>2026</span> Alexander A. Ramírez M. · <a href="https://www.linkedin.com/in/alexander-ramirez-morales/" target="_blank" rel="noopener">LinkedIn</a> · <a href="https://github.com/aaramirez" target="_blank" rel="noopener">GitHub</a></span><script>document.querySelectorAll('[data-anio]').forEach(function (e) { e.textContent = new Date().getFullYear(); });</script></footer>
+</div>
+<script src="assets/lab.js"></script>
+<script>
+(function(){
+  const raiz=document.querySelector('[id="10-lab-2"]');
+  const $=s=>raiz.querySelector(s);
+  /* Datos y reglas de la caja, copiados de tienda.mjs */
+  const PRODUCTOS=[
+    {codigo:"P01",nombre:"Pan",precio:0.25,existencias:120},{codigo:"P02",nombre:"Leche",precio:1.10,existencias:30},
+    {codigo:"P03",nombre:"Huevos (docena)",precio:2.40,existencias:15},{codigo:"P04",nombre:"Arroz (kilo)",precio:1.35,existencias:40},
+    {codigo:"P05",nombre:"Café (250 g)",precio:3.80,existencias:12},{codigo:"P06",nombre:"Azúcar (kilo)",precio:1.20,existencias:25},
+    {codigo:"P07",nombre:"Jabón",precio:0.90,existencias:20},{codigo:"P08",nombre:"Gaseosa (2 litros)",precio:1.75,existencias:18}
+  ];
+  const PEDIDOS=[
+    {id:101,hora:"08:15",lineas:[{codigo:"P01",cantidad:10},{codigo:"P02",cantidad:2}],pago:"efectivo",estado:"entregado"},
+    {id:102,hora:"09:05",lineas:[{codigo:"P03",cantidad:1},{codigo:"P05",cantidad:2},{codigo:"P06",cantidad:1}],pago:"transferencia",estado:"entregado"},
+    {id:103,hora:"10:40",lineas:[{codigo:"P04",cantidad:5},{codigo:"P05",cantidad:3},{codigo:"P08",cantidad:2}],pago:"transferencia",estado:"entregado"},
+    {id:104,hora:"11:20",lineas:[{codigo:"P02",cantidad:3},{codigo:"P07",cantidad:2}],pago:"efectivo",estado:"cancelado"},
+    {id:105,hora:"12:10",lineas:[{codigo:"P08",cantidad:6},{codigo:"P01",cantidad:20},{codigo:"P06",cantidad:2}],pago:"efectivo",estado:"entregado"},
+    {id:106,hora:"16:30",lineas:[{codigo:"P03",cantidad:2},{codigo:"P02",cantidad:4}],pago:"transferencia",estado:"pendiente"}
+  ];
+  const IMPUESTO=0.12,DESCUENTO=0.05,UMBRAL_DESCUENTO=20;
+  const buscarProducto=codigo=>PRODUCTOS.find(p=>p.codigo===codigo);
+  const aCentavos=usd=>Math.round(usd*100);
+  function subtotalPedido(pedido){
+    const centavos=pedido.lineas.reduce((suma,l)=>suma+aCentavos(buscarProducto(l.codigo).precio)*l.cantidad,0);
+    return centavos/100;
+  }
+  function totalPedido(pedido){
+    const sub=aCentavos(subtotalPedido(pedido));
+    const conDescuento=sub>=UMBRAL_DESCUENTO*100?sub*(1-DESCUENTO):sub;
+    return Math.round(conDescuento*(1+IMPUESTO))/100;
+  }
+  const formatear=usd=>usd.toFixed(2)+' USD';
+  const ventasDelDia=pedidos=>pedidos.filter(p=>p.estado==='entregado').map(totalPedido).reduce((a,b)=>Math.round((a+b)*100)/100,0);
+  /* Archivos de mentira */
+  const FS={
+    'datos/pedidos.json':JSON.stringify(PEDIDOS,null,2),
+    'cap10-node/pedidos-roto.json':'[\n  { "id": 101, "hora": "08:15", "lineas": [{ "codigo": "P01", "cantidad": 10 }\n',
+    'datos/productos.json':JSON.stringify(PRODUCTOS,null,2)
+  };
+  const ARCHIVOS=[['','(sin argumento)'],['datos/pedidos.json','datos/pedidos.json'],['cap10-node/pedidos-roto.json','cap10-node/pedidos-roto.json'],['no-existe.json','no-existe.json'],['datos/productos.json','datos/productos.json']];
+  const ETAPAS=[['Argumentos','process.argv'],['Leer archivo','readFile'],['Convertir JSON','JSON.parse'],['Revisar forma','Array.isArray'],['Calcular','ventasDelDia'],['Salir','exitCode']];
+  /* La ejecución completa del programa: devuelve lo que pasa en cada etapa */
+  function ejecutar(args){
+    const porEstado=args.includes('--por-estado');
+    const dado=args.find(a=>!a.startsWith('--'));
+    const nombre=dado??'datos/pedidos.json';
+    const r={nombre,etapas:[],out:[],err:[],codigo:0,detalle:[],total:0};
+    const ok=(t)=>{r.etapas.push('ok');r.detalle.push(t);};
+    ok('process.argv.slice(2) = '+JSON.stringify(args)+(dado===undefined?': sin archivo, usa datos/pedidos.json':'')+(porEstado?'; la bandera --por-estado activa el reparto por estado':'')+'.');
+    const texto=FS[nombre];
+    if(texto===undefined){
+      r.etapas.push('falla');r.detalle.push('readFile lanza un error con code "ENOENT": el archivo no existe. El programa lo atrapa y escribe en stderr.');
+      r.err.push('No encontré el archivo: '+nombre);r.codigo=1;
+    }else{
+      ok('readFile devolvió '+texto.length+' caracteres de texto.');
+      let pedidos;
+      try{pedidos=JSON.parse(texto);ok('JSON.parse convirtió el texto en un valor de JavaScript.');}
+      catch(e){
+        r.etapas.push('falla');r.detalle.push('JSON.parse lanza un SyntaxError: el archivo termina a la mitad. El programa lo atrapa y escribe en stderr su propio mensaje.');
+        r.err.push('El archivo no es JSON válido: '+nombre);r.codigo=1;
+      }
+      if(pedidos!==undefined){
+        if(!Array.isArray(pedidos)||!pedidos.every(p=>Array.isArray(p&&p.lineas))){
+          r.etapas.push('falla');r.detalle.push('El JSON es válido, pero no es una lista de pedidos (le falta «lineas»). Sin esta revisión, el programa fallaría más adelante con un error confuso.');
+          r.err.push('Se esperaba una lista de pedidos en: '+nombre);r.codigo=1;
+        }else{
+          ok('Es una lista de '+pedidos.length+' pedidos y cada uno tiene «lineas».');
+          const ent=pedidos.filter(p=>p.estado==='entregado');
+          ok('Entregados: '+ent.length+' ('+ent.map(p=>p.id).join(', ')+'). ventasDelDia suma sus totales con las reglas de la caja: '+formatear(ventasDelDia(pedidos))+'.');
+          r.total=ventasDelDia(pedidos);
+          r.out.push('Archivo: '+nombre+' ('+pedidos.length+' pedidos)');
+          r.out.push('Entregados: '+ent.length+' ('+ent.map(p=>p.id).join(', ')+')');
+          r.out.push('Ventas del día: '+formatear(ventasDelDia(pedidos)));
+          if(porEstado){
+            for(const estado of ['entregado','cancelado','pendiente']){
+              const de=pedidos.filter(p=>p.estado===estado);
+              const suma=de.reduce((a,p)=>Math.round((a+totalPedido(p))*100)/100,0);
+              r.out.push('  '+estado.padEnd(10)+' '+de.length+' pedido(s), '+formatear(suma));
+            }
+          }
+        }
+      }
+    }
+    while(r.etapas.length<5){r.etapas.push('omitido');r.detalle.push('No se llega a esta etapa: una anterior falló.');}
+    r.etapas.push(r.codigo?'falla':'ok');
+    r.detalle.push(r.codigo?'process.exitCode = 1: el programa termina con código 1, y el sistema (o un script que lo llame) sabe que algo salió mal.':'El programa termina con código 0: todo salió bien.');
+    return r;
+  }
+  let arch='datos/pedidos.json',porEstado=false,paso=6,corriendo=false,t0=0;
+  const NS='http://www.w3.org/2000/svg';
+  function el(t,a,tx){const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(tx!==undefined)e.textContent=tx;return e;}
+  function argumentos(){const a=[];if(arch)a.push(arch);if(porEstado)a.push('--por-estado');return a;}
+  function comandoTexto(){return 'node cap10-node/total-del-dia.mjs'+(argumentos().length?' '+argumentos().join(' '):'');}
+  function dibujar(r){
+    const s=$('#j102-svg');s.textContent='';
+    ETAPAS.forEach(([n,f],i)=>{
+      const x=i*108,e=i<paso?r.etapas[i]:(r.etapas[i]==='omitido'?'omitido':(i===paso?'actual':'pend'));
+      const est={ok:['var(--good-soft)','var(--good)'],falla:['var(--warm-soft)','var(--warm)'],actual:['var(--accent-soft)','var(--accent)'],pend:['var(--card)','var(--line)'],omitido:['var(--card)','var(--line)']}[e];
+      s.appendChild(el('rect',{x:x+2,y:30,width:96,height:56,rx:9,style:'fill:'+est[0]+';stroke:'+est[1]+';stroke-width:'+(e==='actual'?2.5:1.5)+(e==='omitido'?';opacity:.45':'')}));
+      s.appendChild(el('text',{x:x+50,y:54,'text-anchor':'middle',class:'j102-b'},n));
+      s.appendChild(el('text',{x:x+50,y:72,'text-anchor':'middle',class:'j102-mono'},f));
+      s.appendChild(el('text',{x:x+50,y:18,'text-anchor':'middle',class:'j102-m'},String(i+1)));
+      if(i<5)s.appendChild(el('path',{d:'M'+(x+98)+' 58H'+(x+110),style:'stroke:var(--muted);stroke-width:1.4;fill:none'}));
+      const marca=i<paso?(r.etapas[i]==='ok'?'✔':(r.etapas[i]==='falla'?'✖':'–')):'';
+      if(marca)s.appendChild(el('text',{x:x+50,y:104,'text-anchor':'middle',class:'j102-b',style:'fill:'+(r.etapas[i]==='ok'?'var(--good)':(r.etapas[i]==='falla'?'var(--warm)':'var(--muted)'))},marca));
+    });
+  }
+  function terminal(r){
+    const t=$('#j102-term');t.textContent='';
+    const c=document.createElement('div');c.className='j102-cmd';c.textContent='$ '+comandoTexto();t.appendChild(c);
+    // La línea de error sale en la etapa que falla; las de salida, al final.
+    const falla=r.etapas.indexOf('falla');
+    if(r.err.length&&falla>=0&&paso>falla){r.err.forEach(l=>{const d=document.createElement('div');d.className='j102-err';d.textContent=l;t.appendChild(d);});}
+    if(paso>=6){
+      r.out.forEach(l=>{const d=document.createElement('div');d.textContent=l;t.appendChild(d);});
+      const d=document.createElement('div');d.className='j102-cod';d.textContent='código de salida: '+r.codigo;t.appendChild(d);
+    }
+  }
+  function pintar(){
+    const r=ejecutar(argumentos());
+    const a=$('#j102-arch');a.textContent='';
+    ARCHIVOS.forEach(([k,txt])=>{
+      const b=document.createElement('button');b.type='button';b.textContent=txt;b.setAttribute('aria-pressed',k===arch?'true':'false');
+      b.addEventListener('click',()=>{arch=k;paso=6;parar();pintar();});a.appendChild(b);
+    });
+    $('#j102-estado').checked=porEstado;
+    dibujar(r);terminal(r);
+    const i=Math.min(paso,5);
+    let t;
+    if(paso===0)t='Listo para ejecutar: <code>'+comandoTexto()+'</code>. Pulsa Paso o Iniciar para ver qué hace cada etapa.';
+    else{
+      const ult=Math.min(paso,6)-1;
+      t='<b>Etapa '+(ult+1)+' · '+ETAPAS[ult][0]+':</b> '+r.detalle[ult];
+      if(paso>=6)t+=' '+(r.codigo?'Resultado: no hubo total y el código de salida es 1.':'Resultado: ventas del día de '+r.total.toFixed(2).replace('.',',')+' USD (la suma de los pedidos entregados) y código de salida 0.');
+    }
+    $('#j102-out span').innerHTML=t;
+    $('#j102-paso').disabled=paso>=6;
+  }
+  function parar(){corriendo=false;}
+  function bucle(ts){
+    if(!corriendo)return;
+    if(!t0)t0=ts;
+    if(ts-t0>900){t0=ts;if(paso<6){paso++;pintar();}if(paso>=6){corriendo=false;return;}}
+    requestAnimationFrame(bucle);
+  }
+  $('#j102-paso').addEventListener('click',()=>{parar();if(paso<6){paso++;pintar();}});
+  $('#j102-ini').addEventListener('click',()=>{if(paso>=6)paso=0;pintar();corriendo=true;t0=0;requestAnimationFrame(bucle);});
+  $('#j102-pausa').addEventListener('click',parar);
+  $('#j102-rei').addEventListener('click',()=>{parar();paso=0;pintar();});
+  $('#j102-estado').addEventListener('change',e=>{porEstado=e.target.checked;paso=6;parar();pintar();});
+  pintar();
+})();
+</script>
+<script>
+(function(){
+  const raiz=document.querySelector('[id="10-lab-1"]');
+  const $=s=>raiz.querySelector(s);
+  const ACC=[
+    {k:'leer',t:'leer datos/pedidos.json',fijo:true},
+    {k:'escribir',t:'guardar resumen.txt'},
+    {k:'env',t:'leer la variable TIENDA_NOMBRE'},
+    {k:'red',t:'pedir https://ejemplo.com/tipo-de-cambio'}
+  ];
+  const FILA={leer:'leer archivos',escribir:'escribir archivos',env:'variables de entorno',red:'la red'};
+  const MODOS=[['sin','Sin banderas'],['min','Solo los permisos necesarios'],['todo','Todo permitido']];
+  const RT=['Node','Deno','Bun'];
+  const SCRIPT='cap10-node/total-del-dia.mjs';
+  let sel={leer:true,escribir:false,env:false,red:false},modo='sin';
+  // Estado de una puerta (acción × entorno × modo): libre, permitida (con bandera), sin control, bloqueada.
+  function estado(rt,k){
+    if(!sel[k])return {e:'off',t:'no se usa'};
+    if(rt==='Bun')return {e:'libre',t:'libre'};
+    if(rt==='Node'){
+      if(modo==='min'){
+        if(k==='leer'||k==='escribir')return {e:'perm',t:'--allow-fs-'+(k==='leer'?'read':'write')};
+        if(k==='red')return {e:'perm',t:'--allow-net'};
+        return {e:'libre',t:'sin control'};
+      }
+      return {e:'libre',t:'libre'};
+    }
+    // Deno
+    if(modo==='sin')return {e:'bloq',t:'bloqueada'};
+    if(modo==='min')return {e:'perm',t:{leer:'--allow-read',escribir:'--allow-write',env:'--allow-env',red:'--allow-net'}[k]};
+    return {e:'perm',t:'-A'};
+  }
+  function comando(rt){
+    if(rt==='Bun')return 'bun '+SCRIPT;
+    if(rt==='Node'){
+      if(modo!=='min')return 'node '+SCRIPT;
+      let c='node --permission --allow-fs-read=./cap10-node --allow-fs-read=./tienda.mjs --allow-fs-read=./datos';
+      if(sel.escribir)c+=' --allow-fs-write=./resumen.txt';
+      if(sel.red)c+=' --allow-net';
+      return c+' '+SCRIPT;
+    }
+    if(modo==='sin')return 'deno run '+SCRIPT;
+    if(modo==='todo')return 'deno run -A '+SCRIPT;
+    let c='deno run --allow-read=datos/pedidos.json';
+    if(sel.escribir)c+=' --allow-write=resumen.txt';
+    if(sel.env)c+=' --allow-env=TIENDA_NOMBRE';
+    if(sel.red)c+=' --allow-net=ejemplo.com';
+    return c+' '+SCRIPT;
+  }
+  // Primera acción seleccionada, en el orden del script, que un entorno bloquea.
+  function primerBloqueo(rt){
+    for(const a of ACC){if(sel[a.k]&&estado(rt,a.k).e==='bloq')return a;}
+    return null;
+  }
+  const MSG={leer:'Requires read access to "datos/pedidos.json", run again with the --allow-read flag',
+    escribir:'Requires write access to "resumen.txt", run again with the --allow-write flag',
+    env:'Requires env access to "TIENDA_NOMBRE", run again with the --allow-env flag',
+    red:'Requires net access to "ejemplo.com", run again with the --allow-net flag'};
+  const NS='http://www.w3.org/2000/svg';
+  function el(t,a,tx){const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(tx!==undefined)e.textContent=tx;return e;}
+  const COL={libre:['var(--good-soft)','var(--good)'],perm:['var(--accent-soft)','var(--accent)'],bloq:['var(--warm-soft)','var(--warm)'],off:['var(--card)','var(--line)']};
+  function dibujar(){
+    const s=$('#j101-svg');s.textContent='';
+    RT.forEach((rt,i)=>{
+      const x=170+i*155;
+      s.appendChild(el('text',{x:x+68,y:22,'text-anchor':'middle',class:'j101-t'},rt));
+    });
+    ACC.forEach((a,j)=>{
+      const y=40+j*48;
+      s.appendChild(el('text',{x:10,y:y+26,class:'j101-m'},FILA[a.k]));
+      RT.forEach((rt,i)=>{
+        const x=170+i*155,st=estado(rt,a.k),c=COL[st.e];
+        s.appendChild(el('rect',{x,y,width:136,height:38,rx:8,style:'fill:'+c[0]+';stroke:'+c[1]+';stroke-width:'+(st.e==='off'?1:2)}));
+        s.appendChild(el('text',{x:x+68,y:y+24,'text-anchor':'middle',class:st.e==='perm'?'j101-mono':(st.e==='off'?'j101-m':'')},st.t));
+      });
+    });
+    s.appendChild(el('text',{x:10,y:232,class:'j101-m'},'verde: libre · azul: permitida con una bandera · rosa: bloqueada hasta que la permitas'));
+  }
+  function tarjetas(){
+    const c=$('#j101-cmds');c.textContent='';
+    RT.forEach(rt=>{
+      const d=document.createElement('div');d.className='j101-cmd';
+      const b=document.createElement('b');b.textContent=rt;
+      const pre=document.createElement('pre');pre.textContent=comando(rt);
+      const p=document.createElement('p');
+      const bl=primerBloqueo(rt);
+      if(bl){p.className='j101-mal';p.textContent='Se detiene al '+ACC.find(x=>x.k===bl.k).t+': '+MSG[bl.k]+'. En una terminal, Deno pregunta «Allow? [y/n/A]» antes de fallar. El texto exacto cambia entre versiones, y el recurso puede aparecer como ruta completa.';}
+      else{p.className='j101-bien';p.textContent='Corre completo.';}
+      d.appendChild(b);d.appendChild(pre);d.appendChild(p);c.appendChild(d);
+    });
+  }
+  function leyenda(){
+    const nombres=ACC.filter(a=>sel[a.k]).map(a=>a.t);
+    let t='El script hace '+nombres.length+(nombres.length===1?' cosa':' cosas')+' ('+nombres.join('; ')+'). ';
+    if(modo==='sin'){
+      t+='Sin banderas, Node y Bun corren todo: el script puede lo mismo que tú, y por eso conviene leer lo que ejecutas. Deno parte de cero: la primera acción que no está permitida lo detiene.';
+    }else if(modo==='min'){
+      t+='Con solo lo necesario, Deno lista cada permiso y a qué recurso. Node, con <code>--permission</code>, restringe los archivos (y los procesos y los hilos) pero no las variables de entorno'+(sel.red?'; la red se controla con <code>--allow-net</code>, que existe desde Node 25 (en la 22 y la 24 la red no se controla)':'')+'. Bun no tiene un modelo de permisos propio.';
+    }else{
+      t+='Todo permitido: <code>deno -A</code> apaga el modelo de permisos de Deno y lo deja como los otros dos; es cómodo, y quita justo lo que lo distingue.';
+    }
+    $('#j101-out span').innerHTML=t;
+  }
+  function pintar(){
+    const a=$('#j101-acc');a.textContent='';
+    ACC.forEach(x=>{
+      const l=document.createElement('label');const i=document.createElement('input');i.type='checkbox';i.checked=!!sel[x.k];i.disabled=!!x.fijo;
+      i.addEventListener('change',()=>{sel[x.k]=i.checked;pintar();});
+      l.appendChild(i);l.appendChild(document.createTextNode(x.t));a.appendChild(l);
+    });
+    const m=$('#j101-modo');m.textContent='';
+    MODOS.forEach(([k,t])=>{
+      const b=document.createElement('button');b.type='button';b.textContent=t;b.setAttribute('aria-pressed',k===modo?'true':'false');
+      b.addEventListener('click',()=>{modo=k;pintar();});m.appendChild(b);
+    });
+    dibujar();tarjetas();leyenda();
+  }
+  pintar();
+})();
+</script>
+</body>
+</html>

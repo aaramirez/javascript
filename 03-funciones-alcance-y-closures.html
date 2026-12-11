@@ -1,0 +1,968 @@
+<!doctype html>
+<html lang="es">
+<head>
+<!-- Google Tag Manager -->
+<script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
+new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
+j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
+'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
+})(window,document,'script','dataLayer','GTM-KX76XF8R');</script>
+<!-- End Google Tag Manager -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Funciones, closures y this · JavaScript · JavaScript</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="El lenguaje JavaScript por dentro: su historia, tipos y coerción, closures y this, prototipos, el estilo funcional, el event loop, la asincronía, los módulos, npm y Node, con código que corre en la página.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400;1,8..60,600&display=swap">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<!-- Google Tag Manager (noscript) -->
+<noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-KX76XF8R"
+height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
+<!-- End Google Tag Manager (noscript) -->
+<div class="wrap" data-page="funciones-alcance-y-closures">
+<header class="topbar"><a class="brand" href="index.html">Java<b>Script</b></a><span class="eyebrow">Curso visual e interactivo · Desarrollo de software</span><a class="al-sitio" href="https://aaramirez.github.io/">← Todos los cursos</a></header>
+<div class="layout">
+<nav class="toc" id="toc" aria-label="Ruta de aprendizaje"></nav>
+<main>
+<header class="page-head"><span class="num">CAPÍTULO 03 DE 10</span><h1>Funciones, alcance, closures y `this`</h1><p class="lede">Una función de JavaScript es un valor que se puede guardar, pasar y devolver, y por eso lleva consigo más de lo que parece: el lugar donde nació, que decide qué variables ve, y una palabra, `this`, que cambia de dueño según cómo se la llame. Este capítulo recorre las tres formas de escribir una función, las cajas de alcance anidadas, el *hoisting* y la zona muerta temporal, las closures que permiten tener datos privados y las cuatro reglas que dicen quién es `this`. Los laboratorios ejecutan fragmentos de verdad y dibujan lo invisible: las cajas de cada alcance, la caja que una closure recuerda y la regla que decide `this`.</p></header>
+<section><div class="prose"><p>Los pedidos a domicilio de Tienda Amparo llegan como objetos, y todo lo que la tienda hace con ellos es una función: calcular una línea, anunciar una entrega, sumar el total de la caja. Este capítulo trata de cómo funcionan por dentro esas funciones, y de dos preguntas que sorprenden a casi todos: qué variables puede ver una función, y quién es <code>this</code> cuando la llaman. Al final, la caja del día de Amparo será una función que se acuerda de sus ventas sin que nadie más pueda tocarlas. Si vienes de Python, varias cosas te resultarán conocidas (las funciones son valores, también hay alcance), y otras no: aquí se anotan las diferencias donde importan.</p></div></section>
+<section><h2>Declaraciones, expresiones y funciones flecha</h2><div class="prose"><p>JavaScript tiene tres formas de escribir una función, y las tres crean el mismo tipo de cosa: un valor que se puede guardar en una variable, pasar a otra función o devolver. Esas tres formas sirven para calcular cuánto cuesta una línea de un pedido (por ejemplo, 10 panes a 0.25):</p><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">// Declaración de función (function declaration)</span>
+<span class="ln">function subtotalLinea(linea) {</span>
+<span class="ln">  return (aCentavos(buscarProducto(linea.codigo).precio) * linea.cantidad) / 100;</span>
+<span class="ln">}</span>
+<span class="ln"></span>
+<span class="ln">// Expresión de función (function expression): la función es un valor que se guarda</span>
+<span class="ln">const subtotalLinea2 = function (linea) {</span>
+<span class="ln">  return (aCentavos(buscarProducto(linea.codigo).precio) * linea.cantidad) / 100;</span>
+<span class="ln">};</span>
+<span class="ln"></span>
+<span class="ln">// Función flecha (arrow function): la sintaxis corta de 2015</span>
+<span class="ln">const subtotalLinea3 = (linea) =&gt;</span>
+<span class="ln">  (aCentavos(buscarProducto(linea.codigo).precio) * linea.cantidad) / 100;</span></code></pre><button type="button" class="copiar copiar-todo">Copiar</button></div><p>Las tres dan <code>2.5</code> con la primera línea del pedido 101. Las diferencias no están en lo que calculan, sino en lo que traen alrededor, y la figura las resume. La <b>declaración</b> (<i>function declaration</i>) empieza con la palabra <code>function</code> y un nombre, y tiene una propiedad especial que se verá en la sección del <i>hoisting</i>: se puede llamar desde antes de la línea donde se escribe. La <b>expresión de función</b> (<i>function expression</i>) es una función escrita donde se espera un valor, normalmente a la derecha de un <code>=</code>. La <b>función flecha</b> (<i>arrow function</i>, llegó con ES2015) usa <code>=&gt;</code>, no tiene <code>this</code> propio ni <code>arguments</code> propio, y no se puede usar con <code>new</code>.</p></div><figure class="fig fig-comparacion" id="03-diagrama-5"><div class="lienzo"><svg viewBox="0 0 900 400" style="min-width:760px" role="img" aria-label="Tres formas de escribir una función y qué cambia. Declaración con function: se puede llamar antes de la línea donde se escribe porque se eleva completa, tiene this propio, tiene arguments propio y se puede usar con new. Expresión de función guardada en una constante: no se puede llamar antes, tiene this propio, tiene arguments propio y se puede usar con new. Función flecha: no se puede llamar antes, no tiene this propio y usa el de afuera, no tiene arguments propio y no se puede usar con new.">
+<rect x="20" y="14" width="200" height="52" rx="8" class="caja"/>
+<text x="120" y="45" class="t t-s t-m" text-anchor="middle">¿Qué cambia?</text>
+<rect x="230" y="14" width="210" height="52" rx="8" class="c-red"/>
+<text x="335" y="36" class="t t-b" text-anchor="middle">Declaración</text>
+<text x="335" y="55" class="t t-s t-mono" text-anchor="middle">function f() {}</text>
+<rect x="450" y="14" width="210" height="52" rx="8" class="c-tra"/>
+<text x="555" y="36" class="t t-b" text-anchor="middle">Expresión</text>
+<text x="555" y="55" class="t t-s t-mono" text-anchor="middle">const f = function () {}</text>
+<rect x="670" y="14" width="210" height="52" rx="8" class="c-apl"/>
+<text x="775" y="36" class="t t-b" text-anchor="middle">Flecha</text>
+<text x="775" y="55" class="t t-s t-mono" text-anchor="middle">const f = () =&gt; {}</text>
+
+<rect x="20" y="78" width="200" height="60" rx="8" class="caja"/>
+<text x="32" y="104" class="t t-b">Se llama antes de</text>
+<text x="32" y="122" class="t t-b">la línea donde se escribe</text>
+<rect x="230" y="78" width="210" height="60" rx="8" class="c-enl"/>
+<text x="335" y="104" class="t t-b" text-anchor="middle">Sí</text>
+<text x="335" y="124" class="t t-s" text-anchor="middle">se eleva completa</text>
+<rect x="450" y="78" width="210" height="60" rx="8" style="fill:var(--warm-soft);stroke:var(--warm)"/>
+<text x="555" y="104" class="t t-b" text-anchor="middle">No</text>
+<text x="555" y="124" class="t t-s" text-anchor="middle">zona muerta (const)</text>
+<rect x="670" y="78" width="210" height="60" rx="8" style="fill:var(--warm-soft);stroke:var(--warm)"/>
+<text x="775" y="104" class="t t-b" text-anchor="middle">No</text>
+<text x="775" y="124" class="t t-s" text-anchor="middle">zona muerta (const)</text>
+
+<rect x="20" y="148" width="200" height="60" rx="8" class="caja"/>
+<text x="32" y="184" class="t t-b">Tiene su propio this</text>
+<rect x="230" y="148" width="210" height="60" rx="8" class="c-enl"/>
+<text x="335" y="184" class="t t-b" text-anchor="middle">Sí</text>
+<rect x="450" y="148" width="210" height="60" rx="8" class="c-enl"/>
+<text x="555" y="184" class="t t-b" text-anchor="middle">Sí</text>
+<rect x="670" y="148" width="210" height="60" rx="8" style="fill:var(--warm-soft);stroke:var(--warm)"/>
+<text x="775" y="174" class="t t-b" text-anchor="middle">No</text>
+<text x="775" y="194" class="t t-s" text-anchor="middle">usa el de afuera</text>
+
+<rect x="20" y="218" width="200" height="60" rx="8" class="caja"/>
+<text x="32" y="254" class="t t-b">Tiene su arguments</text>
+<rect x="230" y="218" width="210" height="60" rx="8" class="c-enl"/>
+<text x="335" y="254" class="t t-b" text-anchor="middle">Sí</text>
+<rect x="450" y="218" width="210" height="60" rx="8" class="c-enl"/>
+<text x="555" y="254" class="t t-b" text-anchor="middle">Sí</text>
+<rect x="670" y="218" width="210" height="60" rx="8" style="fill:var(--warm-soft);stroke:var(--warm)"/>
+<text x="775" y="244" class="t t-b" text-anchor="middle">No</text>
+<text x="775" y="264" class="t t-s" text-anchor="middle">usa el de afuera</text>
+
+<rect x="20" y="288" width="200" height="60" rx="8" class="caja"/>
+<text x="32" y="324" class="t t-b t-mono">Se usa con new</text>
+<rect x="230" y="288" width="210" height="60" rx="8" class="c-enl"/>
+<text x="335" y="324" class="t t-b" text-anchor="middle">Sí</text>
+<rect x="450" y="288" width="210" height="60" rx="8" class="c-enl"/>
+<text x="555" y="324" class="t t-b" text-anchor="middle">Sí</text>
+<rect x="670" y="288" width="210" height="60" rx="8" style="fill:var(--warm-soft);stroke:var(--warm)"/>
+<text x="775" y="314" class="t t-b" text-anchor="middle">No</text>
+<text x="775" y="334" class="t t-s" text-anchor="middle">TypeError</text>
+<text x="20" y="382" class="t t-s">La flecha sirve para callbacks (funciones que se pasan a otra): no trae this ni arguments propios.</text>
+</svg></div><figcaption><b>Las tres formas de escribir una función y lo que cambia.</b> Las columnas son la declaración, la expresión y la flecha; las filas, cuatro preguntas. En verde, lo que la forma tiene o permite; en ámbar, lo que no. La flecha es la única que no tiene <code>this</code> ni <code>arguments</code> propios: usa los del código que la rodea. Por eso sirve para pasarla como <i>callback</i> (una función que se le entrega a otra para que la llame después, «función de retorno»), y por eso no sirve como método ni como constructor.</figcaption></figure><div class="prose"><p>Una función flecha no es lo mismo que una <code>lambda</code> de Python: la <code>lambda</code> solo admite una expresión, mientras que el cuerpo de una flecha puede ser un bloque entero entre llaves, con varias instrucciones y su <code>return</code>. Cuando el cuerpo es una sola expresión se pueden omitir las llaves y el <code>return</code>, como en <code>subtotalLinea3</code>.</p><p>Como toda función es un valor, tiene propiedades como cualquier objeto. Dos útiles: <code>name</code>, que guarda su nombre (<code>subtotalLinea3.name</code> da <code>"subtotalLinea3"</code>, porque JavaScript lo toma de la variable donde se guardó), y <code>length</code>, que cuenta cuántos parámetros declara. Guardar funciones en variables y pasarlas como argumentos es la base del estilo funcional del <a href="https://aaramirez.github.io/javascript/05-javascript-funcional.html" target="_blank" rel="noopener">capítulo 5</a>; de dónde viene la idea de función en general está en <a href="https://aaramirez.github.io/fundamentos-programacion/07-funciones.html" target="_blank" rel="noopener">Fundamentos de programación</a>.</p></div></section>
+<section><h2>Parámetros por defecto, el resto (<code>...</code>) y la desestructuración</h2><div class="prose"><p>Los <b>parámetros por defecto</b> (<i>default parameters</i>) dan un valor cuando el argumento no llega o llega como <code>undefined</code>. El <b>parámetro resto</b> (<i>rest parameter</i>, <code>...nombre</code>) junta en un arreglo todos los argumentos que sobran. Y la <b>desestructuración</b> (<i>destructuring</i>) saca piezas de un objeto o de un arreglo directamente en la lista de parámetros. Las tres se combinan en una función que resume un pedido:</p><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">function resumen(</span>
+<span class="ln">  { id, hora, lineas: [primera, ...otras], estado = "pendiente" },</span>
+<span class="ln">  { moneda = "USD" } = {},</span>
+<span class="ln">) {</span>
+<span class="ln">  return `Pedido ${id} (${hora}): ${primera.cantidad} de ${primera.codigo} y ${otras.length} línea(s) más, ${estado}, en ${moneda}`;</span>
+<span class="ln">}</span>
+<span class="ln"></span>
+<span class="ln">resumen(PEDIDOS[0]);</span>
+<span class="ln">// "Pedido 101 (08:15): 10 de P01 y 1 línea(s) más, entregado, en USD"</span></code></pre><button type="button" class="copiar copiar-todo">Copiar</button></div><p>La función recibe un solo objeto y toma de él lo que necesita: <code>id</code> y <code>hora</code> directamente, la primera línea del arreglo <code>lineas</code> en <code>primera</code> y las demás en <code>otras</code> (el resto), y <code>estado</code> con <code>"pendiente"</code> por defecto si el pedido no trae uno. El segundo parámetro es un objeto de opciones con su propio valor por defecto, <code>{}</code>, que permite llamar a la función sin él. Este patrón, un objeto de opciones desestructurado, es la forma habitual en JavaScript de tener «argumentos con nombre».</p><p>Tres detalles que conviene saber. Primero, el valor por defecto solo se usa con <code>undefined</code>: <code>null</code> cuenta como un valor y no lo activa (ese contraste se explicó en el <a href="https://aaramirez.github.io/javascript/02-valores-tipos-y-coercion.html" target="_blank" rel="noopener">capítulo 2</a>). Segundo, un parámetro resto solo puede ir al final. Tercero, y aquí Python se comporta distinto: un valor por defecto <b>se calcula en cada llamada</b>. En Python, <code>def f(x=[])</code> crea la lista una sola vez, al definir la función, y todas las llamadas la comparten; en JavaScript, <code>function f(x = [])</code> crea una lista nueva cada vez. El archivo <code>funciones.mjs</code> lo comprueba con un contador:</p><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">let llamadas = 0;</span>
+<span class="ln">const siguiente = () =&gt; ++llamadas;</span>
+<span class="ln">function etiqueta(texto, numero = siguiente()) {</span>
+<span class="ln">  return `${texto} #${numero}`;</span>
+<span class="ln">}</span>
+<span class="ln">etiqueta("pedido");      // "pedido #1"</span>
+<span class="ln">etiqueta("pedido");      // "pedido #2"</span>
+<span class="ln">etiqueta("pedido", 99);  // "pedido #99": con un argumento, siguiente() ni se llama</span></code></pre><button type="button" class="copiar copiar-todo">Copiar</button></div><p>Antes de que existieran los parámetros resto, las funciones usaban un objeto llamado <code>arguments</code>, parecido a un arreglo pero sin sus métodos. Todavía existe en las funciones normales (no en las flechas), pero el resto de parámetros lo reemplazó en el código nuevo.</p></div></section>
+<section><h2>Alcance global, de función y de bloque</h2><div class="prose"><p>El <b>alcance</b> (<i>scope</i>) es la región del programa donde un nombre existe. Imagina una casa con cuartos. Dentro de un cuarto ves lo que hay en él, y si no lo encuentras ahí, miras en la sala y después en el patio, es decir, hacia afuera. Lo que no puedes hacer es mirar dentro de otro cuarto cerrado. Así funcionan los alcances: cada uno es una caja, las cajas se anidan, y la búsqueda de un nombre empieza en la caja más interna y sube hacia afuera.</p><p>JavaScript tiene tres clases de caja. El <b>alcance global</b> (<i>global scope</i>) es la exterior (en un módulo, que es lo normal hoy, es la caja del módulo; los módulos se explican en el <a href="https://aaramirez.github.io/javascript/08-modulos.html" target="_blank" rel="noopener">capítulo 8</a>). El <b>alcance de función</b> (<i>function scope</i>) nace con cada llamada a una función y contiene sus parámetros y sus variables. El <b>alcance de bloque</b> (<i>block scope</i>) nace con cada par de llaves <code>{ }</code> de un <code>if</code>, un <code>for</code> o un bloque suelto, pero solo para las variables declaradas con <code>let</code> y <code>const</code>.</p><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">const tienda = "Tienda Amparo";                // alcance global (del módulo)</span>
+<span class="ln"></span>
+<span class="ln">function anunciar(pedido) {                    // alcance de la función</span>
+<span class="ln">  const hora = pedido.hora;</span>
+<span class="ln">  if (pedido.estado === "entregado") {         // alcance del bloque</span>
+<span class="ln">    const mensaje = tienda + " entregó el " + pedido.id;</span>
+<span class="ln">    console.log(mensaje, hora);</span>
+<span class="ln">  }</span>
+<span class="ln">  console.log(typeof mensaje);                 // "undefined": mensaje ya no existe aquí</span>
+<span class="ln">}</span></code></pre><button type="button" class="copiar copiar-todo">Copiar</button></div></div><figure class="fig fig-esquema" id="03-diagrama-1"><div class="lienzo"><svg viewBox="0 0 900 430" style="min-width:760px" role="img" aria-label="Cajas de alcance anidadas. La caja exterior es el alcance global, con tienda y la función anunciar. Dentro está la caja de la función anunciar, con pedido y hora. Dentro de ella, la caja del bloque if, con mensaje. Al buscar tienda desde el bloque, el motor mira primero el bloque, luego la función y por último el global, donde la encuentra. Desde fuera de una caja no se ven las variables de las cajas de adentro.">
+<defs>
+<marker id="f03d1-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="fl-muted"/></marker>
+</defs>
+<rect x="20" y="20" width="580" height="390" rx="14" class="d-inet"/>
+<text x="38" y="46" class="t t-b k-inet">Alcance global (en un módulo, el del módulo)</text>
+<text x="38" y="72" class="t t-mono">const tienda = "Tienda Amparo"</text>
+<text x="38" y="94" class="t t-mono">function anunciar(pedido) { … }</text>
+<rect x="50" y="112" width="520" height="278" rx="12" class="c-red"/>
+<text x="68" y="138" class="t t-b k-red">Alcance de la función anunciar</text>
+<text x="68" y="162" class="t t-mono">pedido</text>
+<text x="68" y="184" class="t t-mono">const hora = pedido.hora</text>
+<rect x="80" y="204" width="460" height="164" rx="10" class="c-tra"/>
+<text x="98" y="230" class="t t-b k-tra">Alcance del bloque if (…) { … }</text>
+<text x="98" y="256" class="t t-mono">const mensaje = tienda + " entregó el " + pedido.id</text>
+<text x="98" y="284" class="t t-s t-m">Aquí se ven: mensaje, pedido, hora y tienda.</text>
+<text x="98" y="304" class="t t-s t-m">Los nombres de adentro tapan a los de afuera.</text>
+<text x="98" y="336" class="t t-s t-b">Fuera del if, mensaje ya no existe:</text>
+<text x="98" y="354" class="t t-s t-mono">typeof mensaje  →  "undefined"</text>
+<text x="630" y="46" class="t t-b">Buscar «tienda» desde el bloque</text>
+<rect x="630" y="64" width="250" height="56" rx="8" class="c-tra"/>
+<text x="642" y="86" class="t t-b">① ¿está en el bloque?</text>
+<text x="642" y="106" class="t t-s">No: sigue hacia afuera</text>
+<path d="M755 120V142" class="ln" style="stroke-width:2" marker-end="url(#f03d1-a)"/>
+<rect x="630" y="144" width="250" height="56" rx="8" class="c-red"/>
+<text x="642" y="166" class="t t-b">② ¿está en la función?</text>
+<text x="642" y="186" class="t t-s">No: sigue hacia afuera</text>
+<path d="M755 200V222" class="ln" style="stroke-width:2" marker-end="url(#f03d1-a)"/>
+<rect x="630" y="224" width="250" height="56" rx="8" class="d-inet"/>
+<text x="642" y="246" class="t t-b">③ ¿está en el global?</text>
+<text x="642" y="266" class="t t-s">Sí: «Tienda Amparo»</text>
+<text x="630" y="318" class="t t-s">Si no estuviera en ninguna caja,</text>
+<text x="630" y="336" class="t t-s">el motor lanzaría ReferenceError.</text>
+<text x="630" y="372" class="t t-s t-b">La búsqueda solo va hacia afuera:</text>
+<text x="630" y="390" class="t t-s">una caja no mira dentro de otra.</text>
+</svg></div><figcaption><b>Cajas de alcance anidadas.</b> Cada color es un alcance: el global (gris), el de la función <code>anunciar</code> (azul) y el del bloque <code>if</code> (morado). A la derecha, la búsqueda de <code>tienda</code> desde el interior del bloque: no está en el bloque, no está en la función, está en el global. La búsqueda solo va hacia afuera: desde el global no se ve nada de lo que hay dentro de la función.</figcaption></figure><div class="prose"><p>Esta regla se llama <b>alcance léxico</b> (<i>lexical scope</i>): qué variables ve una función se decide por el lugar donde está <b>escrita</b>, no por quién la llama ni por lo que pasó antes de llamarla. Se puede leer el código y dibujar las cajas sin ejecutarlo. Lo contrario es el alcance dinámico (<i>dynamic scope</i>), que algunos lenguajes antiguos usaron y que se menciona en las preguntas para investigar. La teoría de las ligaduras y del alcance, comparada entre lenguajes, está en <a href="https://aaramirez.github.io/lenguajes-de-programacion/04-ligaduras-y-alcance.html" target="_blank" rel="noopener">Lenguajes de programación</a>.</p><p>Si una caja interior declara un nombre que ya existe afuera, lo <b>sombrea</b>: dentro de ella el nombre se refiere a la variable propia y la exterior queda tapada, sin cambiar. En <code>alcance.mjs</code>, una función declara <code>const impuesto = 0</code> y devuelve <code>0</code>, mientras que afuera <code>impuesto</code> sigue valiendo <code>0.12</code>.</p><p>La diferencia con Python es de fondo: Python tiene alcance de función, pero no de bloque. Una variable creada dentro de un <code>if</code> o de un <code>for</code> de Python sigue existiendo después. En JavaScript, <code>let</code> y <code>const</code> respetan los bloques, y la vieja <code>var</code> (la tercera manera de declarar, vista en el <a href="https://aaramirez.github.io/javascript/02-valores-tipos-y-coercion.html" target="_blank" rel="noopener">capítulo 2</a>) se comporta como Python: respeta las funciones, pero no los bloques. Por eso un <code>for (var i = 0; …)</code> deja <code>i</code> viva después del bucle. Además, una <code>var</code> en el nivel superior de un script suelto (no de un módulo) se convierte en una propiedad del objeto global (<code>window</code> en el navegador); <code>let</code> y <code>const</code> no.</p></div></section>
+<section><h2><i>Hoisting</i> y la zona muerta temporal</h2><div class="prose"><p>Mira este programa:</p><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">console.log(redondear(2.5));   // 3: funciona, aunque la función se escribe después</span>
+<span class="ln">function redondear(x) {</span>
+<span class="ln">  return Math.round(x);</span>
+<span class="ln">}</span></code></pre><button type="button" class="copiar copiar-todo">Copiar</button></div><p>Funciona porque, antes de ejecutar nada, el motor recorre cada alcance y <b>registra sus declaraciones</b>. Eso se conoce como <b>elevación</b> (<i>hoisting</i>), y el nombre engaña: nada se mueve de lugar en el código. Lo que pasa es que los nombres existen desde que se entra en el alcance, aunque su declaración esté más abajo. La especificación de ECMAScript no define <i>hoisting</i> como concepto: lo menciona solo de pasada, en algunas notas (y una de sus producciones se llama <code>HoistableDeclaration</code>), y describe en cambio cómo se crean los nombres al entrar en un alcance; es el término que usa la comunidad, y por eso aparece en todas partes.</p><p>Lo que importa es <b>qué valor tiene el nombre mientras tanto</b>, y depende de cómo se declaró:</p><div class="tbl"><table><thead><tr><th>Declaración</th><th>Existe desde la entrada</th><th>Valor antes de su línea</th></tr></thead><tbody><tr><td><code>function f() {}</code></td><td>Sí</td><td>La función completa, lista para llamar</td></tr><tr><td><code>var x = 1</code></td><td>Sí</td><td><code>undefined</code></td></tr><tr><td><code>let x = 1</code> y <code>const x = 1</code></td><td>Sí, pero sin inicializar</td><td><b>Zona muerta</b>: tocarla lanza <code>ReferenceError</code></td></tr><tr><td><code>class C {}</code></td><td>Sí, pero sin inicializar</td><td>Zona muerta, igual que <code>let</code></td></tr></tbody></table></div><p>La <b>zona muerta temporal</b> (<i>temporal dead zone</i>, TDZ) es el tramo entre el inicio del alcance y la línea donde se declara un <code>let</code>, un <code>const</code> o una <code>class</code>. El nombre ya existe, pero no se puede leer ni escribir, y hacerlo lanza <code>ReferenceError: Cannot access 'propina' before initialization</code>. Ni siquiera <code>typeof</code> se salva de ella (ese operador solo es seguro con nombres que no existen en absoluto, como <code>mensaje</code> fuera del <code>if</code> de la sección anterior). La zona se llama «temporal» porque depende del <b>momento</b> de la ejecución, no del lugar del código.</p><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">function cobrar() {</span>
+<span class="ln">  const saludo = etiqueta();   // funciona: la declaración se elevó completa</span>
+<span class="ln">  var cambio = 5;</span>
+<span class="ln">  let propina = 2;</span>
+<span class="ln">  function etiqueta() { return "Total"; }</span>
+<span class="ln">  return saludo + ": " + (cambio + propina);   // "Total: 7"</span>
+<span class="ln">}</span></code></pre><button type="button" class="copiar copiar-todo">Copiar</button></div><p>Ese <code>var</code> que vale <code>undefined</code> en lugar de lanzar un error es la razón por la que se prefiere <code>let</code> y <code>const</code>: un error que explota en el lugar del problema es mejor que un <code>undefined</code> que viaja por el programa y revienta tres funciones más adelante.</p></div><figure class="fig fig-esquema" id="03-diagrama-2"><div class="lienzo"><svg viewBox="0 0 900 400" style="min-width:760px" role="img" aria-label="Línea de tiempo de una función con tres declaraciones. Al entrar en el alcance, la función declarada con function ya está lista con su cuerpo, la variable declarada con var existe pero vale undefined hasta la línea var cambio = 5, y la variable declarada con let está en la zona muerta temporal, donde leerla lanza ReferenceError, hasta la línea let propina = 2. Después de esas líneas, cambio vale 5 y propina vale 2.">
+<text x="20" y="34" class="t t-s t-b">Qué pasa con cada nombre mientras corre la función</text>
+<path d="M240 70V330" class="vida"/>
+<path d="M470 70V330" class="vida"/>
+<path d="M670 70V330" class="vida"/>
+<path d="M870 70V330" class="vida"/>
+<text x="240" y="60" class="t t-s t-b" text-anchor="middle">entra a la función</text>
+<text x="470" y="60" class="t t-s t-b t-mono" text-anchor="middle">var cambio = 5</text>
+<text x="670" y="60" class="t t-s t-b t-mono" text-anchor="middle">let propina = 2</text>
+<text x="870" y="60" class="t t-s t-b" text-anchor="end">fin</text>
+<text x="20" y="116" class="t t-b t-mono">function etiqueta</text>
+<text x="20" y="134" class="t t-xs t-m">LISTA DESDE EL INICIO</text>
+<rect x="240" y="98" width="630" height="44" rx="6" class="c-enl"/>
+<text x="555" y="125" class="t t-s" text-anchor="middle">disponible con su cuerpo completo: se puede llamar desde la primera línea</text>
+<text x="20" y="206" class="t t-b t-mono">var cambio</text>
+<text x="20" y="224" class="t t-xs t-m">SE ELEVA, SIN VALOR</text>
+<rect x="240" y="188" width="230" height="44" rx="6" class="c-fis"/>
+<text x="355" y="215" class="t t-s t-mono" text-anchor="middle">undefined</text>
+<rect x="470" y="188" width="400" height="44" rx="6" class="c-enl"/>
+<text x="670" y="215" class="t t-s t-mono" text-anchor="middle">5</text>
+<text x="20" y="296" class="t t-b t-mono">let propina</text>
+<text x="20" y="314" class="t t-xs t-m">ZONA MUERTA TEMPORAL</text>
+<rect x="240" y="278" width="430" height="44" rx="6" style="fill:var(--warm-soft);stroke:var(--warm)"/>
+<text x="455" y="305" class="t t-s" text-anchor="middle">existe, pero tocarla lanza ReferenceError</text>
+<rect x="670" y="278" width="200" height="44" rx="6" class="c-enl"/>
+<text x="770" y="305" class="t t-s t-mono" text-anchor="middle">2</text>
+<text x="20" y="372" class="t t-s">Las tres declaraciones se registran al entrar; lo que cambia es cuándo se pueden usar.</text>
+</svg></div><figcaption><b>Tres declaraciones en una misma función, a lo largo del tiempo.</b> Las cuatro líneas verticales son: entrar a la función, la línea <code>var cambio = 5</code>, la línea <code>let propina = 2</code> y el final. La función declarada con <code>function</code> está lista desde la primera línea; <code>var</code> existe pero vale <code>undefined</code> hasta que se ejecuta su línea; <code>let</code> está en zona muerta (ámbar) hasta la suya.</figcaption></figure><div class="lab" id="03-lab-1"><div class="lab-title"><span class="tag">Laboratorio</span><h3>Visualizador de alcances: ejecuta paso a paso y mira las cajas</h3></div><p class="hint">Elige uno de los cinco fragmentos y avanza con «Paso» (o con «Iniciar»). El código resaltado es la línea que está a punto de ejecutarse; a la derecha se dibujan las cajas de cada alcance con sus variables, y la lectura dice qué se puede leer desde ahí. Prueba el de los bloques (mira desaparecer la caja del <code>if</code>), el de <code>hoisting</code> (mira la zona muerta) y los dos bucles: con <code>var</code> las tres flechas comparten una sola <code>i</code>, y con <code>let</code> cada vuelta tiene la suya. Las cajas con borde punteado son las que una closure sigue recordando aunque ya terminaron; eso se explica en la sección siguiente.</p><style>
+[id="03-lab-1"] .j3l1-rot{font:700 .7rem var(--f-display);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);display:block;margin-bottom:6px}
+[id="03-lab-1"] .j3l1-btns button{font-family:var(--f-display)}
+[id="03-lab-1"] .j3l1-btns button:disabled{opacity:.4;cursor:not-allowed}
+[id="03-lab-1"] .j3l1-dos{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:12px;align-items:start}
+[id="03-lab-1"] pre.j3l1-cod{margin:0;padding:8px 0;border:1px solid var(--line);border-radius:10px;background:var(--card);font:500 .8rem/1.65 var(--f-mono);font-variant-ligatures:none;overflow-x:auto;white-space:pre}
+[id="03-lab-1"] .j3l1-lin{display:block;padding:0 12px 0 8px;border-left:3px solid transparent}
+[id="03-lab-1"] .j3l1-lin i{font-style:normal;color:var(--muted);display:inline-block;width:2.2em;text-align:right;margin-right:.7em}
+[id="03-lab-1"] .j3l1-lin.j3l1-ahora{background:var(--accent-soft);border-left-color:var(--accent);font-weight:700}
+[id="03-lab-1"] svg.j3l1-svg{display:block;width:100%;max-width:640px;height:auto;background:var(--card);border:1px solid var(--line);border-radius:10px}
+[id="03-lab-1"] .j3l1-svg text{font-family:var(--f-mono);font-size:12px;fill:var(--ink);font-variant-ligatures:none}
+[id="03-lab-1"] .j3l1-svg .j3l1-ti{font-family:var(--f-display);font-weight:700;font-size:12px}
+[id="03-lab-1"] .j3l1-svg .j3l1-mu{fill:var(--muted)}
+[id="03-lab-1"] .j3l1-svg .j3l1-zm{fill:var(--warm);font-weight:700}
+[id="03-lab-1"] .j3l1-svg .j3l1-un{fill:var(--c-fis);font-weight:700}
+[id="03-lab-1"] .j3l1-d0{fill:var(--d-inet-s);stroke:var(--d-inet);stroke-width:1.6}
+[id="03-lab-1"] .j3l1-d1{fill:var(--c-red-s);stroke:var(--c-red);stroke-width:1.6}
+[id="03-lab-1"] .j3l1-d2{fill:var(--c-tra-s);stroke:var(--c-tra);stroke-width:1.6}
+[id="03-lab-1"] .j3l1-d3{fill:var(--c-apl-s);stroke:var(--c-apl);stroke-width:1.6}
+[id="03-lab-1"] .j3l1-h{fill:var(--card);stroke:var(--c-fis);stroke-width:1.8;stroke-dasharray:5 4}
+[id="03-lab-1"] .readout.texto{display:block;line-height:1.55}
+</style>
+<p class="hint">Cada fragmento corre de verdad en Node; los valores de cada paso se comprobaron contra esa ejecución, y la animación sigue esa traza fija. Elige un fragmento y avanza con «Paso» o con «Iniciar».</p>
+<div>
+  <span class="j3l1-rot">1. Elige un fragmento</span>
+  <div class="btns j3l1-btns" id="j3l1-frag" role="group" aria-label="Fragmento de código"></div>
+</div>
+<div class="j3l1-dos">
+  <pre class="j3l1-cod" id="j3l1-cod" aria-label="Código del fragmento"></pre>
+  <svg class="j3l1-svg" id="j3l1-svg" role="img" aria-label="Cajas de alcance en este paso" viewBox="0 0 440 300"></svg>
+</div>
+<div class="btns j3l1-btns" role="group" aria-label="Controles de la ejecución">
+  <button type="button" id="j3l1-paso">Paso</button>
+  <button type="button" id="j3l1-play">Iniciar</button>
+  <button type="button" id="j3l1-pausa" disabled>Pausa</button>
+  <button type="button" id="j3l1-reset">Reiniciar</button>
+  <span class="hint" id="j3l1-cont" aria-hidden="true"></span>
+</div>
+<div class="readout texto" id="j3l1-out" aria-live="polite"></div></div></section>
+<section><h2>Closures: una función que recuerda dónde nació</h2><div class="analogia"><b>Imagínalo así</b><p>Piensa en una persona que sale de viaje con una mochila. En la mochila lleva lo que necesitaba de la casa donde nació: llaves, documentos, un cuaderno. Aunque la casa quede lejos y se cierre, la mochila sigue con ella, y solo ella puede abrirla. Una <b>closure</b> (<i>closure</i>, clausura) es una función con su mochila: cuando la función sale del lugar donde se creó, se lleva consigo las variables de ese lugar.</p></div><div class="prose"><p>La idea ya está en lo que se vio: una función ve las variables del alcance donde está escrita. La sorpresa viene cuando esa función <b>sale</b> de su alcance. Cuando una función termina, sus variables normalmente se destruyen. Pero si dentro de ella se creó otra función que las usa, y esa otra función sale de la primera (porque se devuelve, o se guarda en una variable), las variables <b>no se destruyen</b>: quedan vivas mientras la función de adentro exista. Esa función, con las variables que recuerda, es la closure.</p><p>La caja del día de Tienda Amparo es el ejemplo. Cada caja necesita llevar la cuenta de lo vendido, y nadie debería poder cambiarla de afuera:</p><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">function crearCaja(nombre) {</span>
+<span class="ln">  let centavos = 0;        // privada: vive en el alcance de crearCaja</span>
+<span class="ln">  let pedidos = 0;</span>
+<span class="ln">  return {</span>
+<span class="ln">    nombre,</span>
+<span class="ln">    registrar(pedido) {</span>
+<span class="ln">      centavos += aCentavos(totalPedido(pedido));</span>
+<span class="ln">      pedidos += 1;</span>
+<span class="ln">      return centavos / 100;</span>
+<span class="ln">    },</span>
+<span class="ln">    total() { return centavos / 100; },</span>
+<span class="ln">    cantidad() { return pedidos; },</span>
+<span class="ln">  };</span>
+<span class="ln">}</span>
+<span class="ln"></span>
+<span class="ln">const manana = crearCaja("mañana");</span>
+<span class="ln">const tarde = crearCaja("tarde");</span></code></pre><button type="button" class="copiar copiar-todo">Copiar</button></div><p><code>crearCaja</code> termina en la última línea de su cuerpo, y sin embargo <code>centavos</code> y <code>pedidos</code> siguen existiendo, porque <code>registrar</code>, <code>total</code> y <code>cantidad</code> los usan. Cada llamada a <code>crearCaja</code> crea <b>su propio</b> par de variables, de modo que <code>manana</code> y <code>tarde</code> no se mezclan. En <code>caja.mjs</code>, los pedidos entregados de antes de las 12:00 (101, 102 y 103) van a la caja de la mañana y el 105 va a la de la tarde: la mañana suma 40,84 USD y la tarde 20,05 USD, que juntas son los 60,89 USD de ventas del día.</p></div><figure class="fig fig-esquema" id="03-diagrama-3"><div class="lienzo"><svg viewBox="0 0 900 440" style="min-width:760px" role="img" aria-label="Una closure guarda su entorno. A la izquierda, las variables globales manana y tarde apuntan cada una a un objeto caja. Cada objeto tiene su método registrar (manana.registrar y tarde.registrar), y cada uno apunta al entorno de la llamada a crearCaja que lo creó. El entorno de la caja de la mañana guarda centavos 4084 y pedidos 3; el de la tarde, centavos 2005 y pedidos 1. El código de registrar es el mismo, pero los entornos son distintos, y siguen vivos aunque las llamadas a crearCaja ya terminaron.">
+<defs>
+<marker id="f03d3-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="fl-muted"/></marker>
+<marker id="f03d3-b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="k-tra"/></marker>
+</defs>
+<text x="20" y="30" class="t t-xs t-m">VARIABLES GLOBALES</text>
+<text x="320" y="30" class="t t-xs t-m">FUNCIONES (EL MISMO CÓDIGO)</text>
+<text x="620" y="30" class="t t-xs t-m">ENTORNOS GUARDADOS</text>
+<rect x="20" y="60" width="200" height="60" rx="8" class="caja"/>
+<text x="36" y="86" class="t t-b t-mono">manana</text>
+<text x="36" y="106" class="t t-s t-m">la caja de la mañana</text>
+<rect x="20" y="230" width="200" height="60" rx="8" class="caja"/>
+<text x="36" y="256" class="t t-b t-mono">tarde</text>
+<text x="36" y="276" class="t t-s t-m">la caja de la tarde</text>
+<rect x="320" y="60" width="220" height="60" rx="8" class="c-red"/>
+<text x="336" y="86" class="t t-b t-mono k-red">manana.registrar</text>
+<text x="336" y="106" class="t t-s">una copia creada por crearCaja</text>
+<rect x="320" y="230" width="220" height="60" rx="8" class="c-red"/>
+<text x="336" y="256" class="t t-b t-mono k-red">tarde.registrar</text>
+<text x="336" y="276" class="t t-s">otra copia creada por crearCaja</text>
+<rect x="620" y="44" width="260" height="92" rx="10" class="c-tra"/>
+<text x="636" y="68" class="t t-b k-tra">Entorno de crearCaja("mañana")</text>
+<text x="636" y="92" class="t t-mono">centavos = 4084</text>
+<text x="636" y="112" class="t t-mono">pedidos  = 3</text>
+<rect x="620" y="214" width="260" height="92" rx="10" class="c-tra"/>
+<text x="636" y="238" class="t t-b k-tra">Entorno de crearCaja("tarde")</text>
+<text x="636" y="262" class="t t-mono">centavos = 2005</text>
+<text x="636" y="282" class="t t-mono">pedidos  = 1</text>
+<path d="M220 90H316" class="ln" style="stroke-width:2" marker-end="url(#f03d3-a)"/>
+<path d="M220 260H316" class="ln" style="stroke-width:2" marker-end="url(#f03d3-a)"/>
+<path d="M540 90H616" class="ln s-tra" style="stroke-width:2.4" marker-end="url(#f03d3-b)"/>
+<path d="M540 260H616" class="ln s-tra" style="stroke-width:2.4" marker-end="url(#f03d3-b)"/>
+<text x="578" y="80" class="t t-xs k-tra" text-anchor="middle">RECUERDA</text>
+<text x="578" y="250" class="t t-xs k-tra" text-anchor="middle">RECUERDA</text>
+<path d="M20 336H880" class="ln ln-d"/>
+<text x="20" y="366" class="t t-b">Las llamadas a crearCaja ya terminaron y salieron de la pila,</text>
+<text x="20" y="386" class="t t-b">pero sus entornos siguen vivos mientras alguna función los recuerde.</text>
+<text x="20" y="414" class="t t-s">Desde fuera, manana.centavos es undefined: la variable no es una propiedad del objeto, es parte del entorno.</text>
+</svg></div><figcaption><b>Dos closures con el mismo código y entornos distintos.</b> A la izquierda, las variables globales <code>manana</code> y <code>tarde</code>. Cada una apunta a un objeto caja con su propio <code>registrar</code>, y cada <code>registrar</code> recuerda el entorno de la llamada a <code>crearCaja</code> que lo creó: uno con <code>centavos = 4084</code> y otro con <code>centavos = 2005</code>. Las llamadas a <code>crearCaja</code> ya terminaron, pero sus entornos siguen vivos mientras alguien los recuerde.</figcaption></figure><div class="prose"><p>Lo que hace especial a este patrón es la <b>privacidad</b>. Desde afuera, <code>manana.centavos</code> da <code>undefined</code>, y <code>Object.keys(manana)</code> solo muestra <code>nombre</code>, <code>registrar</code>, <code>total</code> y <code>cantidad</code>. La única forma de cambiar <code>centavos</code> es pasar por <code>registrar</code>, que es justo lo que la tienda quiere: nadie puede ponerle <code>0</code> a la caja del día por accidente. En Python, esto se escribe con <code>nonlocal</code> (que permite que una función interior cambie una variable de la exterior); en JavaScript no hace falta ninguna palabra especial, porque la función interior ya ve la variable y puede asignarla.</p></div><div class="lab" id="03-lab-3"><div class="lab-title"><span class="tag">Laboratorio</span><h3>Un contador privado hecho con una closure</h3></div><p class="hint">Registra pedidos en la caja de la mañana o en la de la tarde y mira cómo cambia solo el entorno privado de la caja elegida. Después intenta tocar <code>centavos</code> desde afuera: leerla da <code>undefined</code>, y escribirla solo agrega una propiedad nueva al objeto sin cambiar el total. Todo corre con la misma <code>crearCaja</code> de arriba.</p><style>
+[id="03-lab-3"] .j3l3-rot{font:700 .7rem var(--f-display);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);display:block;margin-bottom:6px}
+[id="03-lab-3"] .j3l3-btns button{font-family:var(--f-display);font-size:.84rem}
+[id="03-lab-3"] .j3l3-btns button.j3l3-mono{font-family:var(--f-mono);font-size:.78rem}
+[id="03-lab-3"] svg.j3l3-svg{display:block;width:100%;max-width:640px;height:auto;background:var(--card);border:1px solid var(--line);border-radius:10px}
+[id="03-lab-3"] .j3l3-svg text{font-family:var(--f-mono);font-size:12px;fill:var(--ink);font-variant-ligatures:none}
+[id="03-lab-3"] .j3l3-svg .j3l3-ti{font-family:var(--f-display);font-weight:700}
+[id="03-lab-3"] .j3l3-svg .j3l3-mu{fill:var(--muted)}
+[id="03-lab-3"] .j3l3-svg .j3l3-obj{fill:var(--c-red-s);stroke:var(--c-red);stroke-width:1.6}
+[id="03-lab-3"] .j3l3-svg .j3l3-ent{fill:var(--c-tra-s);stroke:var(--c-tra);stroke-width:1.8;stroke-dasharray:5 4}
+[id="03-lab-3"] .j3l3-svg .j3l3-sel{stroke:var(--accent);stroke-width:3}
+[id="03-lab-3"] .j3l3-svg .j3l3-no{fill:var(--warm);font-weight:700;font-size:14px}
+[id="03-lab-3"] .j3l3-svg .j3l3-extra{fill:var(--warm)}
+[id="03-lab-3"] .readout.texto{display:block;line-height:1.55}
+</style>
+<div>
+  <span class="j3l3-rot">1. Elige un pedido del sábado</span>
+  <div class="btns j3l3-btns" id="j3l3-ped" role="group" aria-label="Pedido a registrar"></div>
+</div>
+<div>
+  <span class="j3l3-rot">2. Elige la caja</span>
+  <div class="btns j3l3-btns" id="j3l3-caja" role="group" aria-label="Caja de destino"></div>
+</div>
+<div class="btns j3l3-btns" role="group" aria-label="Acciones">
+  <button type="button" id="j3l3-reg">Registrar pedido</button>
+  <button type="button" id="j3l3-leer" class="j3l3-mono">leer caja.centavos</button>
+  <button type="button" id="j3l3-escribir" class="j3l3-mono">caja.centavos = 0</button>
+  <button type="button" id="j3l3-claves" class="j3l3-mono">Object.keys(caja)</button>
+  <button type="button" id="j3l3-reset">Reiniciar las cajas</button>
+</div>
+<svg class="j3l3-svg" id="j3l3-svg" role="img" aria-label="Las dos cajas con su entorno privado" viewBox="0 0 440 300"></svg>
+<div class="readout texto" id="j3l3-out" aria-live="polite"></div></div><div class="prose"><p>Las closures aparecen en todas partes, aunque no se las llame así: cada función que se pasa como callback y usa una variable de afuera es una closure. En la sección anterior, el bucle con <code>var</code> tenía el problema de que las tres flechas compartían <b>una</b> <code>i</code>; con <code>let</code>, cada vuelta crea su propia caja y cada flecha recuerda la suya. Es lo que mostraron los dos últimos fragmentos del laboratorio, y lo que imprime <code>alcance.mjs</code>: <code>[3, 3, 3]</code> con <code>var</code> y <code>[0, 1, 2]</code> con <code>let</code>.</p><p>Una advertencia: todas las funciones creadas dentro de una misma llamada comparten el mismo entorno (como <code>registrar</code>, <code>total</code> y <code>cantidad</code>, que ven el mismo <code>centavos</code>). Y una closure mantiene vivas las variables que usa, así que una función de larga vida que recuerda un arreglo enorme lo retiene en memoria. Antes de los módulos, este mismo truco se usaba para esconder el código de cada archivo en una <b>IIFE</b> (<i>immediately invoked function expression</i>, expresión de función invocada de inmediato: una función que se declara y se llama en el mismo sitio); esa historia está en <a href="https://aaramirez.github.io/aplicaciones-web/09-modulos-y-carga-diferida.html" target="_blank" rel="noopener">Aplicaciones web</a>. La teoría de las clausuras en general, en <a href="https://aaramirez.github.io/lenguajes-de-programacion/05-funciones-y-clausuras.html" target="_blank" rel="noopener">Lenguajes de programación</a>.</p></div><div class="practica"><div class="practica-title"><span class="tag">En la terminal</span><h3>Ejecuta el alcance, la zona muerta y la caja de Amparo</h3></div><p>Vas a usar el proyecto <code>tienda-js</code> del capítulo 1 (si no lo tienes, descárgalo de <a href="https://aaramirez.github.io/javascript/tienda-js.zip" target="_blank" rel="noopener">tienda-js.zip</a> y descomprímelo en tu carpeta personal). Necesitas Node.js 22 o más nuevo. Los programas de la carpeta del capítulo imprimen lo que pasa de verdad, incluidos los errores.</p><div class="cmds"><div class="cmd-tabs" role="tablist" aria-label="Sistema operativo"><button type="button" role="tab" data-so="win">Windows</button><button type="button" role="tab" data-so="mac linux">macOS y Linux</button></div><div class="cmd-panel" role="tabpanel" data-so="win"><p class="cmd-nota">Windows (PowerShell)</p><div class="cmd-l"><code>cd $HOME\tienda-js</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>node cap03-funciones-alcance-y-closures/funciones.mjs</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>node cap03-funciones-alcance-y-closures/alcance.mjs</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>node cap03-funciones-alcance-y-closures/caja.mjs</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>npm test</code><button type="button" class="copiar">Copiar</button></div></div><div class="cmd-panel" role="tabpanel" data-so="mac linux"><div class="cmd-l"><code>cd ~/tienda-js</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>node cap03-funciones-alcance-y-closures/funciones.mjs</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>node cap03-funciones-alcance-y-closures/alcance.mjs</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>node cap03-funciones-alcance-y-closures/caja.mjs</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>npm test</code><button type="button" class="copiar">Copiar</button></div></div></div><ol class="steps"><li><span>Lee la salida de <code>funciones.mjs</code>: las tres formas de escribir la función dan <code>2.5</code>, y <code>etiqueta("pedido")</code> muestra que el valor por defecto se calcula en cada llamada.</span></li><li><span>En la salida de <code>alcance.mjs</code>, busca el <code>ReferenceError</code> de la zona muerta y la línea <code>var: [ 3, 3, 3 ]</code>.</span></li><li><span>En la salida de <code>caja.mjs</code>, mira lo que da <code>manana.centavos</code> desde afuera.</span></li><li><span>Abre <code>alcance.mjs</code> (está en la carpeta del capítulo), cambia <code>let propina = 2;</code> por <code>var propina = 2;</code> y vuelve a correr el segundo comando. Es tu propia copia del proyecto, así que no hay riesgo, pero deshaz el cambio al terminar (o haz antes una copia del archivo).</span></li></ol><p><b>Qué observar:</b> <code>alcance.mjs</code> imprime <code>ReferenceError: Cannot access 'propina' before initialization</code> y, justo antes, <code>cambio antes de su var: undefined</code>: la misma situación (leer antes de declarar) da un error con <code>let</code> y un <code>undefined</code> silencioso con <code>var</code>. Después del paso 4, el error desaparece y en su lugar aparece <code>undefined</code>. <code>caja.mjs</code> imprime <code>caja mañana: 3 pedido(s), 40.84 USD</code>, <code>caja tarde: 1 pedido(s), 20.05 USD</code> y <code>juntas: 60.89 USD</code>, y después <code>manana.centavos desde afuera: undefined</code> y las claves visibles <code>[ 'nombre', 'registrar', 'total', 'cantidad' ]</code>: el estado vive en la closure y no en el objeto. <code>npm test</code> corre también las pruebas del capítulo y debe terminar sin fallas.</p></div><div class="ml"><b>En la práctica</b><p><b>Dónde viven las closures hoy.</b> Casi todo el código de interfaz que escribe un equipo es una closure: el manejador de un clic que usa una variable del componente donde nació, la función que se pasa a un temporizador, el <i>callback</i> que recuerda a qué pedido pertenece la respuesta del servidor. Funciones de bibliotecas muy usadas, como la que retrasa una acción hasta que el usuario deja de escribir (<i>debounce</i>), son una closure que guarda un temporizador entre llamada y llamada. Por eso los errores clásicos del oficio son los de este capítulo: un bucle con <code>var</code> que deja a todos los botones con el mismo valor, o una función que recuerda un dato viejo porque se creó antes de que cambiara. Los <i>callbacks</i> y el orden en que se ejecutan se explican en el <a href="https://aaramirez.github.io/javascript/06-event-loop.html" target="_blank" rel="noopener">capítulo 6</a>.</p></div></section>
+<section><h2><code>this</code>: las cuatro reglas y las flechas</h2><div class="analogia"><b>Imagínalo así</b><p>La palabra «yo» no nombra a nadie en particular: nombra a quien la dice. Si Amparo dice «yo» es Amparo, y si lo dice su vecino, es el vecino, aunque la palabra y la frase sean idénticas. <code>this</code> es el «yo» de una función: no está fijado cuando la función se escribe, sino que se decide <b>cuando se la llama</b>, según cómo se la llame.</p></div><div class="prose"><p>Esto es lo contrario del alcance, que se decide al escribir. Dos cosas con apariencia parecida se resuelven de manera opuesta: los nombres de variables, por dónde está escrita la función; <code>this</code>, por cómo se llama. En Python, el equivalente es <code>self</code>, pero ahí es un parámetro explícito que el método recibe por nombre; en JavaScript es una palabra reservada que aparece sola.</p><p>Para saber quién es <code>this</code> en una función normal hay cuatro reglas, numeradas de 1 a 4, que se aplican en este orden (la flecha, que no entra en ellas, es la regla 0):</p><ol class="steps"><li><span><b><code>new</code>.</b> Si se llama con <code>new Pedido(105)</code>, <code>this</code> es el objeto nuevo que <code>new</code> acaba de crear (el <a href="https://aaramirez.github.io/javascript/04-objetos-y-prototipos.html" target="_blank" rel="noopener">capítulo 4</a> explica sus pasos).</span></li><li><span><b>Explícito.</b> Si se llama con <code>call</code>, <code>apply</code> o <code>bind</code>, <code>this</code> es el primer argumento que se les pasó.</span></li><li><span><b>Método.</b> Si se llama como <code>pedido.describir()</code>, <code>this</code> es lo que está <b>antes del punto</b>, aquí <code>pedido</code>.</span></li><li><span><b>Por omisión.</b> Si no se cumple ninguna, <code>this</code> es <code>undefined</code> en <b>modo estricto</b> (<i>strict mode</i>) o el objeto global en modo no estricto.</span></li></ol><p>El <b>modo estricto</b> es una variante del lenguaje, de 2009, que convierte en errores algunas cosas que antes pasaban en silencio; se activa con <code>"use strict"</code>, y ya está activo siempre dentro de los módulos y de las clases. Por eso en el código moderno la regla 4 casi siempre da <code>undefined</code>.</p><p>Las <b>funciones flecha</b> no entran en las reglas: no tienen <code>this</code> propio, así que usan el del código que las rodea, el del lugar donde se escribieron. Es la regla 0 de la figura y del laboratorio, que numeran las reglas igual que este texto (0 flecha, 1 <code>new</code>, 2 explícito, 3 método, 4 por omisión).</p></div><figure class="fig fig-flujo" id="03-diagrama-4"><div class="lienzo"><svg viewBox="0 0 900 540" style="min-width:760px" role="img" aria-label="Árbol de decisión para saber quién es this cuando se llama una función. Las reglas van numeradas de 0 a 4. Regla 0, primera pregunta: ¿es una función flecha? Si sí, this es el de la función que la rodea, donde fue escrita. Si no, regla 1: ¿se llamó con new? Si sí, this es el objeto nuevo. Si no, regla 2: ¿se llamó con call, apply o bind? Si sí, this es el primer argumento. Si no, regla 3: ¿se llamó como objeto punto método? Si sí, this es el objeto que está antes del punto. Si no, regla 4: this es undefined en modo estricto o el objeto global en modo no estricto.">
+<defs>
+<marker id="f03d4-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="fl-muted"/></marker>
+</defs>
+<rect x="20" y="14" width="260" height="36" rx="18" class="caja"/>
+<text x="150" y="37" class="t t-b" text-anchor="middle">Se llama una función</text>
+<path d="M150 50V72" class="ln" style="stroke-width:2" marker-end="url(#f03d4-a)"/>
+
+<path d="M150 74L270 112L150 150L30 112Z" class="c-red"/>
+<text x="20" y="92" class="t t-s t-b">Regla 0</text>
+<text x="150" y="108" class="t t-b" text-anchor="middle">¿Es una</text>
+<text x="150" y="126" class="t t-b" text-anchor="middle">función flecha?</text>
+<path d="M270 112H540" class="ln" style="stroke-width:2" marker-end="url(#f03d4-a)"/>
+<text x="400" y="104" class="t t-s t-b">sí</text>
+<rect x="545" y="88" width="335" height="48" rx="8" class="c-enl"/>
+<text x="560" y="108" class="t t-b">this = el de la función que la rodea</text>
+<text x="560" y="126" class="t t-s">el del lugar donde se escribió</text>
+<path d="M150 150V190" class="ln" style="stroke-width:2" marker-end="url(#f03d4-a)"/>
+<text x="162" y="174" class="t t-s t-b">no</text>
+
+<path d="M150 192L270 230L150 268L30 230Z" class="c-red"/>
+<text x="20" y="210" class="t t-s t-b">Regla 1</text>
+<text x="150" y="226" class="t t-b" text-anchor="middle">¿Se llamó</text>
+<text x="150" y="244" class="t t-b t-mono" text-anchor="middle">con new?</text>
+<path d="M270 230H540" class="ln" style="stroke-width:2" marker-end="url(#f03d4-a)"/>
+<text x="400" y="222" class="t t-s t-b">sí</text>
+<rect x="545" y="206" width="335" height="48" rx="8" class="c-enl"/>
+<text x="560" y="226" class="t t-b">this = el objeto nuevo</text>
+<text x="560" y="244" class="t t-s t-mono">new Pedido(105)</text>
+<path d="M150 268V308" class="ln" style="stroke-width:2" marker-end="url(#f03d4-a)"/>
+<text x="162" y="292" class="t t-s t-b">no</text>
+
+<path d="M150 310L270 348L150 386L30 348Z" class="c-red"/>
+<text x="20" y="328" class="t t-s t-b">Regla 2</text>
+<text x="150" y="338" class="t t-b" text-anchor="middle">¿call, apply</text>
+<text x="150" y="358" class="t t-b" text-anchor="middle">o bind?</text>
+<path d="M270 348H540" class="ln" style="stroke-width:2" marker-end="url(#f03d4-a)"/>
+<text x="400" y="340" class="t t-s t-b">sí</text>
+<rect x="545" y="324" width="335" height="48" rx="8" class="c-enl"/>
+<text x="560" y="344" class="t t-b">this = el primer argumento</text>
+<text x="560" y="362" class="t t-s t-mono">f.call({ id: 103 })</text>
+<path d="M150 386V426" class="ln" style="stroke-width:2" marker-end="url(#f03d4-a)"/>
+<text x="162" y="410" class="t t-s t-b">no</text>
+
+<path d="M150 428L270 466L150 504L30 466Z" class="c-red"/>
+<text x="20" y="446" class="t t-s t-b">Regla 3</text>
+<text x="150" y="456" class="t t-b" text-anchor="middle">¿Se llamó como</text>
+<text x="150" y="476" class="t t-b t-mono" text-anchor="middle">objeto.metodo()?</text>
+<path d="M270 466H540" class="ln" style="stroke-width:2" marker-end="url(#f03d4-a)"/>
+<text x="400" y="458" class="t t-s t-b">sí</text>
+<rect x="545" y="442" width="335" height="48" rx="8" class="c-enl"/>
+<text x="560" y="462" class="t t-b">this = lo que está antes del punto</text>
+<text x="560" y="480" class="t t-s t-mono">pedido.describir()</text>
+<path d="M150 504V526" class="ln ln-d"/>
+<text x="162" y="522" class="t t-s t-b">no</text>
+<text x="20" y="522" class="t t-s t-b">Regla 4</text>
+<rect x="545" y="500" width="335" height="36" rx="8" style="fill:var(--warm-soft);stroke:var(--warm)"/>
+<text x="560" y="523" class="t t-s">undefined (modo estricto) o el objeto global</text>
+<path d="M150 526H540" class="ln ln-d" marker-end="url(#f03d4-a)"/>
+</svg></div><figcaption><b>Quién es <code>this</code>, como árbol de decisión.</b> Las reglas llevan el mismo número que en el texto y en el laboratorio (de 0 a 4). Se hacen las preguntas de arriba abajo y se para en la primera que se cumple: ¿es una flecha?, ¿se llamó con <code>new</code>?, ¿con <code>call</code>, <code>apply</code> o <code>bind</code>?, ¿como <code>objeto.metodo()</code>? Si ninguna, <code>this</code> es <code>undefined</code> (modo estricto) o el objeto global. El resultado de cada pregunta está a la derecha.</figcaption></figure><div class="prose"><p>El error más común con <code>this</code> es sacar un método de su objeto. Mira <code>this.mjs</code>:</p><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">const pedido = {</span>
+<span class="ln">  id: 101,</span>
+<span class="ln">  describir() {</span>
+<span class="ln">    return this === undefined ? "this es undefined" : `this.id = ${this.id}`;</span>
+<span class="ln">  },</span>
+<span class="ln">};</span>
+<span class="ln"></span>
+<span class="ln">pedido.describir();            // "this.id = 101": regla 3</span>
+<span class="ln">const suelta = pedido.describir;</span>
+<span class="ln">suelta();                      // "this es undefined": regla 4</span>
+<span class="ln">[{ id: 102 }].map(pedido.describir);   // ["this es undefined"]: también regla 4</span></code></pre><button type="button" class="copiar copiar-todo">Copiar</button></div><p>Al escribir <code>suelta()</code> no hay nada antes del punto, así que el método <b>ya no sabe</b> de qué pedido salió. Lo mismo pasa al pasar <code>pedido.describir</code> como callback: quien lo llama es <code>map</code>, no <code>pedido</code>. En modo estricto, <code>this.id</code> lanzaría <code>TypeError: Cannot read properties of undefined (reading 'id')</code>; en modo no estricto, <code>this</code> sería el objeto global y <code>this.id</code> daría <code>undefined</code> sin avisar, que es peor. Las salidas son dos: envolver la llamada en una flecha (<code>(p) =&gt; pedido.describir(p)</code>) o atar el método con <code>bind</code>, que se ve en la sección siguiente.</p><p>La flecha, en cambio, es la herramienta para el caso contrario: una función normal dentro de un método recibe su propio <code>this</code> y lo pierde, mientras que una flecha conserva el del método. En <code>this.mjs</code>, <code>conFlecha()</code> devuelve <code>101</code> y <code>conFuncion()</code>, que usa una función normal dentro de <code>map</code>, devuelve <code>undefined</code> (el archivo comprueba <code>this</code> para no lanzar el error).</p></div><div class="lab" id="03-lab-2"><div class="lab-title"><span class="tag">Laboratorio</span><h3>¿Quién es <code>this</code>? La misma función llamada de cinco maneras</h3></div><p class="hint">Elige el modo (estricto o no estricto) y una manera de llamar la función <code>describir</code>. El laboratorio ejecuta de verdad la llamada, dice qué valió <code>this</code> y enciende en la lista de reglas la que lo decidió. Mira qué pasa con la función suelta en cada modo, y cómo la flecha dentro de un método hereda el <code>this</code> del método.</p><style>
+[id="03-lab-2"] .j3l2-rot{font:700 .7rem var(--f-display);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);display:block;margin-bottom:6px}
+[id="03-lab-2"] .j3l2-btns button{font-family:var(--f-mono);font-size:.8rem}
+[id="03-lab-2"] .j3l2-dos{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:12px;align-items:start}
+[id="03-lab-2"] pre.j3l2-cod{margin:0;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);font:500 .8rem/1.6 var(--f-mono);font-variant-ligatures:none;overflow-x:auto;white-space:pre}
+[id="03-lab-2"] .j3l2-cod .j3l2-llama{background:var(--accent-soft);font-weight:700;display:inline-block;width:100%}
+[id="03-lab-2"] .j3l2-cod .j3l2-com{color:var(--muted)}
+[id="03-lab-2"] svg.j3l2-svg{display:block;width:100%;max-width:640px;height:auto;background:var(--card);border:1px solid var(--line);border-radius:10px}
+[id="03-lab-2"] .j3l2-svg text{font-family:var(--f-display);font-size:12.5px;fill:var(--ink)}
+[id="03-lab-2"] .j3l2-svg .j3l2-mo{font-family:var(--f-mono)}
+[id="03-lab-2"] .j3l2-svg .j3l2-mu{fill:var(--muted)}
+[id="03-lab-2"] .j3l2-svg .j3l2-fila{fill:var(--paper);stroke:var(--line);stroke-width:1.4}
+[id="03-lab-2"] .j3l2-svg .j3l2-no{fill:var(--paper);stroke:var(--warm);stroke-width:1.6}
+[id="03-lab-2"] .j3l2-svg .j3l2-si{fill:var(--c-enl-s);stroke:var(--c-enl);stroke-width:2.4}
+[id="03-lab-2"] .j3l2-svg .j3l2-apag{opacity:.4}
+[id="03-lab-2"] .j3l2-res{display:grid;gap:4px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--paper);font:500 .86rem/1.5 var(--f-mono);font-variant-ligatures:none}
+[id="03-lab-2"] .j3l2-res b{color:var(--accent)}
+[id="03-lab-2"] .readout.texto{display:block;line-height:1.55}
+</style>
+<p class="hint">El laboratorio ejecuta de verdad cada llamada en tu navegador, con el modo que elijas, y te dice qué valió <code>this</code> y por qué.</p>
+<div>
+  <span class="j3l2-rot">1. Modo</span>
+  <div class="btns j3l2-btns" id="j3l2-modo" role="group" aria-label="Modo de ejecución"></div>
+</div>
+<div>
+  <span class="j3l2-rot">2. Llama a la misma función de una manera</span>
+  <div class="btns j3l2-btns" id="j3l2-caso" role="group" aria-label="Manera de llamar"></div>
+</div>
+<div class="j3l2-dos">
+  <pre class="j3l2-cod" id="j3l2-cod" aria-label="Código de la llamada"></pre>
+  <svg class="j3l2-svg" id="j3l2-svg" role="img" aria-label="Las reglas de this, revisadas de arriba abajo" viewBox="0 0 440 300"></svg>
+</div>
+<div class="j3l2-res" id="j3l2-res" aria-hidden="true"></div>
+<div class="readout texto" id="j3l2-out" aria-live="polite"></div></div><div class="practica"><div class="practica-title"><span class="tag">En el navegador</span><h3>Mira <code>this</code> y las cajas de una closure en las herramientas de desarrollo</h3></div><p>Vas a usar la consola del navegador y su depurador. Abre una pestaña cualquiera (o <code>about:blank</code>) y las herramientas de desarrollo: F12 o Ctrl+Mayús+J en Chrome y Edge, Cmd+Opción+J en macOS, Ctrl+Mayús+K en Firefox. Pega este código en la consola y pulsa Enter (si repites el ejercicio, recarga la pestaña antes):</p><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">function suelta() { return this; }</span>
+<span class="ln">console.log(suelta() === window);</span>
+<span class="ln">console.log((function () { "use strict"; return this; })());</span>
+<span class="ln"></span>
+<span class="ln">function crearCaja() {</span>
+<span class="ln">  let centavos = 0;</span>
+<span class="ln">  return function registrar(monto) {</span>
+<span class="ln">    debugger;</span>
+<span class="ln">    centavos = centavos + monto;</span>
+<span class="ln">    return centavos;</span>
+<span class="ln">  };</span>
+<span class="ln">}</span>
+<span class="ln">const manana = crearCaja();</span>
+<span class="ln">manana(500);</span></code></pre><button type="button" class="copiar copiar-todo">Copiar</button></div><ol class="steps"><li><span>Mira lo que imprimieron las dos primeras líneas de la consola.</span></li><li><span>Con las herramientas abiertas, la sentencia <code>debugger</code> detiene la ejecución dentro de <code>registrar</code>. En la pestaña <b>Sources</b> (en Firefox, <b>Debugger</b>) mira el panel de alcances, llamado <b>Scope</b> (en Firefox, <b>Scopes</b>).</span></li><li><span>Despliega cada sección: la local, la del cierre (algo como <code>Closure (crearCaja)</code>), la de script y la global.</span></li><li><span>Reanuda la ejecución (F8) y vuelve a escribir <code>manana(1250)</code> en la consola. Cuando se detenga otra vez, mira de nuevo el valor de <code>centavos</code> en la caja de la closure.</span></li></ol><p><b>Qué observar:</b> las dos primeras líneas imprimen <code>true</code> y <code>undefined</code>: una función suelta recibe el objeto global en modo no estricto (la consola es un script suelto) y <code>undefined</code> en modo estricto. En el panel de alcances, la sección local trae <code>monto</code> (y <code>this</code>), la de la closure trae <code>centavos</code> con su valor, y más afuera aparecen dos secciones más. En Chrome, el <code>const manana</code> de la consola está en la sección <b>Script</b>, no en la global, porque <code>let</code> y <code>const</code> de un script no se vuelven propiedades de <code>window</code>; la sección <b>Global</b> muestra <code>crearCaja</code> (una <code>function</code> suelta sí es propiedad de <code>window</code>). Otros navegadores pueden nombrar o repartir esas secciones de otra manera. Son las cajas del visualizador de alcances, dibujadas por el propio navegador. En la segunda parada <code>centavos</code> vale <code>500</code>, no <code>0</code>: la caja que recuerda <code>registrar</code> conservó el valor entre las dos llamadas.</p></div></section>
+<section><h2><code>call</code>, <code>apply</code> y <code>bind</code></h2><div class="prose"><p>Las tres funciones son métodos de <b>toda</b> función, y sirven para decidir <code>this</code> a mano (la regla 2):</p><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">function describir(prefijo) { return `${prefijo}: pedido ${this.id}`; }</span>
+<span class="ln"></span>
+<span class="ln">describir.call({ id: 103 }, "Entregado");      // "Entregado: pedido 103"</span>
+<span class="ln">describir.apply({ id: 104 }, ["Cancelado"]);   // "Cancelado: pedido 104"</span>
+<span class="ln">const atada = describir.bind({ id: 106 });</span>
+<span class="ln">atada("Pendiente");                            // "Pendiente: pedido 106"</span></code></pre><button type="button" class="copiar copiar-todo">Copiar</button></div><p><b><code>call</code></b> ejecuta la función ahora, con <code>this</code> en el primer argumento y los demás argumentos uno por uno. <b><code>apply</code></b> hace lo mismo, pero recibe los argumentos en un arreglo; desde que existe el operador de propagación (<i>spread</i>, <code>describir.call(obj, ...argumentos)</code>) casi no se usa. <b><code>bind</code></b> no ejecuta nada: devuelve una <b>función nueva</b> con <code>this</code> fijo y, opcionalmente, con los primeros argumentos ya puestos (<code>describir.bind(obj, "Entregado")</code>). Es la manera de arreglar el callback perdido: <code>[1, 2].map(pedido.describir.bind(pedido))</code> conserva <code>this</code>.</p><p>Una función atada se queda atada: <code>atada.call({ id: 1 })</code> sigue usando <code>{ id: 106 }</code>, porque <code>bind</code> gana a <code>call</code>. Y <code>new</code> sí le gana a <code>bind</code>: llamar <code>new atada()</code> crea un objeto nuevo y descarta el <code>this</code> atado. Fijar argumentos de antemano con <code>bind</code> es una forma de <b>aplicación parcial</b> (<i>partial application</i>), que se retoma en el <a href="https://aaramirez.github.io/javascript/05-javascript-funcional.html" target="_blank" rel="noopener">capítulo 5</a>.</p><p>Hoy se usan menos que antes, porque las flechas resuelven la mayoría de los casos en que se necesitaba <code>bind</code>, pero siguen apareciendo en bibliotecas y código existente, y entenderlas confirma la regla: <code>this</code> es lo que quien llama decide. Cómo funciona <code>this</code> dentro de una <code>class</code> se verá en el <a href="https://aaramirez.github.io/javascript/04-objetos-y-prototipos.html" target="_blank" rel="noopener">capítulo 4</a>.</p></div></section>
+<section><h2>Lo que te llevas</h2><div class="prose"><p><b>La closure: datos privados que viven junto a la función que los usa.</b> El problema de Tienda Amparo era llevar la cuenta de la caja sin que nadie pudiera cambiarla de afuera, y la respuesta salió de dos ideas de este capítulo. Una función ve las variables del lugar donde está escrita (alcance léxico, en cajas anidadas), y si sale de ese lugar se lleva consigo esas variables (la closure). Por eso <code>crearCaja</code> puede guardar <code>centavos</code> en una variable que nadie más alcanza. Las otras piezas son los detalles que evitan sorpresas: <code>let</code> y <code>const</code> respetan los bloques y tienen zona muerta, <code>var</code> no; las declaraciones de función se elevan completas; y <code>this</code>, a diferencia de las variables, no se decide donde se escribe la función sino cuando se llama, con cuatro reglas y las flechas que no tienen <code>this</code> propio. Con esto, el <a href="https://aaramirez.github.io/javascript/04-objetos-y-prototipos.html" target="_blank" rel="noopener">capítulo 4</a> ya puede explicar los objetos y la cadena de prototipos.</p></div></section>
+<section><h2>Pruébate</h2><div class="quiz"><h3>Pruébate</h3><details><summary>¿Por qué <code>function f(x = [])</code> en JavaScript no tiene el problema de Python de compartir la lista entre llamadas?</summary><p>Porque el valor por defecto se calcula en cada llamada, no una sola vez al definir la función; cada llamada sin argumento recibe un arreglo nuevo.</p></details><details><summary>¿Qué valen <code>typeof mensaje</code> fuera del <code>if</code> donde se declaró un <code>const mensaje</code>, y <code>typeof propina</code> antes de su <code>let propina</code>?</summary><p>Lo primero da <code>"undefined"</code>, porque el nombre no existe en ese alcance. Lo segundo lanza <code>ReferenceError</code>, porque el nombre existe pero está en la zona muerta temporal.</p></details><details><summary>¿Por qué un bucle <code>for (var i = 0; i &lt; 3; i++)</code> que guarda flechas <code>() =&gt; i</code> da <code>[3, 3, 3]</code>, y con <code>let</code> da <code>[0, 1, 2]</code>?</summary><p>Con <code>var</code> hay una sola <code>i</code> para todo el bucle, y las tres flechas la leen cuando ya vale 3. Con <code>let</code> cada vuelta tiene su propia <code>i</code>, y cada flecha recuerda la de su vuelta.</p></details><details><summary>¿Por qué <code>manana.centavos</code> da <code>undefined</code> si <code>registrar</code> puede cambiarlo?</summary><p>Porque <code>centavos</code> no es una propiedad del objeto: es una variable del entorno de <code>crearCaja</code>, que solo ven las funciones creadas dentro de ella, como <code>registrar</code>, <code>total</code> y <code>cantidad</code>.</p></details><details><summary>En <code>const suelta = pedido.describir; suelta()</code>, ¿por qué <code>this</code> ya no es <code>pedido</code>?</summary><p>Porque <code>this</code> se decide al llamar, y <code>suelta()</code> no tiene nada antes del punto. Se aplica la regla por omisión: <code>undefined</code> en modo estricto o el objeto global en modo no estricto.</p></details><details><summary>¿Por qué <code>atada.call({ id: 1 })</code> no cambia el <code>this</code> de una función creada con <code>bind</code>?</summary><p>Porque <code>bind</code> devuelve una función con <code>this</code> fijo para siempre; <code>call</code> y <code>apply</code> no pueden cambiarlo. Solo <code>new</code> lo ignora.</p></details></div></section>
+<section><h2>Para investigar</h2><div class="investiga"><h3>Para investigar</h3><p class="hint">Estas preguntas no se responden en el capítulo: búscalas por tu cuenta.</p><ol><li>¿Qué cambia el modo estricto (<code>"use strict"</code>), además de lo que pasa con <code>this</code>?<small>Pista: busca «strict mode changes JavaScript».</small></li><li>¿Qué son <code>WeakRef</code> y <code>FinalizationRegistry</code>, y por qué el momento en que se recoge la memoria no se puede predecir?<small>Pista: busca «WeakRef FinalizationRegistry JavaScript».</small></li><li>¿Qué es el alcance dinámico (<i>dynamic scope</i>) y en qué se diferencia del léxico?<small>Pista: busca «lexical vs dynamic scope».</small></li><li>¿Cuándo libera el motor la memoria de las variables que recuerda una closure?<small>Pista: busca «JavaScript garbage collection closures».</small></li><li>¿Qué es la currificación (<i>currying</i>) y qué relación tiene con <code>bind</code>?<small>Pista: busca «currying vs partial application».</small></li></ol></div></section>
+<section><h2>Para saber más</h2><div class="vids"><span>Para saber más</span><a class="vid" href="https://developer.mozilla.org/es/docs/Web/JavaScript/Closures" target="_blank" rel="noopener">Closures <small>la guía de MDN (<i>MDN Web Docs</i>, la documentación web de Mozilla) sobre closures, con el alcance léxico y los errores clásicos, en español</small></a><a class="vid" href="https://developer.mozilla.org/es/docs/Web/JavaScript/Reference/Operators/this" target="_blank" rel="noopener">this <small>la referencia de MDN con todos los casos de <code>this</code>, en español</small></a><a class="vid" href="https://developer.mozilla.org/es/docs/Glossary/Hoisting" target="_blank" rel="noopener">Elevación (<i>hoisting</i>) <small>el glosario de MDN, con la zona muerta temporal, en español</small></a><a class="vid" href="https://developer.mozilla.org/es/docs/Web/JavaScript/Reference/Functions/Arrow_functions" target="_blank" rel="noopener">Funciones flecha <small>lo que tienen y lo que no, en español</small></a><a class="vid" href="https://es.javascript.info/closure" target="_blank" rel="noopener">Ámbito de variables, closure <small>el capítulo de javascript.info sobre alcance léxico y entornos, con ejemplos paso a paso, en español</small></a></div></section>
+<label class="got"><input type="checkbox" id="got"> Lo tengo claro</label>
+<nav class="pager" id="pager" aria-label="Capítulo anterior y siguiente"></nav>
+</main>
+</div>
+<footer><span>Generado, editado y curado por <a href="https://www.linkedin.com/in/alexander-ramirez-morales/" target="_blank" rel="noopener">Alexander A. Ramírez M.</a></span><span>El contenido se comparte bajo la licencia <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.es" target="_blank" rel="noopener">CC BY-SA 4.0, Atribución/Reconocimiento-CompartirIgual 4.0 Internacional</a>.</span><span>© 2002–<span data-anio>2026</span> Alexander A. Ramírez M. · <a href="https://www.linkedin.com/in/alexander-ramirez-morales/" target="_blank" rel="noopener">LinkedIn</a> · <a href="https://github.com/aaramirez" target="_blank" rel="noopener">GitHub</a></span><script>document.querySelectorAll('[data-anio]').forEach(function (e) { e.textContent = new Date().getFullYear(); });</script></footer>
+</div>
+<script src="assets/lab.js"></script>
+<script>
+(function(){
+  const raiz=document.querySelector('[id="03-lab-1"]');
+  const $=s=>raiz.querySelector(s);
+/*DATOS*/
+// Cada paso: antes = línea que está a punto de ejecutarse (cobrar+1 = fin del fragmento).
+// cajas = cadena de alcances, de la más exterior a la más interior; h = cajas ya terminadas que una closure recuerda.
+// Una variable es [nombre, valor mostrado, expresión que se evalúa, resultado esperado, derivado].
+// Resultado esperado: "@zona" = zona muerta temporal, "@fuera" = el nombre no existe desde ahí.
+const FRAGMENTOS=[
+{id:'bloques',titulo:'Bloques y funciones',codigo:[
+'const tienda = "Amparo";',
+'function anunciar(pedido) {',
+'  const hora = pedido.hora;',
+'  if (pedido.estado === "entregado") {',
+'    const mensaje = tienda + " entregó el " + pedido.id;',
+'    console.log(mensaje, hora);',
+'  }',
+'  console.log(typeof mensaje);',
+'}',
+'anunciar({ id: 101, hora: "08:15", estado: "entregado" });'],
+pasos:[
+{antes:10,cajas:[{t:'global',v:[['tienda','"Amparo"'],['anunciar','ƒ']]}],
+ nota:'Se crea el alcance global: tienda ya tiene valor y anunciar ya es una función. Ahora se llama a anunciar.'},
+{antes:3,cajas:[{t:'global',v:[['tienda','"Amparo"'],['anunciar','ƒ']]},{t:'función anunciar',v:[['pedido','{ id: 101, … }','pedido.id','101'],['hora','zona muerta','hora','@zona']]}],
+ nota:'La llamada crea su propia caja: pedido ya vale, pero hora (un const) existe sin valor hasta su línea. Leerla ahora lanzaría ReferenceError.'},
+{antes:5,cajas:[{t:'global',v:[['tienda','"Amparo"'],['anunciar','ƒ']]},{t:'función anunciar',v:[['pedido','{ id: 101, … }','pedido.id','101'],['hora','"08:15"']]},{t:'bloque if',v:[['mensaje','zona muerta','mensaje','@zona']]}],
+ nota:'hora ya tiene valor. Entrar en el if crea la caja del bloque: mensaje existe, pero todavía sin valor.'},
+{antes:6,cajas:[{t:'global',v:[['tienda','"Amparo"'],['anunciar','ƒ']]},{t:'función anunciar',v:[['pedido','{ id: 101, … }','pedido.id','101'],['hora','"08:15"']]},{t:'bloque if',v:[['mensaje','"Amparo entregó el 101"']]}],
+ nota:'La línea 5 buscó tienda hacia afuera (bloque, función, global) y la encontró en la tercera caja.'},
+{antes:8,cajas:[{t:'global',v:[['tienda','"Amparo"'],['anunciar','ƒ']]},{t:'función anunciar',v:[['pedido','{ id: 101, … }','pedido.id','101'],['hora','"08:15"']]}],fuera:['mensaje'],
+ nota:'El bloque terminó y su caja desapareció: mensaje ya no existe desde aquí. typeof mensaje da "undefined" en lugar de un error.'},
+{antes:11,cajas:[{t:'global',v:[['tienda','"Amparo"'],['anunciar','ƒ']]}],fuera:['pedido','hora','mensaje'],
+ nota:'La función terminó: sus cajas se destruyen, porque ninguna función las recuerda. Desde el global no se ve nada de lo de adentro.'}
+]},
+{id:'hoisting',titulo:'Hoisting y zona muerta',codigo:[
+'function cobrar() {',
+'  const saludo = etiqueta();',
+'  var cambio = 5;',
+'  let propina = 2;',
+'  function etiqueta() { return "Total"; }',
+'  return saludo + ": " + (cambio + propina);',
+'}',
+'cobrar();'],
+pasos:[
+{antes:2,cajas:[{t:'global',v:[['cobrar','ƒ']]},{t:'función cobrar',v:[['etiqueta','ƒ'],['saludo','zona muerta','saludo','@zona'],['cambio','undefined'],['propina','zona muerta','propina','@zona']]}],
+ nota:'Al entrar en cobrar se registran todas las declaraciones. etiqueta ya es una función completa; var cambio existe y vale undefined; saludo y propina están en zona muerta.'},
+{antes:3,cajas:[{t:'global',v:[['cobrar','ƒ']]},{t:'función cobrar',v:[['etiqueta','ƒ'],['saludo','"Total"'],['cambio','undefined'],['propina','zona muerta','propina','@zona']]}],
+ nota:'La línea 2 pudo llamar a etiqueta antes de su declaración, porque las declaraciones de función se elevan con su cuerpo. cambio sigue en undefined.'},
+{antes:5,cajas:[{t:'global',v:[['cobrar','ƒ']]},{t:'función cobrar',v:[['etiqueta','ƒ'],['saludo','"Total"'],['cambio','5'],['propina','2']]}],
+ nota:'Las líneas 3 y 4 dieron valor a cambio y a propina. Leer propina antes de la línea 4 habría lanzado: Cannot access \'propina\' before initialization.'},
+{antes:9,cajas:[{t:'global',v:[['cobrar','ƒ']]}],fuera:['etiqueta','saludo','cambio','propina'],
+ nota:'cobrar devolvió "Total: 7". Sus nombres desaparecen con su caja.'}
+]},
+{id:'closure',titulo:'Una closure',codigo:[
+'function crearCaja() {',
+'  let centavos = 0;',
+'  return function registrar(monto) {',
+'    centavos = centavos + monto;',
+'    return centavos;',
+'  };',
+'}',
+'const manana = crearCaja();',
+'manana(500);',
+'manana(1250);'],
+pasos:[
+{antes:3,cajas:[{t:'global',v:[['crearCaja','ƒ'],['manana','zona muerta','manana','@zona']]},{t:'llamada a crearCaja',v:[['centavos','0']]}],
+ nota:'crearCaja se está ejecutando: su caja tiene centavos en 0. Todavía no devolvió nada, así que manana está en zona muerta.'},
+{antes:9,cajas:[{t:'global',v:[['crearCaja','ƒ'],['manana','ƒ registrar','manana','ƒ']]}],
+ h:[{t:'llamada a crearCaja (ya terminó)',v:[['centavos','0','centavos','0',true]]}],
+ nota:'crearCaja terminó, pero su caja NO se destruyó: la función registrar, que está en manana, la recuerda. Desde el global no se puede escribir centavos, pero registrar sí.'},
+{antes:4,cajas:[{t:'global',v:[['crearCaja','ƒ'],['manana','ƒ registrar','manana','ƒ']]},{t:'llamada a crearCaja',v:[['centavos','0']]},{t:'llamada a registrar',v:[['monto','500']]}],
+ nota:'manana(500) crea una caja nueva para registrar, y dentro de ella se ve la caja recordada: centavos sigue en 0.'},
+{antes:5,cajas:[{t:'global',v:[['crearCaja','ƒ'],['manana','ƒ registrar','manana','ƒ']]},{t:'llamada a crearCaja',v:[['centavos','500']]},{t:'llamada a registrar',v:[['monto','500']]}],
+ nota:'La línea 4 cambió centavos en la caja recordada, no en una copia: ahora vale 500.'},
+{antes:4,cajas:[{t:'global',v:[['crearCaja','ƒ'],['manana','ƒ registrar','manana','ƒ']]},{t:'llamada a crearCaja',v:[['centavos','500']]},{t:'llamada a registrar',v:[['monto','1250']]}],
+ nota:'Segunda llamada: la caja de la primera llamada a registrar (monto 500) ya se destruyó, pero la de crearCaja sigue ahí con el 500 guardado.'},
+{antes:5,cajas:[{t:'global',v:[['crearCaja','ƒ'],['manana','ƒ registrar','manana','ƒ']]},{t:'llamada a crearCaja',v:[['centavos','1750']]},{t:'llamada a registrar',v:[['monto','1250']]}],
+ nota:'centavos ahora es 1750. El estado vive en la closure, entre una llamada y otra.'},
+{antes:11,cajas:[{t:'global',v:[['crearCaja','ƒ'],['manana','ƒ registrar','manana','ƒ']]}],
+ h:[{t:'llamada a crearCaja (ya terminó)',v:[['centavos','1750','centavos','1750',true]]}],
+ nota:'Al final, la caja de crearCaja sigue viva con 1750, guardada por registrar. Mientras manana exista, esa caja no se libera.'}
+]},
+{id:'var',titulo:'Un bucle con var',codigo:[
+'const acciones = [];',
+'for (var i = 0; i < 3; i++) {',
+'  acciones.push(() => i);',
+'}',
+'acciones.map((f) => f());'],
+pasos:[
+{antes:3,cajas:[{t:'global',v:[['acciones','[ ]  (0 funciones)','acciones.length','0'],['i','0']]}],
+ nota:'var i vive en una sola caja, la de la función o la del global. Primera vuelta: i vale 0.'},
+{antes:3,cajas:[{t:'global',v:[['acciones','[ƒ]  (1 función)','acciones.length','1'],['i','1']]}],
+ nota:'Segunda vuelta: es la misma variable i, que ahora vale 1. La flecha de la vuelta anterior no guardó el 0: guardó la variable.'},
+{antes:3,cajas:[{t:'global',v:[['acciones','[ƒ, ƒ]  (2 funciones)','acciones.length','2'],['i','2']]}],
+ nota:'Tercera vuelta: i vale 2. Hasta aquí, dos flechas apuntan a la misma i.'},
+{antes:5,cajas:[{t:'global',v:[['acciones','[ƒ, ƒ, ƒ]  (3 funciones)','acciones.length','3'],['i','3']]}],
+ nota:'El bucle terminó con i en 3. Las tres flechas leen esa única i: acciones.map(f => f()) da [3, 3, 3].'}
+]},
+{id:'let',titulo:'Un bucle con let',codigo:[
+'const acciones = [];',
+'for (let i = 0; i < 3; i++) {',
+'  acciones.push(() => i);',
+'}',
+'acciones.map((f) => f());'],
+pasos:[
+{antes:3,cajas:[{t:'global',v:[['acciones','[ ]  (0 funciones)','acciones.length','0']]},{t:'vuelta 1 del for',v:[['i','0']]}],
+ nota:'Con let, cada vuelta del for crea su propia caja con su propia i. Primera vuelta: i vale 0.'},
+{antes:3,cajas:[{t:'global',v:[['acciones','[ƒ]  (1 función)','acciones.length','1']]},{t:'vuelta 2 del for',v:[['i','1']]}],
+ h:[{t:'vuelta 1 (terminó)',v:[['i','0','acciones[0]()','0']]}],
+ nota:'La vuelta 1 terminó, pero su caja sigue viva: la flecha que se guardó en acciones la recuerda, con su i en 0.'},
+{antes:3,cajas:[{t:'global',v:[['acciones','[ƒ, ƒ]  (2 funciones)','acciones.length','2']]},{t:'vuelta 3 del for',v:[['i','2']]}],
+ h:[{t:'vuelta 1 (terminó)',v:[['i','0','acciones[0]()','0']]},{t:'vuelta 2 (terminó)',v:[['i','1','acciones[1]()','1']]}],
+ nota:'Tercera vuelta: otra caja nueva con i en 2. Las cajas de las vueltas anteriores siguen en 0 y en 1.'},
+{antes:5,cajas:[{t:'global',v:[['acciones','[ƒ, ƒ, ƒ]  (3 funciones)','acciones.length','3']]}],
+ h:[{t:'vuelta 1 (terminó)',v:[['i','0','acciones[0]()','0']]},{t:'vuelta 2 (terminó)',v:[['i','1','acciones[1]()','1']]},{t:'vuelta 3 (terminó)',v:[['i','2','acciones[2]()','2']]}],
+ nota:'Cada flecha recuerda su propia caja: acciones.map(f => f()) da [0, 1, 2]. Por eso let en un bucle arregla la trampa de var.'}
+]}
+];
+/*FIN-DATOS*/
+  let fi=0,paso=0,jugando=false,ultimo=0,raf=0;
+  const NS='http://www.w3.org/2000/svg';
+  function el(tag,attrs,texto){
+    const e=document.createElementNS(NS,tag);
+    for(const k in attrs)e.setAttribute(k,attrs[k]);
+    if(texto!==undefined)e.textContent=texto;
+    return e;
+  }
+  const FILA=20,TIT=26,PAD=8,SEP=6,ANCHO=440;
+  function altoCaja(cajas,i){
+    const c=cajas[i];
+    let h=TIT+c.v.length*FILA+PAD;
+    if(i<cajas.length-1)h+=SEP+altoCaja(cajas,i+1);
+    return h;
+  }
+  function altoPaso(p){
+    let h=8+altoCaja(p.cajas,0);
+    (p.h||[]).forEach(b=>{h+=10+TIT+b.v.length*FILA+PAD;});
+    if(p.fuera)h+=26;
+    return h+8;
+  }
+  function filas(g,c,x,y,w){
+    c.v.forEach((v,k)=>{
+      const yy=y+TIT+k*FILA+14;
+      g.appendChild(el('text',{x:x+12,y:yy},v[0]));
+      const t=el('text',{x:x+w-12,y:yy,'text-anchor':'end'},v[1]);
+      if(v[1]==='zona muerta')t.setAttribute('class','j3l1-zm');
+      else if(v[1]==='undefined')t.setAttribute('class','j3l1-un');
+      g.appendChild(t);
+    });
+  }
+  function dibujarCaja(g,cajas,i,x,y,w){
+    const c=cajas[i],h=altoCaja(cajas,i);
+    g.appendChild(el('rect',{x:x,y:y,width:w,height:h,rx:10,class:'j3l1-d'+Math.min(i,3)}));
+    g.appendChild(el('text',{x:x+12,y:y+17,class:'j3l1-ti'},c.t));
+    filas(g,c,x,y,w);
+    if(i<cajas.length-1)dibujarCaja(g,cajas,i+1,x+12,y+TIT+c.v.length*FILA+SEP,w-24);
+  }
+  function dibujar(){
+    const F=FRAGMENTOS[fi],p=F.pasos[paso];
+    const alto=Math.max.apply(null,F.pasos.map(altoPaso));
+    const svg=$('#j3l1-svg');
+    svg.textContent='';
+    svg.setAttribute('viewBox','0 0 '+ANCHO+' '+alto);
+    const g=el('g',{});
+    svg.appendChild(g);
+    let y=8;
+    dibujarCaja(g,p.cajas,0,8,y,ANCHO-16);
+    y+=altoCaja(p.cajas,0);
+    (p.h||[]).forEach(b=>{
+      y+=10;
+      const h=TIT+b.v.length*FILA+PAD;
+      g.appendChild(el('rect',{x:8,y:y,width:ANCHO-16,height:h,rx:10,class:'j3l1-h'}));
+      g.appendChild(el('text',{x:20,y:y+17,class:'j3l1-ti'},b.t));
+      filas(g,b,8,y,ANCHO-16);
+      y+=h;
+    });
+    if(p.fuera){
+      g.appendChild(el('text',{x:12,y:y+20,class:'j3l1-mu'},'No existe desde aquí: '+p.fuera.join(', ')));
+    }
+  }
+  function codigo(){
+    const F=FRAGMENTOS[fi],p=F.pasos[paso];
+    const pre=$('#j3l1-cod');
+    pre.textContent='';
+    F.codigo.forEach((l,k)=>{
+      const s=document.createElement('span');
+      s.className='j3l1-lin'+(p.antes===k+1?' j3l1-ahora':'');
+      const n=document.createElement('i');n.textContent=String(k+1);
+      s.appendChild(n);
+      s.appendChild(document.createTextNode(l||' '));
+      pre.appendChild(s);
+    });
+  }
+  function lectura(){
+    const F=FRAGMENTOS[fi],p=F.pasos[paso];
+    const cadena=p.cajas.slice().reverse();
+    const ven=[],muertas=[];
+    cadena.forEach(c=>c.v.forEach(v=>{(v[1]==='zona muerta'?muertas:ven).push(v[0]);}));
+    let t=p.nota+' ';
+    t+='Desde aquí se pueden leer: '+(ven.length?ven.join(', '):'nada')+'.';
+    if(muertas.length)t+=' En zona muerta: '+muertas.join(', ')+'.';
+    if(p.antes>F.codigo.length)t='Fin del fragmento. '+t;
+    $('#j3l1-out').innerHTML='';
+    const sp=document.createElement('span');sp.textContent=t;
+    $('#j3l1-out').appendChild(sp);
+  }
+  function botones(){
+    const cont=$('#j3l1-frag');
+    cont.textContent='';
+    FRAGMENTOS.forEach((F,k)=>{
+      const b=document.createElement('button');b.type='button';b.textContent=F.titulo;
+      b.setAttribute('aria-pressed',k===fi?'true':'false');
+      b.addEventListener('click',()=>{detener();fi=k;paso=0;botones();pintar();});
+      cont.appendChild(b);
+    });
+  }
+  function pintar(){
+    const F=FRAGMENTOS[fi];
+    codigo();dibujar();lectura();
+    $('#j3l1-cont').textContent='Paso '+(paso+1)+' de '+F.pasos.length;
+    const fin=paso>=F.pasos.length-1;
+    $('#j3l1-paso').disabled=fin;
+    $('#j3l1-play').disabled=jugando||fin;
+    $('#j3l1-pausa').disabled=!jugando;
+  }
+  function avanzar(){
+    const F=FRAGMENTOS[fi];
+    if(paso<F.pasos.length-1){paso++;pintar();}
+    if(paso>=F.pasos.length-1)detener();
+  }
+  function detener(){
+    jugando=false;
+    if(raf)cancelAnimationFrame(raf);
+    raf=0;
+    pintar();
+  }
+  function tick(ahora){
+    if(!jugando)return;
+    if(!ultimo)ultimo=ahora;
+    if(ahora-ultimo>=1700){ultimo=ahora;avanzar();}
+    if(jugando)raf=requestAnimationFrame(tick);
+  }
+  $('#j3l1-paso').addEventListener('click',()=>{detener();avanzar();});
+  $('#j3l1-play').addEventListener('click',()=>{
+    if(paso>=FRAGMENTOS[fi].pasos.length-1)paso=0;
+    jugando=true;ultimo=0;pintar();
+    raf=requestAnimationFrame(tick);
+  });
+  $('#j3l1-pausa').addEventListener('click',detener);
+  $('#j3l1-reset').addEventListener('click',()=>{jugando=false;if(raf)cancelAnimationFrame(raf);raf=0;paso=0;pintar();});
+  botones();pintar();
+  // Si cambia el tema (claro u oscuro), los colores salen de variables CSS y el SVG se adapta solo.
+})();
+</script>
+<script>
+(function(){
+  const raiz=document.querySelector('[id="03-lab-3"]');
+  const $=s=>raiz.querySelector(s);
+  // Datos y reglas de la tienda (los mismos de tienda.mjs).
+  const PRODUCTOS=[
+    {codigo:'P01',nombre:'Pan',precio:0.25,existencias:120},
+    {codigo:'P02',nombre:'Leche',precio:1.10,existencias:30},
+    {codigo:'P03',nombre:'Huevos (docena)',precio:2.40,existencias:15},
+    {codigo:'P04',nombre:'Arroz (kilo)',precio:1.35,existencias:40},
+    {codigo:'P05',nombre:'Café (250 g)',precio:3.80,existencias:12},
+    {codigo:'P06',nombre:'Azúcar (kilo)',precio:1.20,existencias:25},
+    {codigo:'P07',nombre:'Jabón',precio:0.90,existencias:20},
+    {codigo:'P08',nombre:'Gaseosa (2 litros)',precio:1.75,existencias:18}
+  ];
+  const PEDIDOS=[
+    {id:101,hora:'08:15',lineas:[{codigo:'P01',cantidad:10},{codigo:'P02',cantidad:2}],pago:'efectivo',estado:'entregado'},
+    {id:102,hora:'09:05',lineas:[{codigo:'P03',cantidad:1},{codigo:'P05',cantidad:2},{codigo:'P06',cantidad:1}],pago:'transferencia',estado:'entregado'},
+    {id:103,hora:'10:40',lineas:[{codigo:'P04',cantidad:5},{codigo:'P05',cantidad:3},{codigo:'P08',cantidad:2}],pago:'transferencia',estado:'entregado'},
+    {id:104,hora:'11:20',lineas:[{codigo:'P02',cantidad:3},{codigo:'P07',cantidad:2}],pago:'efectivo',estado:'cancelado'},
+    {id:105,hora:'12:10',lineas:[{codigo:'P08',cantidad:6},{codigo:'P01',cantidad:20},{codigo:'P06',cantidad:2}],pago:'efectivo',estado:'entregado'},
+    {id:106,hora:'16:30',lineas:[{codigo:'P03',cantidad:2},{codigo:'P02',cantidad:4}],pago:'transferencia',estado:'pendiente'}
+  ];
+  const IMPUESTO=0.12,DESCUENTO=0.05,UMBRAL_DESCUENTO=20;
+  const buscarProducto=codigo=>PRODUCTOS.find(p=>p.codigo===codigo);
+  const aCentavos=usd=>Math.round(usd*100);
+  function subtotalPedido(pedido){
+    const centavos=pedido.lineas.reduce((suma,l)=>suma+aCentavos(buscarProducto(l.codigo).precio)*l.cantidad,0);
+    return centavos/100;
+  }
+  function totalPedido(pedido){
+    const sub=aCentavos(subtotalPedido(pedido));
+    const conDescuento=sub>=UMBRAL_DESCUENTO*100?sub*(1-DESCUENTO):sub;
+    return Math.round(conDescuento*(1+IMPUESTO))/100;
+  }
+  // La closure del capítulo: centavos y pedidos solo existen dentro de crearCaja.
+  function crearCaja(nombre){
+    let centavos=0;
+    let pedidos=0;
+    return {
+      nombre,
+      registrar(pedido){centavos+=aCentavos(totalPedido(pedido));pedidos+=1;return centavos/100;},
+      total(){return centavos/100;},
+      cantidad(){return pedidos;}
+    };
+  }
+  const usd=n=>n.toFixed(2).replace('.',',')+' USD';
+  let cajas,ped=0,sel=0,tocadas;
+  function nuevas(){cajas=[crearCaja('mañana'),crearCaja('tarde')];tocadas=[false,false];}
+  nuevas();
+  const NS='http://www.w3.org/2000/svg';
+  function el(tag,attrs,texto){
+    const e=document.createElementNS(NS,tag);
+    for(const k in attrs)e.setAttribute(k,attrs[k]);
+    if(texto!==undefined)e.textContent=texto;
+    return e;
+  }
+  function botones(cont,items,actual,alElegir){
+    cont.textContent='';
+    items.forEach(([k,txt])=>{
+      const b=document.createElement('button');b.type='button';b.textContent=txt;
+      b.setAttribute('aria-pressed',k===actual?'true':'false');
+      b.addEventListener('click',()=>alElegir(k));
+      cont.appendChild(b);
+    });
+  }
+  function dibujar(marca){
+    const svg=$('#j3l3-svg');
+    svg.textContent='';
+    svg.setAttribute('viewBox','0 0 440 290');
+    cajas.forEach((c,i)=>{
+      const y=8+i*140;
+      const g=el('g',{});
+      g.appendChild(el('rect',{x:8,y:y,width:424,height:128,rx:10,class:'j3l3-obj'+(i===sel?' j3l3-sel':'')}));
+      g.appendChild(el('text',{x:20,y:y+20,class:'j3l3-ti'},'Caja de la '+c.nombre+' (el objeto que ve el resto del programa)'));
+      ['registrar(pedido)','total()','cantidad()'].forEach((m,k)=>g.appendChild(el('text',{x:20,y:y+44+k*18},m)));
+      g.appendChild(el('rect',{x:196,y:y+30,width:224,height:84,rx:8,class:'j3l3-ent'}));
+      g.appendChild(el('text',{x:206,y:y+48,class:'j3l3-ti'},'Entorno privado'));
+      g.appendChild(el('text',{x:206,y:y+72},'centavos = '+Math.round(c.total()*100)));
+      g.appendChild(el('text',{x:206,y:y+92},'pedidos  = '+c.cantidad()));
+      if(tocadas[i])g.appendChild(el('text',{x:20,y:y+108,class:'j3l3-extra'},'+ extra: centavos = 0'));
+      svg.appendChild(g);
+    });
+    if(marca!==undefined){
+      const y=8+marca*140;
+      svg.appendChild(el('text',{x:180,y:y+84,class:'j3l3-no','text-anchor':'middle'},'✖'));
+    }
+  }
+  function mensaje(t){
+    const out=$('#j3l3-out');out.textContent='';
+    const sp=document.createElement('span');sp.textContent=t;out.appendChild(sp);
+  }
+  function pintar(marca){
+    botones($('#j3l3-ped'),PEDIDOS.map((p,i)=>[i,p.id+' · '+usd(totalPedido(p))+' · '+p.estado]),ped,i=>{ped=i;pintar();});
+    botones($('#j3l3-caja'),cajas.map((c,i)=>[i,'Caja de la '+c.nombre]),sel,i=>{sel=i;pintar();});
+    dibujar(marca);
+  }
+  $('#j3l3-reg').addEventListener('click',()=>{
+    const p=PEDIDOS[ped],c=cajas[sel];
+    c.registrar(p);
+    pintar();
+    let t='La caja de la '+c.nombre+' sumó el pedido '+p.id+' ('+usd(totalPedido(p))+'): su total es '+usd(c.total())+' con '+c.cantidad()+' pedido(s). Las dos cajas juntas: '+usd(cajas[0].total()+cajas[1].total())+'.';
+    if(p.estado!=='entregado')t+=' Ojo: el pedido '+p.id+' está '+p.estado+'; la caja suma lo que le pasan, así que filtrar los entregados es trabajo de quien la llama.';
+    mensaje(t);
+  });
+  $('#j3l3-leer').addEventListener('click',()=>{
+    const c=cajas[sel];
+    pintar(sel);
+    mensaje('caja.centavos desde afuera da '+String(c.centavos)+': centavos no es una propiedad del objeto, es una variable del entorno, y solo registrar, total y cantidad la ven.');
+  });
+  $('#j3l3-escribir').addEventListener('click',()=>{
+    const c=cajas[sel],antes=c.total();
+    c.centavos=0;
+    tocadas[sel]=true;
+    pintar(sel);
+    mensaje('Escribir caja.centavos = 0 solo agregó una propiedad nueva al objeto: total() sigue dando '+usd(c.total())+' (antes '+usd(antes)+'). La variable privada no se tocó.');
+  });
+  $('#j3l3-claves').addEventListener('click',()=>{
+    const c=cajas[sel];
+    pintar();
+    mensaje('Object.keys(caja) da '+JSON.stringify(Object.keys(c))+'. '+(tocadas[sel]?'Ahora aparece centavos, pero es la propiedad extra que acabas de agregar, no la variable privada; pedidos, que no tocaste, no aparece.':'Ahí no aparece centavos ni pedidos: los datos privados no son propiedades.'));
+  });
+  $('#j3l3-reset').addEventListener('click',()=>{
+    nuevas();pintar();
+    mensaje('Dos llamadas nuevas a crearCaja crearon dos entornos nuevos, cada uno con centavos = 0.');
+  });
+  pintar();
+  mensaje('Registra un pedido en una caja y mira cómo cambia solo su entorno. Después intenta tocar centavos desde afuera.');
+})();
+</script>
+<script>
+(function(){
+  const raiz=document.querySelector('[id="03-lab-2"]');
+  const $=s=>raiz.querySelector(s);
+  // El código que corre de verdad. Se compila una vez por modo; el lector no escribe código.
+  const DEFINICION=[
+    'const pedido = {',
+    '  id: 101,',
+    '  describir: function () { return this; },',
+    '  conFlecha: function () { const f = () => this; return f(); },',
+    '};',
+    'function Pedido(id) { this.id = id; }'
+  ];
+  const CUERPO=DEFINICION.join('\n')+'\nreturn {\n  pedido: pedido,\n'+
+    '  c1: () => pedido.describir(),\n'+
+    '  c2: () => { const suelta = pedido.describir; return suelta(); },\n'+
+    '  c3: () => new Pedido(105),\n'+
+    '  c4: () => pedido.describir.call({ id: 103 }),\n'+
+    '  c5: () => pedido.conFlecha()\n};';
+  const MUNDOS={};
+  function mundo(estricto){
+    const k=estricto?'e':'s';
+    if(!MUNDOS[k])MUNDOS[k]=new Function((estricto?'"use strict";\n':'')+CUERPO)();
+    return MUNDOS[k];
+  }
+  const CASOS=[
+    {k:'c1',boton:'pedido.describir()',llamada:['pedido.describir()'],regla:3},
+    {k:'c2',boton:'función suelta',llamada:['const suelta = pedido.describir;','suelta()'],regla:4},
+    {k:'c3',boton:'new Pedido(105)',llamada:['new Pedido(105)'],regla:1},
+    {k:'c4',boton:'call con otro objeto',llamada:['pedido.describir.call({ id: 103 })'],regla:2},
+    {k:'c5',boton:'flecha dentro de un método',llamada:['pedido.conFlecha()','// dentro: const f = () => this; f()'],regla:0}
+  ];
+  const REGLAS=[
+    ['¿Es una función flecha?','this es el del código que la rodea'],
+    ['¿Se llamó con new?','this es el objeto nuevo'],
+    ['¿Se llamó con call, apply o bind?','this es el primer argumento'],
+    ['¿Se llamó como objeto.metodo()?','this es lo que está antes del punto'],
+    ['Si ninguna se cumple','undefined (estricto) o el objeto global']
+  ];
+  let estricto=true,caso=0;
+  function describir(valor,mu){
+    if(valor===undefined)return 'undefined';
+    if(valor===globalThis)return 'el objeto global (globalThis, es decir window)';
+    if(valor===mu.pedido)return 'el objeto pedido (id 101)';
+    return 'un objeto { id: '+valor.id+' }';
+  }
+  const NS='http://www.w3.org/2000/svg';
+  function el(tag,attrs,texto){
+    const e=document.createElementNS(NS,tag);
+    for(const k in attrs)e.setAttribute(k,attrs[k]);
+    if(texto!==undefined)e.textContent=texto;
+    return e;
+  }
+  function botones(cont,items,actual,alElegir){
+    cont.textContent='';
+    items.forEach(([k,txt])=>{
+      const b=document.createElement('button');b.type='button';b.textContent=txt;
+      b.setAttribute('aria-pressed',k===actual?'true':'false');
+      b.addEventListener('click',()=>alElegir(k));
+      cont.appendChild(b);
+    });
+  }
+  function dibujar(C){
+    const svg=$('#j3l2-svg');
+    svg.textContent='';
+    const H=REGLAS.length*54+10;
+    svg.setAttribute('viewBox','0 0 440 '+H);
+    REGLAS.forEach((r,i)=>{
+      const y=8+i*54;
+      const gana=i===C.regla;
+      const antes=i<C.regla;
+      const g=el('g',{});
+      if(i>C.regla)g.setAttribute('class','j3l2-apag');
+      g.appendChild(el('rect',{x:6,y:y,width:428,height:46,rx:9,class:gana?'j3l2-si':(antes?'j3l2-no':'j3l2-fila')}));
+      g.appendChild(el('text',{x:16,y:y+19,'font-weight':'700'},i+'. '+r[0]));
+      g.appendChild(el('text',{x:16,y:y+37,class:'j3l2-mu'},r[1]));
+      const marca=gana?'sí':(antes?'no':'');
+      if(marca)g.appendChild(el('text',{x:424,y:y+19,'text-anchor':'end','font-weight':'700'},marca));
+      svg.appendChild(g);
+    });
+  }
+  function pintar(){
+    botones($('#j3l2-modo'),[['e','estricto (módulos y clases)'],['s','no estricto (script suelto)']],estricto?'e':'s',k=>{estricto=k==='e';pintar();});
+    botones($('#j3l2-caso'),CASOS.map((c,i)=>[i,c.boton]),caso,i=>{caso=i;pintar();});
+    const C=CASOS[caso],mu=mundo(estricto);
+    // Se ejecuta de verdad.
+    const valor=mu[C.k]();
+    const quien=describir(valor,mu);
+    let lectura;
+    try{lectura='this.id = '+String(valor.id);}catch(e){lectura='this.id lanza '+e.name+': '+e.message;}
+    const pre=$('#j3l2-cod');
+    pre.textContent='';
+    DEFINICION.forEach(l=>{const s=document.createElement('span');s.className='j3l2-com';s.textContent=l+'\n';pre.appendChild(s);});
+    pre.appendChild(document.createTextNode('\n'));
+    C.llamada.forEach(l=>{
+      const s=document.createElement('span');
+      s.className=l.startsWith('//')?'j3l2-com':'j3l2-llama';
+      s.textContent=l;
+      pre.appendChild(s);pre.appendChild(document.createTextNode('\n'));
+    });
+    dibujar(C);
+    const res=$('#j3l2-res');
+    res.textContent='';
+    const a=document.createElement('div');a.innerHTML='<b>this</b> vale: ';a.appendChild(document.createTextNode(quien));
+    const b=document.createElement('div');b.textContent=lectura;
+    res.appendChild(a);res.appendChild(b);
+    let t;
+    if(caso===1){
+      t=estricto?'Nadie escribió nada antes del punto: la función suelta no sabe de qué pedido salió. En modo estricto this es undefined, y this.id lanzaría un TypeError.'
+                :'Nadie escribió nada antes del punto. En modo no estricto this es el objeto global, así que this.id es undefined en lugar de lanzar un error: el fallo pasa sin avisar.';
+    }else if(caso===4){
+      t='La flecha no tiene this propio: usa el del método conFlecha, y ese vale pedido porque se llamó como pedido.conFlecha() (regla 3).';
+    }else if(caso===3){
+      t='call fija this en el primer argumento, sin importar de quién era la función: aquí un objeto nuevo con id 103.';
+    }else if(caso===2){
+      t='new crea un objeto vacío, lo enlaza con Pedido.prototype y ejecuta la función con this apuntando a él.';
+    }else{
+      t='Hay un objeto antes del punto: pedido.describir() deja this en pedido.';
+    }
+    $('#j3l2-out').textContent='';
+    const sp=document.createElement('span');sp.textContent=t;$('#j3l2-out').appendChild(sp);
+  }
+  pintar();
+})();
+</script>
+</body>
+</html>
