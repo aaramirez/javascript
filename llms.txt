@@ -1,0 +1,30 @@
+# JavaScript
+
+> El lenguaje JavaScript por dentro: su historia, tipos y coerción, closures y this, prototipos, el estilo funcional, el event loop, la asincronía, los módulos, npm y Node, con código que corre en la página.
+
+Curso visual e interactivo de Alexander A. Ramírez M., con licencia CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/deed.es). Sitio: https://aaramirez.github.io/javascript/
+
+Cada página tiene su versión en Markdown (el mismo nombre con .md). El curso entero en un solo archivo: https://aaramirez.github.io/javascript/curso-completo.md
+
+## Tabla de contenido
+
+- [Tabla de contenido](https://aaramirez.github.io/javascript/temario.md)
+
+## Parte 1 · El lenguaje
+
+- [01. Historia](https://aaramirez.github.io/javascript/01-historia.md)
+- [02. Valores, tipos y coerción](https://aaramirez.github.io/javascript/02-valores-tipos-y-coercion.md)
+- [03. Funciones, closures y this](https://aaramirez.github.io/javascript/03-funciones-alcance-y-closures.md)
+- [04. Objetos y prototipos](https://aaramirez.github.io/javascript/04-objetos-y-prototipos.md)
+
+## Parte 2 · Funciones y tiempo
+
+- [05. JavaScript funcional](https://aaramirez.github.io/javascript/05-javascript-funcional.md)
+- [06. El event loop](https://aaramirez.github.io/javascript/06-event-loop.md)
+- [07. Asincronía](https://aaramirez.github.io/javascript/07-asincronia.md)
+
+## Parte 3 · El ecosistema
+
+- [08. Módulos](https://aaramirez.github.io/javascript/08-modulos.md)
+- [09. npm y el ecosistema](https://aaramirez.github.io/javascript/09-npm.md)
+- [10. Node.js](https://aaramirez.github.io/javascript/10-node.md)
